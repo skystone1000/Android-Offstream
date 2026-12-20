@@ -1,0 +1,155 @@
+package com.example.musify.ui.screens.artist
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.musify.data.MusicRepository
+import com.example.musify.data.SampleMusicRepository
+import com.example.musify.data.model.Artist
+import com.example.musify.data.model.Track
+import com.example.musify.data.model.formatCount
+import com.example.musify.player.PlayerState
+import com.example.musify.ui.components.ButtonSize
+import com.example.musify.ui.components.ButtonVariant
+import com.example.musify.ui.components.CoverArt
+import com.example.musify.ui.components.IconToggle
+import com.example.musify.ui.components.MediaShelf
+import com.example.musify.ui.components.MusifyButton
+import com.example.musify.ui.components.MusifyIconButton
+import com.example.musify.ui.components.PlayButton
+import com.example.musify.ui.components.SectionHeader
+import com.example.musify.ui.components.ShellBottomClearance
+import com.example.musify.ui.components.ShelfItem
+import com.example.musify.ui.components.TrackRow
+import com.example.musify.ui.theme.MusifyColors
+import com.example.musify.ui.theme.MusifyTheme
+import com.example.musify.ui.theme.Spacing
+
+/** 07 Artist: hero art, follow, play, popular tracks and discography. */
+@Composable
+fun ArtistScreen(
+    artist: Artist,
+    repository: MusicRepository,
+    player: PlayerState,
+    onBack: () -> Unit,
+    onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit,
+    onTogglePlay: () -> Unit,
+    onOpenCollection: (String) -> Unit,
+) {
+    val popular = repository.popularTracks(artist.id)
+    val discography = repository.discography(artist.id)
+    var following by rememberSaveable(artist.id) { mutableStateOf(false) }
+    var shuffle by rememberSaveable(artist.id) { mutableStateOf(false) }
+    val isThisPlaying = player.contextTitle == artist.name && player.current != null
+
+    LazyColumn(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        item {
+            Box(Modifier.fillMaxWidth().height(320.dp)) {
+                CoverArt(artist.color, Modifier.fillMaxSize(), shape = RectangleShape)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(0.5f to MusifyColors.Background.copy(alpha = 0f), 1f to MusifyColors.Background.copy(alpha = 0.85f))),
+                )
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.statusBarsPadding().padding(8.dp),
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = MusifyColors.Background.copy(alpha = 0.5f), contentColor = MusifyColors.Text),
+                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                Text(
+                    artist.name,
+                    style = MaterialTheme.typography.displayLarge,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = Spacing.screen, vertical = 12.dp).semantics { heading() },
+                )
+            }
+        }
+        item {
+            Text(
+                "${artist.monthlyListeners.formatCount()} monthly listeners",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MusifyColors.TextMuted,
+                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = 4.dp),
+            )
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                MusifyButton(
+                    if (following) "Following" else "Follow",
+                    { following = !following },
+                    variant = ButtonVariant.Outline, size = ButtonSize.Small,
+                    borderColor = if (following) MusifyColors.Accent else MusifyColors.OutlineStrong,
+                )
+                MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", {})
+                Spacer(Modifier.weight(1f))
+                IconToggle(Icons.Rounded.Shuffle, "Shuffle play", shuffle, { shuffle = !shuffle }, iconSize = 26.dp)
+                Spacer(Modifier.size(8.dp))
+                PlayButton(
+                    isPlaying = isThisPlaying && player.isPlaying,
+                    onClick = { if (isThisPlaying) onTogglePlay() else onPlay(popular, 0, shuffle) },
+                    label = artist.name,
+                )
+            }
+        }
+        item { SectionHeader("Popular", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp)) }
+        itemsIndexed(popular, key = { _, t -> t.id }) { i, t ->
+            TrackRow(
+                t,
+                onClick = { onPlay(popular, i, false) },
+                subtitle = t.plays.formatCount(),
+                isCurrent = player.current?.id == t.id,
+                isPlaying = player.isPlaying,
+                number = i + 1,
+                artSize = 44.dp,
+            )
+        }
+        if (discography.isNotEmpty()) {
+            item {
+                MediaShelf(
+                    "Discography",
+                    discography.map { ShelfItem(it.id, it.title, "${it.year ?: ""} · Album", it.color) },
+                    onItemClick = { onOpenCollection(it.key) },
+                    modifier = Modifier.padding(top = 24.dp),
+                )
+            }
+        }
+        item { Spacer(Modifier.height(ShellBottomClearance)) }
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun ArtistPreview() = MusifyTheme {
+    val repo = SampleMusicRepository()
+    ArtistScreen(repo.artist("halcyon-drive")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {})
+}

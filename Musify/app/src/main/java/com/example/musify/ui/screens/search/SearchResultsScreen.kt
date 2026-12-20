@@ -1,0 +1,176 @@
+package com.example.musify.ui.screens.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.musify.data.MusicRepository
+import com.example.musify.data.SampleMusicRepository
+import com.example.musify.data.model.Artist
+import com.example.musify.data.model.CollectionType
+import com.example.musify.data.model.Track
+import com.example.musify.player.PlayerState
+import com.example.musify.ui.components.ChipStyle
+import com.example.musify.ui.components.CoverArt
+import com.example.musify.ui.components.FilterChipRow
+import com.example.musify.ui.components.LibraryRow
+import com.example.musify.ui.components.MusifyIconButton
+import com.example.musify.ui.components.PlayButton
+import com.example.musify.ui.components.SearchField
+import com.example.musify.ui.components.SectionHeader
+import com.example.musify.ui.components.ShellBottomClearance
+import com.example.musify.ui.components.TrackRow
+import com.example.musify.ui.theme.MusifyColors
+import com.example.musify.ui.theme.MusifyTheme
+import com.example.musify.ui.theme.Radii
+import com.example.musify.ui.theme.Spacing
+
+private enum class ResultFilter(val label: String) { Top("Top"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Playlists("Playlists") }
+
+/** 04 Search results: live query, filter chips, top result and lists. */
+@Composable
+fun SearchResultsScreen(
+    repository: MusicRepository,
+    player: PlayerState,
+    initialQuery: String,
+    onBack: () -> Unit,
+    onPlayTracks: (List<Track>, Int) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenCollection: (String) -> Unit,
+    onPlayArtist: (Artist) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var filter by rememberSaveable { mutableStateOf(ResultFilter.Top) }
+    val results = remember(query) { repository.search(query) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (initialQuery.isEmpty()) focus.requestFocus() }
+
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MusifyColors.Surface)
+                .statusBarsPadding()
+                .padding(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.padding(start = 4.dp, end = Spacing.screen, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                MusifyIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tint = MusifyColors.Text)
+                SearchField(query, { query = it }, Modifier.weight(1f), focusRequester = focus)
+            }
+            FilterChipRow(
+                ResultFilter.entries, filter, { filter = it },
+                style = ChipStyle.Outlined, label = { it.label },
+                contentPadding = PaddingValues(horizontal = Spacing.screen),
+            )
+        }
+
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) {
+            when {
+                query.isBlank() -> item { EmptyHint("Play what you love", "Search for artists, songs and playlists.") }
+                results.isEmpty -> item { EmptyHint("No results for “${results.query}”", "Check the spelling, or try fewer words.") }
+                else -> {
+                    val top = results.topArtist
+                    val showAll = filter == ResultFilter.Top
+                    if (showAll && top != null) {
+                        item { SectionHeader("Top result", Modifier.padding(horizontal = Spacing.screen), large = false) }
+                        item {
+                            TopResultCard(top, { onOpenArtist(top.id) }, { onPlayArtist(top) }, Modifier.padding(horizontal = Spacing.screen, vertical = 12.dp))
+                        }
+                    }
+                    if ((showAll || filter == ResultFilter.Songs) && results.tracks.isNotEmpty()) {
+                        if (showAll) item { SectionHeader("Songs", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 8.dp, bottom = 4.dp), large = false) }
+                        val tracks = if (showAll) results.tracks.take(5) else results.tracks
+                        items(tracks.size, key = { "t" + tracks[it].id }) { i ->
+                            val t = tracks[i]
+                            TrackRow(
+                                t, onClick = { onPlayTracks(tracks, i) },
+                                subtitle = "Song · ${t.artistNames}",
+                                isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                            )
+                        }
+                    }
+                    if ((showAll || filter == ResultFilter.Artists) && results.artists.isNotEmpty()) {
+                        if (showAll) item { SectionHeader("Artists", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
+                        items(results.artists, key = { "a" + it.id }) { a ->
+                            LibraryRow(a.name, "Artist", a.color, { onOpenArtist(a.id) }, circle = true)
+                        }
+                    }
+                    val collections = when (filter) {
+                        ResultFilter.Top -> results.albums + results.playlists
+                        ResultFilter.Albums -> results.albums
+                        ResultFilter.Playlists -> results.playlists
+                        else -> emptyList()
+                    }
+                    if (collections.isNotEmpty()) {
+                        if (showAll) item { SectionHeader("Albums & playlists", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
+                        items(collections, key = { "c" + it.id }) { c ->
+                            val type = if (c.type == CollectionType.Album) "Album" else "Playlist"
+                            LibraryRow(c.title, "$type · ${c.owner}", c.color, { onOpenCollection(c.id) })
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(ShellBottomClearance)) }
+        }
+    }
+}
+
+@Composable
+private fun TopResultCard(artist: Artist, onClick: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = Radii.panel, color = MusifyColors.Surface) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CoverArt(artist.color, Modifier.size(88.dp), shape = CircleShape)
+                Column {
+                    Text(artist.name, style = MaterialTheme.typography.headlineSmall)
+                    Text("Artist", style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            PlayButton(isPlaying = false, onClick = onPlay, size = 48.dp, label = artist.name)
+        }
+    }
+}
+
+@Composable
+private fun EmptyHint(title: String, body: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun SearchResultsPreview() = MusifyTheme {
+    SearchResultsScreen(SampleMusicRepository(), PlayerState(), "halcyon", {}, { _, _ -> }, {}, {}, {})
+}
