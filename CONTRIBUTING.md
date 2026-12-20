@@ -1,0 +1,97 @@
+# Contributing to Musify
+
+Thanks for your interest in improving Musify. This guide covers how to set up the project, how the code is
+organised, and how to get a change merged.
+
+## Ways to help
+
+- **Report a bug.** Open an issue with steps to reproduce it, what you expected, what happened, and your
+  device or emulator and Android version. A screenshot or a `logcat` excerpt helps a lot.
+- **Suggest a feature.** Open an issue first, so we can agree on the approach before you write code.
+  Check the roadmap in [docs/PLAN.md](docs/PLAN.md) to see whether it's already planned.
+- **Pick up planned work.** Phase 2 items in the plan (background playback, queue reordering, Room
+  persistence, tests) are good places to start. Comment on the matching issue, or open one, so work isn't duplicated.
+- **Improve the docs.** Fixes to the README, the plan or KDoc are always welcome.
+
+## Setting up
+
+1. Fork the repository and clone your fork.
+2. Open the **`Musify/`** folder (not the repository root) in Android Studio, or work from the command line:
+
+   ```bash
+   cd Musify
+   ./gradlew :app:assembleDebug
+   ```
+
+3. You need JDK 17 and an Android SDK with API 37. The Gradle toolchain resolver downloads JDK 17 if it's missing.
+4. Run on an emulator or device with API 26 or newer:
+
+   ```bash
+   ./gradlew :app:installDebug
+   ```
+
+## Making a change
+
+1. Create a branch from `main` with a short, descriptive name, such as `feature/queue-reorder` or `fix/seek-jump`.
+2. Keep each pull request to one topic. Smaller pull requests are reviewed faster.
+3. Before you push, make sure the app builds and lint reports no errors:
+
+   ```bash
+   ./gradlew :app:assembleDebug :app:lintDebug
+   ```
+
+   Lint currently reports some warnings, mostly false "typo" hits in `res/values/font_certs.xml`.
+   Don't add new ones in the code you touch.
+4. Run the app and try the screens you changed, including system back and switching tabs.
+5. If you change the UI, add before-and-after screenshots to the pull request. If a screen in the README
+   changes, update its image in `docs/screenshots/` (540 × 1200 PNG).
+
+## Code guidelines
+
+### Kotlin and Compose
+
+- Follow the official [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html)
+  and Android Studio's default formatter.
+- Screens take state and callbacks as parameters, and don't create a ViewModel or a `Navigator` themselves.
+  `MusifyApp.kt` wires them together. This keeps screens previewable and testable.
+- Give every component in `ui/components` a `modifier: Modifier = Modifier` parameter and apply it to the root element.
+- Add a `@Preview` for new components and screens, wrapped in `MusifyTheme` (screens that need a real
+  player, such as Video, are the exception).
+- Use `LazyColumn` or `LazyVerticalGrid` for lists. Leave room at the bottom with `ShellBottomClearance`
+  so content isn't hidden behind the mini player and bottom bar.
+- Write user-facing text that a screen reader can announce well: set a `contentDescription` on icon
+  buttons, and keep touch targets at least 48 dp.
+
+### Design system
+
+- Use the tokens in `ui/theme`, such as `MusifyColors`, `MaterialTheme.typography`, `Spacing` and `Radii`,
+  instead of hard-coded colors and sizes.
+- Reuse what's in `ui/components` before you write a new component. If a pattern appears on two or
+  more screens, move it to `ui/components`.
+- Keep the brand original. Don't add Spotify's name, logo, green or artwork, or any copyrighted cover art,
+  lyrics or audio. Use invented sample data, generated `CoverArt`, or media whose license allows redistribution.
+
+### Where things go
+
+| What | Where |
+|---|---|
+| A new screen | `ui/screens/<feature>/<Name>Screen.kt`, plus a `Route` in `navigation/Navigator.kt` and an `entry<Route.X>` in `MusifyApp.kt` |
+| A reusable UI piece | `ui/components/` |
+| Data models | `data/model/Models.kt` |
+| Sample content | `data/SampleCatalog.kt` |
+| Playback behaviour | `player/PlayerViewModel.kt` |
+| A new dependency | `gradle/libs.versions.toml`, then reference it from `app/build.gradle.kts` |
+
+## Commits and pull requests
+
+- Write commit messages in the imperative mood with a short summary line, for example
+  `Add drag-to-reorder to the queue`. Explain the why in the body if it isn't obvious.
+- In the pull request description, say what changed and why, link the issue (`Closes #12`), and list how
+  you tested it (device or emulator, API level).
+- A maintainer reviews every pull request. Please respond to comments by pushing new commits; the branch is
+  squashed when it's merged.
+
+## Code of conduct
+
+Be respectful and constructive. Critique code, not people, assume good intent, and help newcomers.
+Harassment or discriminatory language isn't tolerated in issues, pull requests or reviews.
