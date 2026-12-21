@@ -1,7 +1,6 @@
 package com.example.musify.player
 
 import android.app.Application
-import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,17 +10,19 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import com.example.musify.R
 import com.example.musify.data.model.Track
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class RepeatMode { Off, All, One }
 
 @Immutable
@@ -48,8 +49,7 @@ data class PlayerState(
  * The app's one player, shared by the mini player, Now Playing, Queue and Lyrics (replaces the per-activity
  * MediaPlayer of the old AudioPlayerActivity, which leaked its Timer and was never released).
  *
- * Every sample track plays the bundled demo audio. Phase 2 moves the ExoPlayer into a MediaSessionService
- * for background playback and media notifications (docs/plans/plan_1_compose-revamp.md §5).
+ * It lives and dies with the activity: a playback service replaces it (docs/plans/plan_2_local-media-player.md, Task 8).
  */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -61,9 +61,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         setHandleAudioBecomingNoisy(true)
     }
 
-    private val demoUri: Uri = Uri.parse("android.resource://${application.packageName}/${R.raw.audio}")
-
-    private val _state = MutableStateFlow(PlayerState(likedTrackIds = setOf("neon-tides", "golden-hour-static", "paper-satellites")))
+    private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     private var ticker: Job? = null
@@ -82,7 +80,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val items = tracks.map { track ->
             MediaItem.Builder()
                 .setMediaId(track.id)
-                .setUri(demoUri)
+                .setUri(track.uri)
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artistNames).build())
                 .build()
         }

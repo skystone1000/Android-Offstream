@@ -1,6 +1,7 @@
 package com.example.musify.ui.screens.collection
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,16 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowCircleDown
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,33 +30,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.musify.data.LIKED_ID
 import com.example.musify.data.MusicRepository
-import com.example.musify.data.SampleMusicRepository
+import com.example.musify.data.PreviewData
 import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
-import com.example.musify.data.model.formatCount
 import com.example.musify.player.PlayerState
-import com.example.musify.ui.components.Avatar
+import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.components.BackBar
 import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.IconToggle
-import com.example.musify.ui.components.MusifyIconButton
-import com.example.musify.ui.components.MusifyLogo
 import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.TrackRow
+import com.example.musify.ui.components.contents
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
 import com.example.musify.ui.theme.shade
 import com.example.musify.ui.theme.tint
 
-/** 06 Playlist / Album: art-colored header, actions, big play button and the track list. */
+/** 06 Playlist / Album / Folder: art-colored header, actions, big play button and the track list. */
 @Composable
 fun CollectionScreen(
     collection: MediaCollection,
@@ -68,7 +69,7 @@ fun CollectionScreen(
     onOpenArtist: (String) -> Unit,
 ) {
     val tracks = repository.tracksOf(collection)
-    var saved by rememberSaveable(collection.id) { mutableStateOf(collection.id == "liked" || collection.owner == "You") }
+    var saved by rememberSaveable(collection.id) { mutableStateOf(collection.type == CollectionType.Playlist) }
     var shuffle by rememberSaveable(collection.id) { mutableStateOf(false) }
     val isThisPlaying = player.contextTitle == collection.title && player.current != null
     val headerColor = collection.color.tint(0.12f)
@@ -84,7 +85,10 @@ fun CollectionScreen(
             item { BackBar(onBack) }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen)) {
-                    CoverArt(collection.color, Modifier.align(Alignment.CenterHorizontally).size(208.dp), elevation = 24.dp)
+                    CoverArt(
+                        collection.color, Modifier.align(Alignment.CenterHorizontally).size(208.dp), elevation = 24.dp,
+                        artworkUri = collection.artworkUri, artworkPx = ArtworkSize.FULL,
+                    )
                     Text(
                         collection.title,
                         style = MaterialTheme.typography.headlineMedium,
@@ -93,13 +97,15 @@ fun CollectionScreen(
                     if (collection.description.isNotEmpty()) {
                         Text(collection.description, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.Text.copy(alpha = 0.78f), modifier = Modifier.padding(top = 6.dp))
                     }
-                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when {
-                            collection.ownerIsMusify -> MusifyLogo(size = 22.dp, contentDescription = null)
-                            collection.owner == "You" -> Avatar("S", size = 22.dp)
-                            else -> collection.artistId?.let { id -> repository.artist(id)?.let { CoverArt(it.color, Modifier.size(22.dp), shape = CircleShape) } }
+                    collection.artistId?.let(repository::artist)?.let { artist ->
+                        Row(
+                            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenArtist(artist.id) },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CoverArt(artist.color, Modifier.size(22.dp), shape = CircleShape, artworkUri = artist.artworkUri)
+                            Text(artist.name, style = MaterialTheme.typography.titleSmall)
                         }
-                        Text(collection.owner, style = MaterialTheme.typography.titleSmall)
                     }
                     Text(meta(collection, tracks), style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 6.dp))
                 }
@@ -107,8 +113,6 @@ fun CollectionScreen(
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = Spacing.screen, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconToggle(Icons.Rounded.FavoriteBorder, "Save to Your Library", saved, { saved = !saved }, activeIcon = Icons.Rounded.Favorite)
-                    MusifyIconButton(Icons.Outlined.ArrowCircleDown, "Download", {})
-                    MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", {})
                     Spacer(Modifier.weight(1f))
                     IconToggle(Icons.Rounded.Shuffle, "Shuffle play", shuffle, { shuffle = !shuffle }, iconSize = 26.dp)
                     Spacer(Modifier.size(8.dp))
@@ -125,10 +129,18 @@ fun CollectionScreen(
                     onClick = { onPlay(tracks, i, false) },
                     isCurrent = isThisPlaying && player.current?.id == t.id,
                     isPlaying = player.isPlaying,
-                    showArt = collection.type == CollectionType.Playlist,
-                    number = if (collection.type == CollectionType.Album) i + 1 else null,
-                    onMore = { t.artistIds.firstOrNull()?.let(onOpenArtist) },
+                    showArt = collection.type != CollectionType.Album,
+                    number = if (collection.type == CollectionType.Album) t.trackNumber ?: (i + 1) else null,
                 )
+            }
+            if (tracks.isEmpty()) {
+                item {
+                    Text(
+                        if (collection.id == LIKED_ID) "Songs you like will show up here." else "Nothing here yet.",
+                        style = MaterialTheme.typography.bodyLarge, color = MusifyColors.TextMuted,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    )
+                }
             }
             item { Spacer(Modifier.height(ShellBottomClearance)) }
         }
@@ -138,16 +150,12 @@ fun CollectionScreen(
 private fun meta(c: MediaCollection, tracks: List<Track>): String {
     val minutes = tracks.sumOf { it.durationMs } / 60_000
     val length = if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
-    return when {
-        c.type == CollectionType.Album -> "Album · ${c.year ?: ""} · ${tracks.size} songs, $length"
-        c.saves > 0 -> "${c.saves.formatCount()} saves · $length"
-        else -> "${tracks.size} songs · $length"
-    }
+    return listOfNotNull(c.type.label, c.year?.toString(), tracks.contents(), length).joinToString(" · ")
 }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun CollectionPreview() = MusifyTheme {
-    val repo = SampleMusicRepository()
-    CollectionScreen(repo.collection("late-night-drive")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {})
+    val repo = PreviewData.repository
+    CollectionScreen(repo.collection("al1")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {})
 }

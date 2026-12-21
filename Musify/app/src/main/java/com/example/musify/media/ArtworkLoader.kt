@@ -1,0 +1,125 @@
+package com.example.musify.media
+
+import android.content.ContentUris
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.util.Log
+import android.util.LruCache
+import android.util.Size
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import com.example.musify.appContainer
+import java.io.IOException
+import java.util.Collections
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+
+/** Covers embedded in songs and frames of videos, by the item's own uri, with an in-memory cache. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ArtworkLoader(
+    private val context: Context,
+    maxBytes: Int = 32 * 1024 * 1024,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(4),
+) {
+    private val cache = object : LruCache<String, ImageBitmap>(maxBytes) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    }
+
+    /** Items without artwork, so scrolling past them doesn't open their files again. */
+    private val withoutArtwork: MutableSet<String> = Collections.synchronizedSet(HashSet())
+
+    fun cached(uri: String, sizePx: Int): ImageBitmap? = cache.get(key(uri, sizePx))
+
+    suspend fun load(uri: String, sizePx: Int): ImageBitmap? {
+        cached(uri, sizePx)?.let { return it }
+        if (uri in withoutArtwork) return null
+        return withContext(dispatcher) {
+            cached(uri, sizePx) ?: try {
+                val bitmap = read(Uri.parse(uri), sizePx)?.asImageBitmap()
+                if (bitmap != null) cache.put(key(uri, sizePx), bitmap) else withoutArtwork += uri
+                bitmap
+            } catch (e: SecurityException) {
+                null // Not remembered: it works once access is granted.
+            } catch (e: IOException) {
+                withoutArtwork += uri
+                null
+            } catch (e: RuntimeException) {
+                // MediaMetadataRetriever and the providers throw plain runtime exceptions for files they can't read.
+                Log.d(TAG, "No artwork in $uri: ${e.message}")
+                withoutArtwork += uri
+                null
+            }
+        }
+    }
+
+    private fun read(uri: Uri, sizePx: Int): Bitmap? = when {
+        uri.scheme != "content" -> frameOrCover(uri, sizePx)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY ->
+            context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null)
+        uri.authority == MediaStore.AUTHORITY && "video" in uri.pathSegments -> legacyVideoThumbnail(uri)
+        else -> frameOrCover(uri, sizePx)
+    }
+
+    @Suppress("DEPRECATION") // The replacement, loadThumbnail, needs Android 10.
+    private fun legacyVideoThumbnail(uri: Uri): Bitmap? = MediaStore.Video.Thumbnails.getThumbnail(
+        context.contentResolver, ContentUris.parseId(uri), MediaStore.Video.Thumbnails.MINI_KIND, null,
+    )
+
+    /** Reads the file itself: the bundled demo files, files from other apps, and songs before Android 10. */
+    private fun frameOrCover(uri: Uri, sizePx: Int): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            retriever.embeddedPicture?.let { return decode(it, sizePx) }
+            val width = retriever.number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: return null
+            val height = retriever.number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: return null
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return retriever.frameAtTime
+            val scale = (sizePx.toFloat() / maxOf(width, height)).coerceAtMost(1f)
+            return retriever.getScaledFrameAtTime(
+                FRAME_TIME_US, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                (width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1),
+            )
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun MediaMetadataRetriever.number(key: Int) = extractMetadata(key)?.toIntOrNull()?.takeIf { it > 0 }
+
+    private fun decode(bytes: ByteArray, sizePx: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        var sample = 1
+        while (minOf(options.outWidth, options.outHeight) / (sample * 2) >= sizePx) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    private fun key(uri: String, sizePx: Int) = "$uri@$sizePx"
+
+    private companion object {
+        const val TAG = "ArtworkLoader"
+        const val FRAME_TIME_US = 1_000_000L
+    }
+}
+
+/** The artwork of [uri], or null while it loads and when there is none. */
+@Composable
+fun rememberArtwork(uri: String?, sizePx: Int): ImageBitmap? {
+    if (uri == null) return null
+    val loader = LocalContext.current.appContainer?.artwork ?: return null
+    val artwork by produceState(loader.cached(uri, sizePx), uri, sizePx) { value = loader.load(uri, sizePx) }
+    return artwork
+}

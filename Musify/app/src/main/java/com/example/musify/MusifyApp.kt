@@ -1,5 +1,6 @@
 package com.example.musify
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -16,7 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -24,46 +28,98 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.example.musify.data.LocalMusicRepository
 import com.example.musify.data.MusicRepository
-import com.example.musify.data.SampleMusicRepository
 import com.example.musify.data.model.Track
+import com.example.musify.data.model.Video
+import com.example.musify.media.LocalMediaLibrary
+import com.example.musify.media.MediaAccess
+import com.example.musify.media.canReadAudio
+import com.example.musify.media.mediaAccess
+import com.example.musify.media.rememberGrantedMedia
+import com.example.musify.media.rememberMediaRequest
+import com.example.musify.navigation.BrowseKind
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
 import com.example.musify.navigation.Tab
 import com.example.musify.player.PlayerViewModel
+import com.example.musify.settings.Settings
 import com.example.musify.ui.components.MiniPlayer
 import com.example.musify.ui.components.MusifyBottomBar
+import com.example.musify.ui.components.MusifyLogo
 import com.example.musify.ui.screens.artist.ArtistScreen
+import com.example.musify.ui.screens.browse.BrowseScreen
 import com.example.musify.ui.screens.collection.CollectionScreen
 import com.example.musify.ui.screens.home.HomeScreen
 import com.example.musify.ui.screens.library.LibraryScreen
+import com.example.musify.ui.screens.onboarding.OnboardingScreen
 import com.example.musify.ui.screens.player.LyricsScreen
 import com.example.musify.ui.screens.player.NowPlayingScreen
 import com.example.musify.ui.screens.player.PlayerActions
 import com.example.musify.ui.screens.player.QueueScreen
-import com.example.musify.ui.screens.profile.ProfileScreen
 import com.example.musify.ui.screens.search.SearchResultsScreen
 import com.example.musify.ui.screens.search.SearchScreen
+import com.example.musify.ui.screens.settings.FoldersScreen
+import com.example.musify.ui.screens.settings.LibrarySummary
+import com.example.musify.ui.screens.settings.SettingsScreen
 import com.example.musify.ui.screens.video.VideoScreen
-import com.example.musify.ui.screens.welcome.WelcomeScreen
 import com.example.musify.ui.theme.MusifyColors
+import com.example.musify.userdata.UserData
+import kotlinx.coroutines.launch
+
+/** The app: onboarding until Musify may read the phone's media, then the library. */
+@Composable
+fun MusifyApp(container: AppContainer) {
+    val settings = container.settings.settings.collectAsStateWithLifecycle().value ?: return Splash()
+    val scope = rememberCoroutineScope()
+    val granted by rememberGrantedMedia()
+    val access = mediaAccess(Build.VERSION.SDK_INT, granted)
+    val request = rememberMediaRequest(settings.askedForMedia) { scope.launch { container.settings.update { it.copy(askedForMedia = true) } } }
+
+    // Scan at the start, and again whenever the user grants more.
+    LaunchedEffect(granted) { if (access != MediaAccess.None) container.library.start() }
+
+    if (access == MediaAccess.None) {
+        OnboardingScreen(request.action, onAllow = request.ask, onOpenSettings = request.openSettings)
+        return
+    }
+    val index = container.library.index.collectAsStateWithLifecycle().value ?: return Splash()
+    val user = remember { UserData() }
+    MusifyShell(
+        repository = remember(index, user) { LocalMusicRepository(index, user) },
+        library = container.library,
+        user = user,
+        settings = settings,
+        updateSettings = { change -> scope.launch { container.settings.update(change) } },
+        canReadAudio = canReadAudio(Build.VERSION.SDK_INT, granted),
+        onManageAccess = request::run,
+    )
+}
+
+/** Shown for the moment it takes to read the settings and make the first scan. */
+@Composable
+private fun Splash() = Box(Modifier.fillMaxSize().background(MusifyColors.Background), contentAlignment = Alignment.Center) {
+    MusifyLogo(size = 72.dp)
+}
 
 /**
- * The app shell: Welcome until signed in, then one Navigation 3 back stack per tab, with the mini player and
- * bottom bar over every screen except the full-screen player routes.
+ * The app shell: one Navigation 3 back stack per tab, with the mini player and bottom bar over every screen
+ * except the full-screen player routes.
  */
 @Composable
-fun MusifyApp(
-    repository: MusicRepository = remember { SampleMusicRepository() },
+private fun MusifyShell(
+    repository: MusicRepository,
+    library: LocalMediaLibrary,
+    user: UserData,
+    settings: Settings,
+    updateSettings: ((Settings) -> Settings) -> Unit,
+    canReadAudio: Boolean,
+    onManageAccess: () -> Unit,
     navigator: Navigator = remember { Navigator() },
     playerViewModel: PlayerViewModel = viewModel(),
 ) {
     val player by playerViewModel.state.collectAsStateWithLifecycle()
-
-    if (!navigator.signedIn) {
-        WelcomeScreen(onSignUp = navigator::signIn, onContinueWithPhone = navigator::signIn, onLogIn = navigator::signIn)
-        return
-    }
+    var videoId by remember { mutableStateOf<String?>(null) }
 
     val actions = remember(playerViewModel) {
         PlayerActions(
@@ -80,7 +136,8 @@ fun MusifyApp(
         playerViewModel.play(tracks, start, label, title, shuffle)
     val openCollection: (String) -> Unit = { navigator.push(Route.Collection(it)) }
     val openArtist: (String) -> Unit = { navigator.push(Route.Artist(it)) }
-    val openProfile = { navigator.push(Route.Profile) }
+    val openSettings = { navigator.push(Route.Settings) }
+    val playVideo: (Video) -> Unit = { videoId = it.id; navigator.push(Route.Video) }
 
     // At a tab's root, back returns to Home before leaving the app.
     BackHandler(enabled = navigator.backStack.size == 1 && navigator.tab != Tab.Home) { navigator.pop() }
@@ -107,20 +164,26 @@ fun MusifyApp(
             entryProvider = entryProvider {
                 entry<Route.Home> {
                     HomeScreen(
-                        repository, openCollection, openArtist, openProfile,
+                        repository, videoPositions = user.videoPositions, canReadAudio = canReadAudio,
+                        onOpenCollection = openCollection, onOpenArtist = openArtist, onOpenSettings = openSettings,
                         onOpenLibrary = { navigator.select(Tab.Library) },
-                        onOpenVideos = { navigator.push(Route.Video) },
+                        onOpenVideos = { navigator.push(Route.Browse(BrowseKind.Videos)) },
+                        onPlayVideo = playVideo, onRescan = library::rescan, onManageAccess = onManageAccess,
                     )
                 }
                 entry<Route.Search> {
                     SearchScreen(
-                        repository,
-                        onOpenSearch = { navigator.push(Route.SearchResults(it)) },
-                        onOpenCategory = { i ->
-                            val pool = repository.madeForYou + repository.jumpBackIn + repository.quickPicks
-                            openCollection(pool[i % pool.size].id)
-                        },
-                        onOpenProfile = openProfile,
+                        onOpenSearch = { navigator.push(Route.SearchResults()) },
+                        onBrowse = { navigator.push(Route.Browse(it)) },
+                        onOpenSettings = openSettings,
+                    )
+                }
+                entry<Route.Browse> { key ->
+                    BrowseScreen(
+                        key.kind, repository, player,
+                        onBack = { navigator.pop() },
+                        onPlayTracks = { tracks, i -> play(tracks, i, "Playing from your phone", "Songs") },
+                        onOpenCollection = openCollection, onOpenArtist = openArtist, onPlayVideo = playVideo,
                     )
                 }
                 entry<Route.SearchResults> { key ->
@@ -130,7 +193,8 @@ fun MusifyApp(
                         onPlayTracks = { tracks, i -> play(tracks, i, "Playing from search", "“${tracks[i].title}”") },
                         onOpenArtist = openArtist,
                         onOpenCollection = openCollection,
-                        onPlayArtist = { a -> play(repository.popularTracks(a.id), 0, "Playing from artist", a.name) },
+                        onPlayArtist = { a -> play(repository.tracksByArtist(a.id), 0, "Playing from artist", a.name) },
+                        onPlayVideo = playVideo,
                     )
                 }
                 entry<Route.Library> {
@@ -139,7 +203,7 @@ fun MusifyApp(
                         currentCollectionId = repository.library.firstOrNull { it.title == player.contextTitle }?.id,
                         onOpenCollection = openCollection,
                         onOpenArtist = openArtist,
-                        onOpenProfile = openProfile,
+                        onOpenSettings = openSettings,
                         onSearch = { navigator.push(Route.SearchResults()) },
                     )
                 }
@@ -171,8 +235,22 @@ fun MusifyApp(
                         )
                     }
                 }
-                entry<Route.Profile> {
-                    ProfileScreen(onBack = { navigator.pop() }, onLogOut = navigator::signOut)
+                entry<Route.Settings> {
+                    val index by library.index.collectAsStateWithLifecycle()
+                    val rows by library.allFolders.collectAsStateWithLifecycle()
+                    val scanning by library.scanning.collectAsStateWithLifecycle()
+                    SettingsScreen(
+                        settings,
+                        LibrarySummary(index?.tracks?.size ?: 0, index?.videos?.size ?: 0, rows, scanning),
+                        BuildConfig.VERSION_NAME, updateSettings,
+                        onRescan = library::rescan,
+                        onOpenFolders = { navigator.push(Route.FolderSettings) },
+                        onBack = { navigator.pop() },
+                    )
+                }
+                entry<Route.FolderSettings> {
+                    val folders by library.allFolders.collectAsStateWithLifecycle()
+                    FoldersScreen(settings, folders, updateSettings, onBack = { navigator.pop() })
                 }
                 entry<Route.NowPlaying> {
                     NowPlayingScreen(
@@ -190,11 +268,17 @@ fun MusifyApp(
                     LyricsScreen(player, repository.lyrics(player.current?.id.orEmpty()), actions, onClose = { navigator.pop() })
                 }
                 entry<Route.Video> {
-                    VideoScreen(
-                        repository.videos,
-                        onBack = { navigator.pop() },
-                        onStart = { if (playerViewModel.state.value.isPlaying) playerViewModel.togglePlay() },
-                    )
+                    val video = videoId?.let(repository::video)
+                    if (video == null) {
+                        LaunchedEffect(Unit) { navigator.pop() }
+                    } else {
+                        VideoScreen(
+                            video, repository.videos.filter { it.id != video.id },
+                            onOpen = { videoId = it.id },
+                            onBack = { navigator.pop() },
+                            onStart = { if (playerViewModel.state.value.isPlaying) playerViewModel.togglePlay() },
+                        )
+                    }
                 }
             },
         )
@@ -215,7 +299,6 @@ fun MusifyApp(
                         progress = player.progress,
                         onClick = { navigator.push(Route.NowPlaying) },
                         onTogglePlay = playerViewModel::togglePlay,
-                        onDevices = {},
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }

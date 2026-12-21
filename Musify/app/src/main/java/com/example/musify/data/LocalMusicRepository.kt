@@ -1,0 +1,95 @@
+package com.example.musify.data
+
+import com.example.musify.data.model.Artist
+import com.example.musify.data.model.CollectionType
+import com.example.musify.data.model.LibraryItem
+import com.example.musify.data.model.LyricLine
+import com.example.musify.data.model.MediaCollection
+import com.example.musify.data.model.Track
+import com.example.musify.data.model.paletteColor
+import com.example.musify.media.MediaIndex
+import com.example.musify.ui.theme.MusifyColors
+import com.example.musify.userdata.UserData
+
+/**
+ * The device's media ([index]) combined with what the user did with it ([user]). Pure and immutable. Ids that
+ * can't be found are skipped, not removed, so they come back when their file does.
+ */
+class LocalMusicRepository(private val index: MediaIndex, private val user: UserData) : MusicRepository {
+    override fun track(id: String) = index.track(id)
+    override fun video(id: String) = index.video(id)
+    override fun artist(id: String) = index.artist(id)
+    override fun tracksOf(collection: MediaCollection) = index.tracksOf(collection)
+    override fun tracksByArtist(artistId: String) = index.tracksByArtist(artistId)
+    override fun discography(artistId: String) = index.albumsByArtist(artistId)
+
+    override fun collection(id: String) = index.collection(id) ?: playlists.firstOrNull { it.id == id }
+
+    override fun popularTracks(artistId: String): List<Track> = index.tracksByArtist(artistId)
+        .map { it.copy(plays = plays(it.id).toLong()) }
+        .sortedByDescending { it.plays } // stable: equal counts stay in title order
+        .take(5)
+
+    override val allTracks get() = index.tracks
+    override val albums get() = index.albums
+    override val artists get() = index.artists
+    override val folders get() = index.folders
+    override val videos get() = index.videos
+
+    override val playlists: List<MediaCollection> by lazy {
+        val liked = playlist(LIKED_ID, "Liked Songs", user.likedTrackIds).copy(color = MusifyColors.Cobalt, artworkUri = null)
+        listOf(liked) + user.playlists.map { playlist(it.id, it.name, it.trackIds) }
+    }
+
+    override val recentlyPlayed by lazy { user.recentCollectionIds.mapNotNull(::collection).take(10) }
+
+    override val recentlyAdded by lazy {
+        index.albums.sortedByDescending { album -> index.tracksOf(album).maxOf { it.dateAddedSec } }.take(10)
+    }
+
+    override val quickPicks by lazy { (playlists.take(1) + recentlyPlayed + recentlyAdded).distinctBy { it.id }.take(8) }
+
+    override val topArtists by lazy {
+        val playsByArtist = HashMap<String, Int>()
+        index.tracks.forEach { t -> t.artistIds.forEach { playsByArtist.merge(it, plays(t.id), Int::plus) } }
+        index.artists.sortedWith(compareByDescending<Artist> { playsByArtist[it.id] ?: 0 }.thenByDescending { it.trackCount }).take(10)
+    }
+
+    override val library: List<LibraryItem> by lazy {
+        val saved = user.savedIds.toSet() + LIKED_ID
+        val recency = user.recentCollectionIds.withIndex().associate { (i, id) -> id to i }
+        val items = playlists.map { LibraryItem.OfCollection(it, it.id in saved) } +
+            index.albums.map { LibraryItem.OfCollection(it, it.id in saved) } +
+            index.artists.map { LibraryItem.OfArtist(it, it.id in saved) } +
+            index.folders.map { LibraryItem.OfCollection(it, it.id in saved) }
+        items.sortedWith(
+            compareByDescending<LibraryItem> { it.id == LIKED_ID }
+                .thenByDescending { it.pinned }
+                .thenBy { recency[it.id] ?: Int.MAX_VALUE }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+        )
+    }
+
+    override val hasDeviceMedia by lazy {
+        index.tracks.any { !DemoMedia.isDemo(it.id) } || index.videos.any { !DemoMedia.isDemo(it.id) }
+    }
+
+    /** Local files have no lyrics yet (docs/BACKLOG.md). */
+    override fun lyrics(trackId: String): List<LyricLine> = emptyList()
+
+    override fun search(query: String): SearchResults {
+        val results = index.search(query)
+        if (results.query.isEmpty()) return results
+        return results.copy(playlists = playlists.filter { it.title.contains(results.query, ignoreCase = true) })
+    }
+
+    private fun plays(id: String) = user.playCounts[id] ?: 0
+
+    private fun playlist(id: String, title: String, ids: List<String>): MediaCollection {
+        val tracks = ids.mapNotNull(index::track)
+        return MediaCollection(
+            id = id, type = CollectionType.Playlist, title = title, description = "", owner = "You",
+            color = paletteColor(id), trackIds = tracks.map { it.id }, artworkUri = tracks.firstOrNull()?.artworkUri,
+        )
+    }
+}

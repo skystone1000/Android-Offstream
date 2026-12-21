@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            MusifyTheme { MusifyApp() }
+            MusifyTheme { MusifyApp((application as MusifyApplication).container) }
         }
     }
 }

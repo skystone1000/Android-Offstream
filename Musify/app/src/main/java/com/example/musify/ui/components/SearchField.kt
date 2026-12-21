@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -42,7 +45,7 @@ import com.example.musify.ui.theme.Radii
 fun SearchLauncher(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "What do you want to listen to?",
+    placeholder: String = "What do you want to play?",
 ) {
     Surface(
         onClick = onClick,
@@ -58,13 +61,15 @@ fun SearchLauncher(
     }
 }
 
-/** SearchField: the dark input with a clear button, on the Search results screen. */
+/**
+ * SearchField: the dark input with a clear button, on the Search results screen.
+ * It takes a [TextFieldState] because a plain value and callback drop letters when they arrive faster than a frame.
+ */
 @Composable
 fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
-    placeholder: String = "What do you want to listen to?",
+    placeholder: String = "What do you want to play?",
     focusRequester: FocusRequester = FocusRequester(),
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -78,23 +83,22 @@ fun SearchField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = MusifyColors.TextMuted)
+            if (state.text.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = MusifyColors.TextMuted)
             BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MusifyColors.Text),
                 cursorBrush = SolidColor(MusifyColors.Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                onKeyboardAction = { keyboard?.hide() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .semantics { contentDescription = "Search" },
             )
         }
-        if (query.isNotEmpty()) {
-            MusifyIconButton(Icons.Rounded.Close, "Clear search", { onQueryChange("") }, tint = MusifyColors.Text, iconSize = 20.dp, modifier = Modifier.size(40.dp))
+        if (state.text.isNotEmpty()) {
+            MusifyIconButton(Icons.Rounded.Close, "Clear search", { state.clearText() }, tint = MusifyColors.Text, iconSize = 20.dp, modifier = Modifier.size(40.dp))
         }
     }
 }
@@ -105,7 +109,7 @@ private fun SearchFieldPreview() = MusifyTheme {
     Surface(color = MusifyColors.Surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchLauncher(onClick = {})
-            SearchField(query = "halcyon", onQueryChange = {})
+            SearchField(rememberTextFieldState("halcyon"))
         }
     }
 }

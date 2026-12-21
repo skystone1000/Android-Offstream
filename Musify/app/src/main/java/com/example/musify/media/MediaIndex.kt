@@ -1,0 +1,172 @@
+package com.example.musify.media
+
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import com.example.musify.data.SearchResults
+import com.example.musify.data.model.Artist
+import com.example.musify.data.model.CollectionType
+import com.example.musify.data.model.MediaCollection
+import com.example.musify.data.model.Track
+import com.example.musify.data.model.Video
+import com.example.musify.data.model.asTrack
+import com.example.musify.data.model.folderName
+import com.example.musify.data.model.paletteColor
+import kotlinx.coroutines.flow.map
+
+const val UNKNOWN_ARTIST = "Unknown artist"
+const val UNKNOWN_ALBUM = "Unknown album"
+
+/**
+ * Everything found on the device, cleaned up and grouped: an immutable snapshot of one scan. Pure Kotlin, built
+ * off the main thread by [LocalMediaLibrary].
+ */
+class MediaIndex private constructor(
+    val tracks: List<Track>,
+    val albums: List<MediaCollection>,
+    val artists: List<Artist>,
+    val folders: List<MediaCollection>,
+    val videos: List<Video>,
+) {
+    private val tracksById = tracks.associateBy { it.id }
+    private val videosById = videos.associateBy { it.id }
+    private val artistsById = artists.associateBy { it.id }
+    private val collectionsById = (albums + folders).associateBy { it.id }
+    private val tracksByArtist = HashMap<String, MutableList<Track>>().also { map ->
+        tracks.forEach { t -> t.artistIds.forEach { map.getOrPut(it) { mutableListOf() } += t } }
+    }
+    private val albumsByArtist: Map<String?, List<MediaCollection>> = albums.groupBy { it.artistId }
+
+    /** A song, or a video as a track, so queues and playlists treat both the same way. */
+    fun track(id: String): Track? = tracksById[id] ?: videosById[id]?.asTrack()
+    fun video(id: String): Video? = videosById[id]
+    fun artist(id: String): Artist? = artistsById[id]
+
+    /** An album or a folder. */
+    fun collection(id: String): MediaCollection? = collectionsById[id]
+    fun tracksOf(c: MediaCollection): List<Track> = c.trackIds.mapNotNull(::track)
+    fun tracksByArtist(artistId: String): List<Track> = tracksByArtist[artistId].orEmpty()
+    fun albumsByArtist(artistId: String): List<MediaCollection> = albumsByArtist[artistId].orEmpty()
+
+    fun search(query: String): SearchResults {
+        val q = query.trim()
+        if (q.isEmpty()) return SearchResults(q)
+        fun String.hit() = contains(q, ignoreCase = true)
+        return SearchResults(
+            query = q,
+            artists = artists.filter { it.name.hit() },
+            tracks = tracks.filter { it.title.hit() || it.artistNames.hit() || it.albumTitle.hit() || it.folder.hit() },
+            albums = albums.filter { it.title.hit() || it.owner.hit() },
+            videos = videos.filter { it.title.hit() || it.folder.hit() },
+        )
+    }
+
+    companion object {
+        val Empty = MediaIndex(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+
+        fun build(
+            audio: List<AudioRow>,
+            video: List<VideoRow>,
+            audioBaseUri: String,
+            videoBaseUri: String,
+            minTrackDurationMs: Long = 30_000,
+            excludedFolders: Set<String> = emptySet(),
+        ): MediaIndex {
+            val rows = audio.filter { row ->
+                val longEnough = row.durationMs == 0L || row.durationMs >= minTrackDurationMs || row.uri != null
+                longEnough && !isExcluded(row.folder, excludedFolders)
+            }
+            val albumOrder = HashMap<String, Int>(rows.size)
+            val tracks = rows.map { row ->
+                val albumId = "al${row.albumId}"
+                val uri = row.uri ?: "$audioBaseUri/${row.id}"
+                Track(
+                    id = "t${row.id}",
+                    title = titleOf(row.title, row.displayName),
+                    artistIds = listOf("ar${row.artistId}"),
+                    artistNames = known(row.artist) ?: UNKNOWN_ARTIST,
+                    collectionId = albumId,
+                    color = paletteColor(albumId),
+                    durationMs = row.durationMs,
+                    uri = uri,
+                    albumTitle = known(row.album) ?: UNKNOWN_ALBUM,
+                    trackNumber = trackNumberOf(row.rawTrack),
+                    year = row.year?.takeIf { it > 0 },
+                    dateAddedSec = row.dateAddedSec,
+                    folder = row.folder,
+                    artworkUri = uri,
+                    mimeType = row.mimeType,
+                ).also { albumOrder[it.id] = albumPosition(row.rawTrack) }
+            }.sortedWith(byTitle)
+
+            val albums = tracks.groupBy { it.collectionId }.map { (id, songs) ->
+                val ordered = songs.sortedBy { albumOrder.getValue(it.id) } // stable, so ties stay in title order
+                val owner = ordered.groupingBy { it.artistIds.first() to it.artistNames }.eachCount().maxBy { it.value }.key
+                MediaCollection(
+                    id = id,
+                    type = CollectionType.Album,
+                    title = ordered.first().albumTitle,
+                    description = "",
+                    owner = owner.second,
+                    color = paletteColor(id),
+                    trackIds = ordered.map { it.id },
+                    year = ordered.firstNotNullOfOrNull { it.year },
+                    artistId = owner.first,
+                    artworkUri = ordered.first().uri,
+                )
+            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+
+            val artists = tracks.groupBy { it.artistIds.first() }.map { (id, songs) ->
+                Artist(id, songs.first().artistNames, paletteColor(id), songs.size, songs.first().uri)
+            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
+            val folders = tracks.groupBy { it.folder }.map { (path, songs) ->
+                MediaCollection(
+                    id = "f:$path",
+                    type = CollectionType.Folder,
+                    title = folderName(path),
+                    description = path.trimEnd('/'),
+                    owner = "",
+                    color = paletteColor("f:$path"),
+                    trackIds = songs.map { it.id },
+                    artworkUri = songs.first().uri,
+                )
+            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+
+            val videos = video.filterNot { isExcluded(it.folder, excludedFolders) }.map { row ->
+                Video(
+                    id = "v${row.id}",
+                    title = titleOf(row.title, row.displayName),
+                    uri = row.uri ?: "$videoBaseUri/${row.id}",
+                    durationMs = row.durationMs,
+                    width = row.width,
+                    height = row.height,
+                    sizeBytes = row.sizeBytes,
+                    folder = row.folder,
+                    dateAddedSec = row.dateAddedSec,
+                    color = paletteColor("v${row.id}"),
+                    mimeType = row.mimeType,
+                )
+            }.sortedByDescending { it.dateAddedSec }
+
+            return MediaIndex(tracks, albums, artists, folders, videos)
+        }
+
+        private val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, Track::title)
+
+        private fun known(value: String?) = value?.trim()?.takeUnless { it.isEmpty() || it == "<unknown>" }
+
+        private fun titleOf(title: String?, displayName: String) =
+            known(title) ?: displayName.substringBeforeLast('.').ifBlank { displayName }.ifBlank { "Untitled" }
+
+        /** Sorts by disc, then track. Files without a disc count as disc 1, files without a track go last. */
+        private fun albumPosition(raw: Int?): Int {
+            val track = trackNumberOf(raw) ?: return Int.MAX_VALUE
+            return (raw!! / 1000).coerceAtLeast(1) * 1000 + track
+        }
+    }
+}
+
+/** Hiding a folder hides the folders inside it too. The storage root ("") stands only for itself. */
+fun isExcluded(folder: String, excludedFolders: Set<String>): Boolean =
+    excludedFolders.any { it == folder || (it.isNotEmpty() && folder.startsWith(it)) }

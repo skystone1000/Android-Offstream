@@ -1,0 +1,30 @@
+package com.example.musify.settings
+
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SettingsMappingTest {
+    private fun roundTrip(s: Settings) = mutablePreferencesOf().also { it.write(s) }.toSettings()
+
+    @Test fun emptyPreferences_giveDefaults() = assertEquals(Settings(), emptyPreferences().toSettings())
+
+    @Test fun unknownBackgroundMode_fallsBackToPictureInPicture() = assertEquals(
+        BackgroundVideoMode.PictureInPicture,
+        mutablePreferencesOf(stringPreferencesKey("background_video") to "Hologram").toSettings().backgroundVideo,
+    )
+
+    @Test fun excludedFolders_roundTrip() {
+        val s = Settings(excludedFolders = setOf("Demo/", "Music/Rock/"))
+        assertEquals(s, roundTrip(s))
+    }
+
+    @Test fun minDuration_roundTrip() = assertEquals(0, roundTrip(Settings(minTrackDurationSec = 0)).minTrackDurationSec)
+
+    @Test fun everythingElse_roundTrip() {
+        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, askedForMedia = true)
+        assertEquals(s, roundTrip(s))
+    }
+}

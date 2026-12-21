@@ -1,34 +1,53 @@
 package com.example.musify.data
 
 import com.example.musify.data.model.Artist
-import com.example.musify.data.model.Category
-import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.LibraryItem
 import com.example.musify.data.model.LyricLine
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 
-/**
- * Where screens get music from. Phase 1 serves the in-memory [SampleCatalog]; phase 3 adds a
- * remote, royalty-free catalog behind the same interface (docs/plans/plan_1_compose-revamp.md §5).
- */
+/** The id of the Liked Songs playlist. */
+const val LIKED_ID = "liked"
+
+/** Everything the screens show. One instance is a snapshot: a new scan or a new like makes a new repository. */
 interface MusicRepository {
+    /** A song, or a video as a track. */
     fun track(id: String): Track?
+    fun video(id: String): Video?
     fun artist(id: String): Artist?
+
+    /** An album, a folder, Liked Songs or a user playlist. */
     fun collection(id: String): MediaCollection?
     fun tracksOf(collection: MediaCollection): List<Track>
+
+    /** The artist's most played songs, at most 5. */
     fun popularTracks(artistId: String): List<Track>
+    fun tracksByArtist(artistId: String): List<Track>
     fun discography(artistId: String): List<MediaCollection>
 
+    val allTracks: List<Track>
+    val albums: List<MediaCollection>
+    val artists: List<Artist>
+    val folders: List<MediaCollection>
+
+    /** Liked Songs, then the user's playlists. */
+    val playlists: List<MediaCollection>
     val quickPicks: List<MediaCollection>
-    val jumpBackIn: List<MediaCollection>
-    val madeForYou: List<MediaCollection>
-    val popularArtists: List<Artist>
-    val startBrowsing: List<Category>
-    val categories: List<Category>
+    val recentlyPlayed: List<MediaCollection>
+
+    /** Albums, the one with the newest file first. */
+    val recentlyAdded: List<MediaCollection>
+    val topArtists: List<Artist>
+
+    /** Everything in Your Library: saved items first, then the most recently played, then by title. */
     val library: List<LibraryItem>
+
+    /** Newest first. */
     val videos: List<Video>
+
+    /** False when only the bundled demo song and video are there. */
+    val hasDeviceMedia: Boolean
 
     fun lyrics(trackId: String): List<LyricLine>
     fun search(query: String): SearchResults
@@ -36,48 +55,14 @@ interface MusicRepository {
 
 data class SearchResults(
     val query: String,
-    val artists: List<Artist>,
-    val tracks: List<Track>,
-    val albums: List<MediaCollection>,
-    val playlists: List<MediaCollection>,
+    val artists: List<Artist> = emptyList(),
+    val tracks: List<Track> = emptyList(),
+    val albums: List<MediaCollection> = emptyList(),
+    val playlists: List<MediaCollection> = emptyList(),
+    val videos: List<Video> = emptyList(),
 ) {
-    val isEmpty get() = artists.isEmpty() && tracks.isEmpty() && albums.isEmpty() && playlists.isEmpty()
+    val isEmpty get() = artists.isEmpty() && tracks.isEmpty() && albums.isEmpty() && playlists.isEmpty() && videos.isEmpty()
 
-    /** The best single match: an artist whose name starts with the query, else the first track. */
+    /** The best single match: an artist whose name starts with the query, else the first artist. */
     val topArtist: Artist? get() = artists.firstOrNull { it.name.startsWith(query, ignoreCase = true) } ?: artists.firstOrNull()
-}
-
-class SampleMusicRepository(private val catalog: SampleCatalog = SampleCatalog) : MusicRepository {
-    override fun track(id: String) = catalog.tracks.firstOrNull { it.id == id }
-    override fun artist(id: String) = catalog.artists.firstOrNull { it.id == id }
-    override fun collection(id: String) = catalog.collections.firstOrNull { it.id == id }
-    override fun tracksOf(collection: MediaCollection) = collection.trackIds.mapNotNull(::track)
-    override fun popularTracks(artistId: String) =
-        catalog.tracks.filter { artistId in it.artistIds }.sortedByDescending { it.plays }.take(5)
-    override fun discography(artistId: String) =
-        catalog.collections.filter { it.type == CollectionType.Album && it.artistId == artistId }
-
-    override val quickPicks get() = catalog.quickPickIds.mapNotNull(::collection)
-    override val jumpBackIn get() = catalog.jumpBackInIds.mapNotNull(::collection)
-    override val madeForYou get() = catalog.madeForYouIds.mapNotNull(::collection)
-    override val popularArtists get() = catalog.artists
-    override val startBrowsing get() = catalog.startBrowsing
-    override val categories get() = catalog.categories
-    override val library get() = catalog.library(this)
-    override val videos get() = catalog.videos
-
-    override fun lyrics(trackId: String) = catalog.lyrics
-
-    override fun search(query: String): SearchResults {
-        val q = query.trim()
-        if (q.isEmpty()) return SearchResults(q, emptyList(), emptyList(), emptyList(), emptyList())
-        fun String.hit() = contains(q, ignoreCase = true)
-        return SearchResults(
-            query = q,
-            artists = catalog.artists.filter { it.name.hit() },
-            tracks = catalog.tracks.filter { it.title.hit() || it.artistNames.hit() },
-            albums = catalog.collections.filter { it.type == CollectionType.Album && (it.title.hit() || it.owner.hit()) },
-            playlists = catalog.collections.filter { it.type == CollectionType.Playlist && it.title.hit() },
-        )
-    }
 }

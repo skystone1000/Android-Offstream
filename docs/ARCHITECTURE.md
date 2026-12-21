@@ -1,6 +1,6 @@
 ---
 title: Musify architecture
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 scope: System design of the Musify Android app (Musify/app): layers, components, data and control flow, dependencies, and the reasons behind key decisions.
 ---
 
@@ -149,7 +149,7 @@ The music player (`PlayerViewModel`) and the video player (`VideoScreen`) are se
 instances. When the video starts, `VideoScreen` calls `onStart`, and `MusifyApp` pauses music if it is playing.
 
 ### Lyrics timing
-Lyric timestamps are written for a full-length song, but the demo audio is only about 6 seconds long.
+Lyric timestamps are written for a full-length song, but the demo audio is only about 7 seconds long.
 `fittedTo(durationMs)` in `ui/screens/player/NowPlayingScreen.kt` scales the timestamps down when the
 track is shorter than the lyrics. `currentLineIndex()` picks the line to highlight. Both the lyrics card
 and `LyricsScreen` use them.
@@ -205,8 +205,8 @@ These are verifiable in the code today:
 - No `MediaSessionService`: playback stops when the app process does, and there is no notification or lock-screen control.
 - Navigator state is held with `remember`, not saved state, so process death resets navigation and returns to Welcome.
 - Likes, saves, follows and settings are in memory only.
-- Every track plays the same ~6 s demo file, and every track returns the same lyrics.
-- Many controls are visual only (their click handlers are `{}`). [FEATURES.md](FEATURES.md#not-implemented-yet) lists them.
+- Every track plays the same ~7 s demo file, and every track returns the same lyrics.
+- Many controls are visual only (their click handlers are `{}`). [BACKLOG.md](BACKLOG.md) lists them.
 - There are no unit or UI tests.
 
 ### Where the code differs from the plan

@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.musify.data.SampleCatalog
+import com.example.musify.data.PreviewData
 import com.example.musify.data.model.Track
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.ButtonSize
@@ -37,6 +35,7 @@ import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.TransportControls
+import com.example.musify.ui.components.next
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
@@ -74,7 +73,6 @@ fun QueueScreen(
                 items(state.upNext, key = { "next-" + it.id }) { t ->
                     TrackRow(
                         t, onClick = { onSkipTo(t) }, onMore = null,
-                        trailing = { Icon(Icons.Rounded.DragHandle, contentDescription = "Reorder", tint = MusifyColors.TextMuted, modifier = Modifier.padding(12.dp)) },
                     )
                 }
             } else {
@@ -107,6 +105,6 @@ fun QueueScreen(
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun QueuePreview() = MusifyTheme {
-    val q = SampleCatalog.tracks.take(6)
+    val q = PreviewData.repository.allTracks.take(6)
     QueueScreen(PlayerState(queue = q, index = 0, upNext = q.drop(1), isPlaying = true, contextTitle = "Late Night Drive"), PlayerActions(), {}, {}, {})
 }

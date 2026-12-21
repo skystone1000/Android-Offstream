@@ -1,7 +1,7 @@
 ---
 title: Musify features
-last_updated: 2026-12-21
-scope: Every user-facing feature of the app as it is implemented today, how each works end to end, and which files implement it. Controls with no behaviour are listed separately.
+last_updated: 2026-12-22
+scope: Every user-facing feature of the app as it is implemented today, how each works end to end, and which files implement it. Controls with no behaviour are listed in BACKLOG.md.
 ---
 
 # Musify features
@@ -10,7 +10,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 `entry<Route.…>` block in `MusifyApp.kt`, which connects a screen's callbacks to the `Navigator` and `PlayerViewModel`.
 
 All content is sample data from `data/SampleCatalog.kt`. Every track plays `res/raw/audio.mp3`, which is
-about 6 seconds long, so playback moves to the next track quickly.
+about 7 seconds long, so playback moves to the next track quickly.
 
 ## Sign-in gate (Welcome)
 - **What it does:** shows a tilted collage of covers, the logo and the tagline "Every song. Every mood. Free on Musify.", with **Sign up free**, **Continue with phone number** and **Log in** buttons.
@@ -166,22 +166,6 @@ about 6 seconds long, so playback moves to the next track quickly.
 
 ## Not implemented yet
 
-These controls are drawn but do nothing when tapped, because their handler is `{}` or they aren't clickable:
-
-| Screen | Controls |
-|---|---|
-| Home | Notifications ("What's new") |
-| Library | Create playlist (`+`) |
-| Playlist / album | Download, More options |
-| Artist | More options; the `…` on Popular rows |
-| Search results | The `…` on song rows |
-| Now Playing | More options, Connect to a device, Share |
-| Mini player | Connect to a device |
-| Queue | The drag handle (reordering isn't implemented) |
-| Lyrics | Share lyrics |
-| Video | Cast to a device, Like / Share / Save pills, tapping an "Up next" video |
-| Profile | Edit profile, Share profile, and the Audio quality, Devices, Notifications and Storage rows |
-
-Also missing: background playback with a media notification, saving any state between launches,
-accounts, real catalog content and artwork, and downloads. See
-[plans/plan_1_compose-revamp.md](plans/plan_1_compose-revamp.md) §5 for when each is planned.
+[BACKLOG.md](BACKLOG.md) lists every control that is drawn but does nothing, every feature that is faked,
+and everything else still to build. It also says which of them
+[plan_2_local-media-player](plans/plan_2_local-media-player.md) covers.

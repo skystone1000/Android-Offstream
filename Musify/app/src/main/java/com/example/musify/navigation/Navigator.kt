@@ -14,7 +14,9 @@ sealed interface Route {
     data object Library : Route
     data class Collection(val id: String) : Route
     data class Artist(val id: String) : Route
-    data object Profile : Route
+    data class Browse(val kind: BrowseKind) : Route
+    data object Settings : Route
+    data object FolderSettings : Route
 
     // Full-screen routes: no mini player or bottom bar over them.
     data object NowPlaying : Route
@@ -25,17 +27,19 @@ sealed interface Route {
     val isFullScreen: Boolean get() = this == NowPlaying || this == Queue || this == Lyrics || this == Video
 }
 
+/** The kinds of media Browse can list. */
+enum class BrowseKind(val label: String) {
+    Songs("Songs"), Albums("Albums"), Artists("Artists"), Folders("Folders"), Playlists("Playlists"), Videos("Videos")
+}
+
 enum class Tab(val root: Route) { Home(Route.Home), Search(Route.Search), Library(Route.Library) }
 
 /**
  * One back stack per bottom-bar tab. Leaving a tab keeps its stack; re-selecting the active tab pops it to
  * its root. Back pops the current stack, then returns to Home, then leaves the app.
  */
-class Navigator(signedIn: Boolean = false) {
+class Navigator {
     private val stacks: Map<Tab, SnapshotStateList<Route>> = Tab.entries.associateWith { mutableStateListOf(it.root) }
-
-    var signedIn by mutableStateOf(signedIn)
-        private set
 
     var tab by mutableStateOf(Tab.Home)
         private set
@@ -47,12 +51,6 @@ class Navigator(signedIn: Boolean = false) {
     fun push(route: Route) {
         val stack = stacks.getValue(tab)
         if (stack.last() != route) stack.add(route)
-    }
-
-    /** Replaces the top route (e.g. Queue → Lyrics without stacking both). */
-    fun replace(route: Route) {
-        val stack = stacks.getValue(tab)
-        stack[stack.lastIndex] = route
     }
 
     /** Returns false when there is nothing left to go back to. */
@@ -72,16 +70,5 @@ class Navigator(signedIn: Boolean = false) {
         } else {
             this.tab = tab
         }
-    }
-
-    fun signIn() {
-        signedIn = true
-        tab = Tab.Home
-    }
-
-    fun signOut() {
-        stacks.forEach { (t, stack) -> stack.clear(); stack.add(t.root) }
-        tab = Tab.Home
-        signedIn = false
     }
 }

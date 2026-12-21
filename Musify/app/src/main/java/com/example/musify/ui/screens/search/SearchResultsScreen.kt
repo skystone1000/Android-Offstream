@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.MaterialTheme
@@ -34,10 +35,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.MusicRepository
-import com.example.musify.data.SampleMusicRepository
+import com.example.musify.data.PreviewData
+import com.example.musify.data.SearchResults
 import com.example.musify.data.model.Artist
-import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.Track
+import com.example.musify.data.model.Video
+import com.example.musify.data.model.asTrack
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.ChipStyle
 import com.example.musify.ui.components.CoverArt
@@ -49,12 +52,14 @@ import com.example.musify.ui.components.SearchField
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.TrackRow
+import com.example.musify.ui.components.VideoRow
+import com.example.musify.ui.components.subtitleOf
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.Spacing
 
-private enum class ResultFilter(val label: String) { Top("Top"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Playlists("Playlists") }
+private enum class ResultFilter(val label: String) { Top("Top"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Playlists("Playlists"), Videos("Videos") }
 
 /** 04 Search results: live query, filter chips, top result and lists. */
 @Composable
@@ -67,10 +72,13 @@ fun SearchResultsScreen(
     onOpenArtist: (String) -> Unit,
     onOpenCollection: (String) -> Unit,
     onPlayArtist: (Artist) -> Unit,
+    onPlayVideo: (Video) -> Unit,
+    onTrackOptions: ((Track) -> Unit)? = null,
 ) {
-    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    val input = rememberTextFieldState(initialQuery)
+    val query = input.text.toString()
     var filter by rememberSaveable { mutableStateOf(ResultFilter.Top) }
-    val results = remember(query) { repository.search(query) }
+    val results = remember(repository, query) { repository.search(query) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (initialQuery.isEmpty()) focus.requestFocus() }
 
@@ -85,7 +93,7 @@ fun SearchResultsScreen(
         ) {
             Row(Modifier.padding(start = 4.dp, end = Spacing.screen, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusifyIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tint = MusifyColors.Text)
-                SearchField(query, { query = it }, Modifier.weight(1f), focusRequester = focus)
+                SearchField(input, Modifier.weight(1f), focusRequester = focus)
             }
             FilterChipRow(
                 ResultFilter.entries, filter, { filter = it },
@@ -96,7 +104,7 @@ fun SearchResultsScreen(
 
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) {
             when {
-                query.isBlank() -> item { EmptyHint("Play what you love", "Search for artists, songs and playlists.") }
+                query.isBlank() -> item { EmptyHint("Find it on your phone", "Search for songs, artists, albums and videos.") }
                 results.isEmpty -> item { EmptyHint("No results for “${results.query}”", "Check the spelling, or try fewer words.") }
                 else -> {
                     val top = results.topArtist
@@ -116,13 +124,14 @@ fun SearchResultsScreen(
                                 t, onClick = { onPlayTracks(tracks, i) },
                                 subtitle = "Song · ${t.artistNames}",
                                 isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                                onMore = onTrackOptions?.let { { it(t) } },
                             )
                         }
                     }
                     if ((showAll || filter == ResultFilter.Artists) && results.artists.isNotEmpty()) {
                         if (showAll) item { SectionHeader("Artists", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
                         items(results.artists, key = { "a" + it.id }) { a ->
-                            LibraryRow(a.name, "Artist", a.color, { onOpenArtist(a.id) }, circle = true)
+                            LibraryRow(a.name, "Artist", a.color, { onOpenArtist(a.id) }, circle = true, artworkUri = a.artworkUri)
                         }
                     }
                     val collections = when (filter) {
@@ -134,9 +143,18 @@ fun SearchResultsScreen(
                     if (collections.isNotEmpty()) {
                         if (showAll) item { SectionHeader("Albums & playlists", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
                         items(collections, key = { "c" + it.id }) { c ->
-                            val type = if (c.type == CollectionType.Album) "Album" else "Playlist"
-                            LibraryRow(c.title, "$type · ${c.owner}", c.color, { onOpenCollection(c.id) })
+                            LibraryRow(c.title, repository.subtitleOf(c), c.color, { onOpenCollection(c.id) }, artworkUri = c.artworkUri)
                         }
+                    }
+                    if ((showAll || filter == ResultFilter.Videos) && results.videos.isNotEmpty()) {
+                        if (showAll) item { SectionHeader("Videos", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
+                        val videos = if (showAll) results.videos.take(5) else results.videos
+                        items(videos, key = { "v" + it.id }) { v ->
+                            VideoRow(v, { onPlayVideo(v) }, onMore = onTrackOptions?.let { { it(v.asTrack()) } })
+                        }
+                    }
+                    if (!showAll && results.countOf(filter) == 0) {
+                        item { EmptyHint("No ${filter.label.lowercase()} for “${results.query}”", "Try another filter.") }
                     }
                 }
             }
@@ -145,12 +163,21 @@ fun SearchResultsScreen(
     }
 }
 
+private fun SearchResults.countOf(filter: ResultFilter): Int = when (filter) {
+    ResultFilter.Top -> 1
+    ResultFilter.Songs -> tracks.size
+    ResultFilter.Artists -> artists.size
+    ResultFilter.Albums -> albums.size
+    ResultFilter.Playlists -> playlists.size
+    ResultFilter.Videos -> videos.size
+}
+
 @Composable
 private fun TopResultCard(artist: Artist, onClick: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier) {
     Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = Radii.panel, color = MusifyColors.Surface) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CoverArt(artist.color, Modifier.size(88.dp), shape = CircleShape)
+                CoverArt(artist.color, Modifier.size(88.dp), shape = CircleShape, artworkUri = artist.artworkUri)
                 Column {
                     Text(artist.name, style = MaterialTheme.typography.headlineSmall)
                     Text("Artist", style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
@@ -172,5 +199,5 @@ private fun EmptyHint(title: String, body: String) {
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SearchResultsPreview() = MusifyTheme {
-    SearchResultsScreen(SampleMusicRepository(), PlayerState(), "halcyon", {}, { _, _ -> }, {}, {}, {})
+    SearchResultsScreen(PreviewData.repository, PlayerState(), "demo", {}, { _, _ -> }, {}, {}, {}, {})
 }

@@ -26,6 +26,7 @@ update the matching doc **in the same session**:
 | Layers, shared state, navigation model, a dependency, or a design decision | `docs/ARCHITECTURE.md` |
 | A file or folder added, moved, removed or repurposed; a command; a convention | `docs/CODEBASE.md` |
 | What a user can see or do, or how a feature works end to end | `docs/FEATURES.md` |
+| A missing feature gets built, or a control is drawn that doesn't work yet | `docs/BACKLOG.md`: delete the finished row, or add a new one |
 
 Edit surgically: change only the affected sections, don't rewrite whole docs, and set `last_updated` in
 the doc's front matter to the date of the change.
@@ -50,7 +51,7 @@ the doc's front matter to the date of the change.
   ---
   ```
 
-Current files: `docs/plans/plan_1_compose-revamp.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
+Current files: `docs/plans/plan_1_compose-revamp.md` and `docs/plans/plan_2_local-media-player.md`, so the next plan is `plan_3_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
 
 ## 5. The docs are the source of truth
 

@@ -1,6 +1,6 @@
 ---
 title: Musify codebase guide
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 scope: Repository layout, what each folder and file is responsible for, entry points, build and run commands, conventions, and where to make common changes.
 ---
 
@@ -18,6 +18,7 @@ Android-Spotify-Clone/                 repository root
 │   ├── ARCHITECTURE.md                system design and decisions
 │   ├── CODEBASE.md                    this file
 │   ├── FEATURES.md                    user-facing features, end to end
+│   ├── BACKLOG.md                     what is missing, faked or only drawn, and which plan covers it
 │   ├── plans/                         plan_<N>_<feature-slug>.md
 │   ├── audits/                        audit_<N>_<feature-slug>.md (none yet)
 │   └── screenshots/                   current app screenshots used by README
@@ -28,6 +29,8 @@ Android-Spotify-Clone/                 repository root
     ├── gradle/libs.versions.toml      version catalog: every library and plugin version
     ├── gradle/wrapper/                Gradle 9.5.0 wrapper
     ├── gradlew, gradlew.bat
+    ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the demo song and video
+    │                                  (for plan_2 Task 1; the app still bundles the older files until then)
     └── app/
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
@@ -36,7 +39,7 @@ Android-Spotify-Clone/                 repository root
             ├── res/
             │   ├── drawable/          adaptive launcher icon layers (background, foreground, monochrome)
             │   ├── mipmap-anydpi/     ic_launcher, ic_launcher_round (adaptive icons)
-            │   ├── raw/               audio.mp3 (~6 s demo track), birds.mp4 (demo video)
+            │   ├── raw/               audio.mp3 (~7 s demo track), birds.mp4 (demo video)
             │   └── values/            strings (app_name), colors, themes (window theme), font_certs (Google Fonts)
             └── java/com/example/musify/   (Kotlin sources, below)
 ```

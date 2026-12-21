@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.musify.data.MusicRepository
-import com.example.musify.data.SampleMusicRepository
+import com.example.musify.navigation.BrowseKind
 import com.example.musify.ui.components.CategoryTile
 import com.example.musify.ui.components.SearchLauncher
 import com.example.musify.ui.components.SectionHeader
@@ -27,37 +27,40 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
 
-/** 03 Search: the search bar and the category tiles. */
-@Composable
-fun SearchScreen(
-    repository: MusicRepository,
-    onOpenSearch: (String) -> Unit,
-    onOpenCategory: (Int) -> Unit,
-    onOpenProfile: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
-    TabHeader("Search", onOpenProfile)
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = Spacing.screen),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(span = { GridItemSpan(2) }) { SearchLauncher(onClick = { onOpenSearch("") }) }
-        item(span = { GridItemSpan(2) }) { SectionHeader("Start browsing", Modifier.padding(top = 12.dp), large = false) }
-        itemsIndexed(repository.startBrowsing, key = { _, c -> "start-" + c.title }) { i, c ->
-            CategoryTile(c.title, c.color, c.artColor, { onOpenCategory(i) }, height = 64.dp)
-        }
-        item(span = { GridItemSpan(2) }) { SectionHeader("Browse all", Modifier.padding(top = 12.dp), large = false) }
-        itemsIndexed(repository.categories, key = { _, c -> "cat-" + c.title }) { i, c ->
-            CategoryTile(c.title, c.color, c.artColor, { onOpenCategory(i + repository.startBrowsing.size) }, darkText = c.darkText)
-        }
-        item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(ShellBottomClearance)) }
+private class BrowseTile(val color: Color, val artColor: Color, val darkText: Boolean = false)
+
+private val BrowseKind.tile
+    get() = when (this) {
+        BrowseKind.Songs -> BrowseTile(Color(0xFFC2410C), MusifyColors.Cobalt)
+        BrowseKind.Albums -> BrowseTile(Color(0xFF9C3BB0), MusifyColors.Fern)
+        BrowseKind.Artists -> BrowseTile(Color(0xFF1F6F62), MusifyColors.Mustard)
+        BrowseKind.Folders -> BrowseTile(MusifyColors.Indigo, MusifyColors.Teal)
+        BrowseKind.Playlists -> BrowseTile(MusifyColors.Mustard, MusifyColors.Orchid, darkText = true)
+        BrowseKind.Videos -> BrowseTile(Color(0xFFB23A64), MusifyColors.Ember)
     }
+
+/** 03 Search: the search bar, and a tile for every kind of media on the phone. */
+@Composable
+fun SearchScreen(onOpenSearch: () -> Unit, onBrowse: (BrowseKind) -> Unit, onOpenSettings: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        TabHeader("Search", onOpenSettings)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(span = { GridItemSpan(2) }) { SearchLauncher(onClick = onOpenSearch) }
+            item(span = { GridItemSpan(2) }) { SectionHeader("Browse all", Modifier.padding(top = 12.dp), large = false) }
+            items(BrowseKind.entries, key = { it.name }) { kind ->
+                CategoryTile(kind.label, kind.tile.color, kind.tile.artColor, { onBrowse(kind) }, darkText = kind.tile.darkText)
+            }
+            item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(ShellBottomClearance)) }
+        }
     }
 }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun SearchPreview() = MusifyTheme { SearchScreen(SampleMusicRepository(), {}, {}, {}) }
+private fun SearchPreview() = MusifyTheme { SearchScreen({}, {}, {}) }

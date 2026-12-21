@@ -1,6 +1,5 @@
 package com.example.musify.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,7 +26,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -36,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
@@ -73,10 +69,10 @@ fun SectionHeader(
 
 /** QuickPickTile: the compact art + title tile of Home's 2-column grid. */
 @Composable
-fun QuickPickTile(title: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(onClick = onClick, modifier = modifier.height(56.dp), shape = Radii.card, color = MusifyColors.SurfaceRaised) {
+fun QuickPickTile(title: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier, artworkUri: String? = null) {
+    Surface(onClick = onClick, modifier = modifier.height(56.dp), shape = Radii.card, color = MusifyColors.SurfaceRaised, contentColor = MusifyColors.Text) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CoverArt(color, Modifier.size(56.dp), shape = RectangleShape)
+            CoverArt(color, Modifier.size(56.dp), shape = RectangleShape, artworkUri = artworkUri)
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -98,6 +94,7 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     circle: Boolean = false,
     size: Dp = 140.dp,
+    artworkUri: String? = null,
 ) {
     Column(
         modifier
@@ -106,7 +103,7 @@ fun MediaCard(
             .clickable(onClick = onClick, role = Role.Button),
         horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        CoverArt(color, Modifier.size(size), shape = if (circle) CircleShape else Radii.card)
+        CoverArt(color, Modifier.size(size), shape = if (circle) CircleShape else Radii.card, artworkUri = artworkUri)
         Text(
             title,
             style = MaterialTheme.typography.labelMedium,
@@ -127,7 +124,14 @@ fun MediaCard(
     }
 }
 
-data class ShelfItem(val key: String, val title: String, val subtitle: String, val color: Color, val circle: Boolean = false)
+data class ShelfItem(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val color: Color,
+    val circle: Boolean = false,
+    val artworkUri: String? = null,
+)
 
 /** MediaShelf: a titled horizontal row of [MediaCard]s. */
 @Composable
@@ -143,7 +147,7 @@ fun MediaShelf(
         SectionHeader(title, Modifier.padding(horizontal = Spacing.screen), actionLabel = actionLabel, onAction = onAction)
         LazyRow(contentPadding = PaddingValues(horizontal = Spacing.screen), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(items, key = { it.key }) { item ->
-                MediaCard(item.title, item.subtitle, item.color, { onItemClick(item) }, circle = item.circle)
+                MediaCard(item.title, item.subtitle, item.color, { onItemClick(item) }, circle = item.circle, artworkUri = item.artworkUri)
             }
         }
     }
@@ -180,20 +184,6 @@ fun CategoryTile(
             )
         }
     }
-}
-
-/** The small "E" badge for explicit tracks. */
-@Composable
-fun ExplicitBadge(modifier: Modifier = Modifier) {
-    Text(
-        "E",
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 12.sp),
-        color = MusifyColors.Background,
-        modifier = modifier
-            .background(MusifyColors.TextMuted, RoundedCornerShape(2.dp))
-            .padding(horizontal = 4.dp, vertical = 1.dp)
-            .semantics { contentDescription = "Explicit" },
-    )
 }
 
 @Preview

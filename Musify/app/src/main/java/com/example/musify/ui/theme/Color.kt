@@ -18,8 +18,6 @@ object MusifyColors {
     val TextSubtle = Color(0xFF8A8893)
     val Accent = Color(0xFFFF7A3D)
     val OnAccent = Color(0xFF1A0B03)
-    val Avatar = Color(0xFFFF8FB1)
-    val OnAvatar = Color(0xFF2A0E18)
 
     // Cover and category palette.
     val Ember = Color(0xFFE2543B)

@@ -8,9 +8,8 @@ organised, and how to get a change merged.
 - **Report a bug.** Open an issue with steps to reproduce it, what you expected, what happened, and your
   device or emulator and Android version. A screenshot or a `logcat` excerpt helps a lot.
 - **Suggest a feature.** Open an issue first, so we can agree on the approach before you write code.
-  Check the roadmap in [the plan](docs/plans/plan_1_compose-revamp.md) to see whether it's already planned.
-- **Pick up planned work.** Phase 2 items in the plan (background playback, queue reordering, Room
-  persistence, tests) are good places to start. Comment on the matching issue, or open one, so work isn't duplicated.
+  Check [the backlog](docs/BACKLOG.md) to see whether it's already listed or planned.
+- **Pick up planned work.** Items in [the backlog](docs/BACKLOG.md) are good places to start. Comment on the matching issue, or open one, so work isn't duplicated.
 - **Improve the docs.** Fixes to the README, the docs in `docs/` or KDoc are always welcome.
 
 ## Setting up

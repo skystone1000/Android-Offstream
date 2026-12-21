@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -19,7 +21,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +61,6 @@ fun MiniPlayer(
     progress: Float,
     onClick: () -> Unit,
     onTogglePlay: () -> Unit,
-    onDevices: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -76,12 +76,15 @@ fun MiniPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CoverArt(track.color, Modifier.size(40.dp))
+                CoverArt(
+                    track.color,
+                    if (track.isVideo) Modifier.height(40.dp).aspectRatio(16f / 9f) else Modifier.size(40.dp),
+                    artworkUri = track.artworkUri,
+                )
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artistNames, style = MaterialTheme.typography.bodySmall, color = MusifyColors.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                MusifyIconButton(Icons.Rounded.Devices, "Connect to a device", onDevices, tint = MusifyColors.Text, iconSize = 22.dp)
                 PlayButton(isPlaying, onTogglePlay, size = 44.dp, containerColor = Color.Transparent, contentColor = MusifyColors.Text)
             }
             Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).padding(horizontal = 8.dp)) {
@@ -141,7 +144,7 @@ private fun ShellPreview() = MusifyTheme {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MiniPlayer(
                 Track("t", "Neon Tides", listOf("a"), "Halcyon Drive", "c", MusifyColors.Ember, 227_000),
-                isPlaying = true, progress = 0.38f, onClick = {}, onTogglePlay = {}, onDevices = {},
+                isPlaying = true, progress = 0.38f, onClick = {}, onTogglePlay = {},
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
             MusifyBottomBar(Tab.Home, {})

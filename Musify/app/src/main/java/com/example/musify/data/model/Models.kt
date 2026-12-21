@@ -2,15 +2,18 @@ package com.example.musify.data.model
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import com.example.musify.ui.theme.MusifyColors
 
 @Immutable
 data class Artist(
     val id: String,
     val name: String,
     val color: Color,
-    val monthlyListeners: Long,
+    val trackCount: Int,
+    val artworkUri: String? = null,
 )
 
+/** Something that can be queued: a song, or a video seen as a track ([Video.asTrack]). */
 @Immutable
 data class Track(
     val id: String,
@@ -21,12 +24,20 @@ data class Track(
     val color: Color,
     val durationMs: Long,
     val plays: Long = 0,
-    val explicit: Boolean = false,
+    val uri: String = "",
+    val albumTitle: String = "",
+    val trackNumber: Int? = null,
+    val year: Int? = null,
+    val dateAddedSec: Long = 0,
+    val folder: String = "",
+    val isVideo: Boolean = false,
+    val artworkUri: String? = null,
+    val mimeType: String? = null,
 )
 
-enum class CollectionType(val label: String) { Album("Album"), Playlist("Playlist") }
+enum class CollectionType(val label: String) { Album("Album"), Playlist("Playlist"), Folder("Folder") }
 
-/** An album or a playlist: both are an ordered list of tracks with a cover and an owner. */
+/** An album, a playlist or a folder: all are an ordered list of tracks with a cover. */
 @Immutable
 data class MediaCollection(
     val id: String,
@@ -34,17 +45,12 @@ data class MediaCollection(
     val title: String,
     val description: String,
     val owner: String,
-    val ownerIsMusify: Boolean,
     val color: Color,
     val trackIds: List<String>,
-    val saves: Long = 0,
     val year: Int? = null,
     val artistId: String? = null,
+    val artworkUri: String? = null,
 )
-
-/** A colored Search tile. */
-@Immutable
-data class Category(val title: String, val color: Color, val artColor: Color, val darkText: Boolean = false)
 
 /** Something in Your Library. */
 @Immutable
@@ -52,27 +58,21 @@ sealed interface LibraryItem {
     val id: String
     val title: String
     val color: Color
+    val artworkUri: String?
     val pinned: Boolean
-    val downloaded: Boolean
 
-    data class OfCollection(
-        val collection: MediaCollection,
-        override val pinned: Boolean = false,
-        override val downloaded: Boolean = false,
-    ) : LibraryItem {
+    data class OfCollection(val collection: MediaCollection, override val pinned: Boolean = false) : LibraryItem {
         override val id get() = collection.id
         override val title get() = collection.title
         override val color get() = collection.color
+        override val artworkUri get() = collection.artworkUri
     }
 
-    data class OfArtist(
-        val artist: Artist,
-        override val pinned: Boolean = false,
-        override val downloaded: Boolean = false,
-    ) : LibraryItem {
+    data class OfArtist(val artist: Artist, override val pinned: Boolean = false) : LibraryItem {
         override val id get() = artist.id
         override val title get() = artist.name
         override val color get() = artist.color
+        override val artworkUri get() = artist.artworkUri
     }
 }
 
@@ -80,13 +80,61 @@ sealed interface LibraryItem {
 @Immutable
 data class LyricLine(val timeMs: Long, val text: String)
 
-/** A video in the Videos screen's "Up next" list. */
 @Immutable
-data class Video(val id: String, val title: String, val artist: String, val length: String, val color: Color)
+data class Video(
+    val id: String,
+    val title: String,
+    val uri: String,
+    val durationMs: Long,
+    val width: Int,
+    val height: Int,
+    val sizeBytes: Long,
+    val folder: String,
+    val dateAddedSec: Long,
+    val color: Color,
+    val mimeType: String? = null,
+)
 
+/** How much of the video was watched, 0..1, from the saved resume positions. */
+fun Video.watched(positions: Map<String, Long>): Float =
+    if (durationMs > 0) ((positions[id] ?: 0L).toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+/** The video as a queue item. Its folder stands in for the artist and the album. */
+fun Video.asTrack() = Track(
+    id = id,
+    title = title,
+    artistIds = emptyList(),
+    artistNames = folderName(folder),
+    collectionId = "f:$folder",
+    color = color,
+    durationMs = durationMs,
+    uri = uri,
+    dateAddedSec = dateAddedSec,
+    folder = folder,
+    isVideo = true,
+    artworkUri = uri,
+    mimeType = mimeType,
+)
+
+/** The last part of a folder path: "Rock" for "Music/Rock/". */
+fun folderName(folder: String): String = folder.trim('/').substringAfterLast('/').ifEmpty { "Internal storage" }
+
+/** The generated-cover color of an item without artwork; always the same for the same [key]. */
+fun paletteColor(key: String): Color = MusifyColors.Covers[key.hashCode().mod(MusifyColors.Covers.size)]
+
+/** 4:07, or 1:02:09 from an hour up. */
 fun Long.formatDuration(): String {
-    val totalSeconds = (this / 1000).coerceAtLeast(0)
-    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+    val total = (this / 1000).coerceAtLeast(0)
+    val (hours, minutes, seconds) = Triple(total / 3600, total / 60 % 60, total % 60)
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
 }
 
-fun Long.formatCount(): String = "%,d".format(this)
+/** "1 song", "3 songs". */
+fun Int.counted(one: String, many: String = one + "s"): String = if (this == 1) "1 $one" else "%,d $many".format(this)
+
+/** 1,400,000 → "1.4 MB". */
+fun Long.formatFileSize(): String = when {
+    this >= 1_000_000_000 -> "%.1f GB".format(this / 1e9)
+    this >= 1_000_000 -> "%.0f MB".format(this / 1e6)
+    else -> "%.0f KB".format(this / 1e3)
+}

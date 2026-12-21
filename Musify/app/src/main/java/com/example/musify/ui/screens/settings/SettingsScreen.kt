@@ -1,0 +1,147 @@
+package com.example.musify.ui.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.musify.data.model.counted
+import com.example.musify.data.model.folderName
+import com.example.musify.media.FolderSummary
+import com.example.musify.media.isExcluded
+import com.example.musify.settings.Settings
+import com.example.musify.ui.components.BackBar
+import com.example.musify.ui.components.ChoiceRow
+import com.example.musify.ui.components.SettingDivider
+import com.example.musify.ui.components.SettingRow
+import com.example.musify.ui.components.SettingsSection
+import com.example.musify.ui.components.ShellBottomClearance
+import com.example.musify.ui.theme.MusifyColors
+import com.example.musify.ui.theme.MusifyTheme
+import com.example.musify.ui.theme.Spacing
+
+/** What the Settings screen knows about the library. */
+data class LibrarySummary(val songs: Int, val videos: Int, val folders: List<FolderSummary>, val scanning: Boolean)
+
+private val SHORT_AUDIO = listOf(0 to "Off", 30 to "Shorter than 30 seconds", 60 to "Shorter than 1 minute")
+
+/** 19 Settings: the library, and about the app. */
+@Composable
+fun SettingsScreen(
+    settings: Settings,
+    library: LibrarySummary,
+    versionName: String,
+    onUpdate: ((Settings) -> Settings) -> Unit,
+    onRescan: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        BackBar(onBack)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen)) {
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            LibrarySection(settings, library, onUpdate, onRescan, onOpenFolders)
+            SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }
+            Spacer(Modifier.height(ShellBottomClearance))
+        }
+    }
+}
+
+@Composable
+private fun LibrarySection(
+    settings: Settings, library: LibrarySummary, onUpdate: ((Settings) -> Settings) -> Unit, onRescan: () -> Unit, onOpenFolders: () -> Unit,
+) = SettingsSection("Library") {
+    SettingRow(
+        Icons.Rounded.Refresh, "Rescan", "${library.songs.counted("song")} · ${library.videos.counted("video")}",
+        enabled = !library.scanning, onClick = onRescan,
+        trailing = {
+            if (library.scanning) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = MusifyColors.Accent, strokeWidth = 2.dp)
+            } else {
+                Text("Scan now", style = MaterialTheme.typography.titleSmall, color = MusifyColors.Accent)
+            }
+        },
+    )
+    SettingDivider()
+    SettingRow(Icons.Rounded.Schedule, "Hide short audio", "Leave out ringtones and voice notes")
+    Column(Modifier.selectableGroup()) {
+        SHORT_AUDIO.forEach { (seconds, label) ->
+            ChoiceRow(label, settings.minTrackDurationSec == seconds, { onUpdate { it.copy(minTrackDurationSec = seconds) } })
+        }
+    }
+    SettingDivider()
+    val hidden = library.folders.count { isExcluded(it.path, settings.excludedFolders) }
+    SettingRow(
+        Icons.Outlined.Folder, "Folders",
+        if (hidden == 0) "All ${library.folders.size} shown" else "$hidden of ${library.folders.size} hidden",
+        onClick = onOpenFolders,
+    )
+}
+
+/** 19b Folders: turn a folder off to hide what's in it. */
+@Composable
+fun FoldersScreen(settings: Settings, folders: List<FolderSummary>, onUpdate: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        BackBar(onBack, title = "Folders")
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
+            item {
+                Text(
+                    "Turn a folder off to hide its songs and videos.", style = MaterialTheme.typography.bodyMedium,
+                    color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
+            }
+            items(folders, key = { it.path }) { folder ->
+                // A folder inside a hidden one is hidden with it, so its own switch can't do anything.
+                val hiddenByParent = isExcluded(folder.path, settings.excludedFolders - folder.path)
+                val contents = listOfNotNull(
+                    folder.songs.counted("song").takeIf { folder.songs > 0 },
+                    folder.videos.counted("video").takeIf { folder.videos > 0 },
+                ).joinToString()
+                val path = folder.path.trimEnd('/')
+                SettingRow(
+                    Icons.Outlined.Folder, folderName(folder.path),
+                    if ('/' in path) "$path · $contents" else contents,
+                    enabled = !hiddenByParent,
+                    checked = !hiddenByParent && folder.path !in settings.excludedFolders,
+                    onCheckedChange = { shown ->
+                        onUpdate { it.copy(excludedFolders = if (shown) it.excludedFolders - folder.path else it.excludedFolders + folder.path) }
+                    },
+                )
+            }
+            item { Spacer(Modifier.height(ShellBottomClearance)) }
+        }
+    }
+}
+
+private val PreviewFolders = listOf(FolderSummary("Demo/", 1, 1), FolderSummary("Music/Road/", 18, 0), FolderSummary("Recordings/", 40, 0))
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun SettingsPreview() = MusifyTheme {
+    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", {}, {}, {}, {})
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun FoldersPreview() = MusifyTheme { FoldersScreen(Settings(excludedFolders = setOf("Recordings/")), PreviewFolders, {}, {}) }

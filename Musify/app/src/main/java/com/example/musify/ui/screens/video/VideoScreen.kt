@@ -1,6 +1,5 @@
 package com.example.musify.ui.screens.video
 
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,22 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,11 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -57,30 +48,30 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.example.musify.R
 import com.example.musify.data.model.Video
+import com.example.musify.data.model.folderName
 import com.example.musify.data.model.formatDuration
+import com.example.musify.data.model.formatFileSize
 import com.example.musify.ui.components.BackBar
-import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.MusifySeekBar
 import com.example.musify.ui.components.PlayButton
+import com.example.musify.ui.components.VideoRow
 import com.example.musify.ui.theme.MusifyColors
-import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
 /**
- * 11 Video: the bundled demo clip (res/raw/birds.mp4) in a Media3 PlayerView with Compose controls,
- * replacing the old VideoPlayerActivity's VideoView. The music player pauses while it plays.
+ * 11 Video: one video in a Media3 PlayerView with Compose controls, on a player of its own. The music player
+ * pauses while it plays.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoScreen(upNext: List<Video>, onBack: () -> Unit, onStart: () -> Unit) {
+fun VideoScreen(video: Video, others: List<Video>, onOpen: (Video) -> Unit, onBack: () -> Unit, onStart: () -> Unit) {
     val context = LocalContext.current
-    val player = remember {
+    val player = remember(video.id) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.parse("android.resource://${context.packageName}/${R.raw.birds}")))
+            setMediaItem(MediaItem.fromUri(video.uri))
             prepare()
         }
     }
@@ -115,9 +106,7 @@ fun VideoScreen(upNext: List<Video>, onBack: () -> Unit, onStart: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
-        BackBar(onBack, title = "Videos") {
-            MusifyIconButton(Icons.Rounded.Devices, "Cast to a device", {}, tint = MusifyColors.Text, iconSize = 20.dp)
-        }
+        BackBar(onBack, title = "Videos")
         Box(
             Modifier
                 .fillMaxWidth()
@@ -126,11 +115,11 @@ fun VideoScreen(upNext: List<Video>, onBack: () -> Unit, onStart: () -> Unit) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { controlsVisible = !controlsVisible },
         ) {
             AndroidView(
+                update = { it.player = player },
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         useController = false
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        this.player = player
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -167,49 +156,15 @@ fun VideoScreen(upNext: List<Video>, onBack: () -> Unit, onStart: () -> Unit) {
                 }
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = Spacing.screen)) {
             item {
-                Column {
-                    Text("Birds at Dawn (Visualizer)", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                    Text("Juniper & Ash · 182K views", style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
+                Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, bottom = 12.dp)) {
+                    Text(video.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                    Text(listOf(folderName(video.folder), "${video.width} × ${video.height}", video.sizeBytes.formatFileSize()).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillAction(Icons.Rounded.FavoriteBorder, "Like")
-                    PillAction(Icons.Rounded.Share, "Share")
-                    PillAction(Icons.Rounded.Add, "Save")
-                }
-            }
-            item { Text("Up next", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp).semantics { heading() }) }
-            items(upNext, key = { it.id }) { v ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        CoverArt(v.color, Modifier.width(144.dp).aspectRatio(16f / 9f), shape = Radii.card)
-                        Text(
-                            v.length,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.7f), Radii.art).padding(horizontal = 5.dp, vertical = 2.dp),
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(v.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(v.artist, style = MaterialTheme.typography.bodySmall, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
-                    }
-                }
-            }
+            items(others, key = { it.id }) { v -> VideoRow(v, { onOpen(v) }) }
             item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun PillAction(icon: ImageVector, label: String) {
-    Surface(onClick = {}, shape = Radii.pill, color = MusifyColors.SurfaceRaised) {
-        Row(Modifier.height(36.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

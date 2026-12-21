@@ -1,0 +1,98 @@
+package com.example.musify.data
+
+import com.example.musify.data.model.CollectionType
+import com.example.musify.media.MediaIndex
+import com.example.musify.media.index
+import com.example.musify.media.row
+import com.example.musify.media.videoRow
+import com.example.musify.userdata.StoredPlaylist
+import com.example.musify.userdata.UserData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LocalMusicRepositoryTest {
+    private val three = index(
+        row(id = 1, title = "C", albumId = 1, artistId = 1, artist = "One", dateAddedSec = 10),
+        row(id = 2, title = "B", albumId = 2, artistId = 2, artist = "Two", dateAddedSec = 30),
+        row(id = 3, title = "A", albumId = 3, artistId = 2, artist = "Two", dateAddedSec = 20),
+        videos = listOf(videoRow(id = 1)),
+    )
+
+    private fun repo(user: UserData = UserData(), index: MediaIndex = three) = LocalMusicRepository(index, user)
+
+    @Test fun emptyIndex_everyListEmpty_andLikedSongsStillPresent() {
+        val r = repo(index = MediaIndex.Empty)
+        assertTrue(r.allTracks.isEmpty() && r.albums.isEmpty() && r.artists.isEmpty() && r.folders.isEmpty() && r.videos.isEmpty())
+        assertTrue(r.recentlyPlayed.isEmpty() && r.recentlyAdded.isEmpty() && r.topArtists.isEmpty())
+        assertEquals(listOf("liked"), r.playlists.map { it.id })
+        assertFalse(r.hasDeviceMedia)
+    }
+
+    @Test fun likedSongs_listsLikedTracksNewestFirst_skippingMissing() {
+        val r = repo(UserData(likedTrackIds = listOf("t3", "t99", "t1")))
+        assertEquals(listOf("t3", "t1"), r.tracksOf(r.collection("liked")!!).map { it.id })
+    }
+
+    @Test fun userPlaylist_resolvesTrackIdsInOrder_skippingMissing() {
+        val r = repo(UserData(playlists = listOf(StoredPlaylist("p5", "Road", listOf("t2", "t99", "t1"), 5))))
+        val p = r.collection("p5")!!
+        assertEquals("Road", p.title)
+        assertEquals(CollectionType.Playlist, p.type)
+        assertEquals(listOf("t2", "t1"), r.tracksOf(p).map { it.id })
+        assertEquals(listOf("t2", "t1"), p.trackIds)
+    }
+
+    @Test fun userPlaylist_canMixSongsAndVideos() {
+        val r = repo(UserData(playlists = listOf(StoredPlaylist("p5", "Mix", listOf("v1", "t1"), 5))))
+        assertEquals(listOf(true, false), r.tracksOf(r.collection("p5")!!).map { it.isVideo })
+    }
+
+    @Test fun recentlyPlayed_ignoresUnknownIds() =
+        assertEquals(listOf("al3", "al1"), repo(UserData(recentCollectionIds = listOf("al3", "al99", "ar1", "al1"))).recentlyPlayed.map { it.id })
+
+    @Test fun recentlyAdded_ordersAlbumsByNewestTrack() = assertEquals(listOf("al2", "al3", "al1"), repo().recentlyAdded.map { it.id })
+
+    @Test fun quickPicks_distinctMax8_likedFirst() {
+        val many = index(*(1..12L).map { row(id = it, albumId = it, dateAddedSec = it) }.toTypedArray())
+        val picks = repo(UserData(recentCollectionIds = listOf("al5", "al12")), many).quickPicks.map { it.id }
+        assertEquals(listOf("liked", "al5", "al12", "al11", "al10", "al9", "al8", "al7"), picks)
+    }
+
+    @Test fun popularTracks_ordersByPlayCountThenTitle_max5() {
+        val many = index(*(1..7L).map { row(id = it, title = "T$it", artistId = 1) }.toTypedArray())
+        val r = repo(UserData(playCounts = mapOf("t6" to 3, "t7" to 9)), many)
+        assertEquals(listOf("t7", "t6", "t1", "t2", "t3"), r.popularTracks("ar1").map { it.id })
+        assertEquals(9L, r.popularTracks("ar1").first().plays)
+    }
+
+    @Test fun topArtists_ordersBySummedPlayCounts() {
+        assertEquals(listOf("ar2", "ar1"), repo().topArtists.map { it.id })
+        assertEquals(listOf("ar1", "ar2"), repo(UserData(playCounts = mapOf("t1" to 5, "t2" to 2, "t3" to 2))).topArtists.map { it.id })
+    }
+
+    @Test fun library_savedFirst_thenRecent_thenTitle() {
+        val ids = repo(UserData(savedIds = listOf("ar1"), recentCollectionIds = listOf("al3"))).library.map { it.id }
+        assertEquals(listOf("liked", "ar1", "al3"), ids.take(3))
+        assertEquals(setOf("al1", "al2", "ar2", "f:Music/"), ids.drop(3).toSet())
+        assertTrue(repo(UserData(savedIds = listOf("ar1"))).library.first { it.id == "ar1" }.pinned)
+    }
+
+    @Test fun search_includesVideosAndPlaylists() {
+        val r = repo(UserData(playlists = listOf(StoredPlaylist("p5", "Video night", emptyList(), 5)))).search("video")
+        assertEquals(listOf("v1"), r.videos.map { it.id })
+        assertEquals(listOf("p5"), r.playlists.map { it.id })
+    }
+
+    @Test fun lyrics_isEmpty() = assertTrue(repo().lyrics("t1").isEmpty())
+
+    @Test fun collection_unknownId_isNull() = assertNull(repo().collection("p404"))
+
+    @Test fun hasDeviceMedia_falseWithOnlyDemoItems() {
+        val demo = MediaIndex.build(listOf(DemoMedia.audio("x")), listOf(DemoMedia.video("x")), "a", "v")
+        assertFalse(repo(index = demo).hasDeviceMedia)
+        assertTrue(repo().hasDeviceMedia)
+    }
+}

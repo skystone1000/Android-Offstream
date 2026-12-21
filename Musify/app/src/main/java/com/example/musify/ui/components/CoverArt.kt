@@ -1,17 +1,16 @@
 package com.example.musify.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -19,17 +18,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.musify.media.rememberArtwork
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 
+/** How large to load artwork: [ROW] for lists, cards and tiles, [FULL] for a cover that fills the screen's width. */
+object ArtworkSize {
+    const val ROW = 384
+    const val FULL = 1080
+}
+
 /**
- * Generated cover art: a solid color with a soft disc and a ring, as in the design. Stands in for real
- * artwork until a catalog with images is wired in (then this becomes the placeholder under Coil's image).
+ * The cover of a song, album, playlist, folder or video: the artwork behind [artworkUri] when there is one,
+ * otherwise a generated cover, a solid color with a soft disc and a ring.
  */
 @Composable
 fun CoverArt(
@@ -37,13 +43,20 @@ fun CoverArt(
     modifier: Modifier = Modifier,
     shape: Shape = Radii.art,
     elevation: Dp = 0.dp,
+    artworkUri: String? = null,
+    artworkPx: Int = ArtworkSize.ROW,
 ) {
+    val artwork = rememberArtwork(artworkUri, artworkPx)
     Box(
         modifier
             .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
             .clip(shape)
             .background(color),
     ) {
+        if (artwork != null) {
+            Image(artwork, contentDescription = null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            return@Box
+        }
         Canvas(Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
@@ -60,35 +73,11 @@ fun CoverArt(
     }
 }
 
-/** A round initial avatar (profile button, profile header). */
-@Composable
-fun Avatar(
-    initial: String,
-    modifier: Modifier = Modifier,
-    size: Dp = 32.dp,
-    color: Color = MusifyColors.Avatar,
-    contentColor: Color = MusifyColors.OnAvatar,
-) {
-    Box(modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-        Text(
-            initial,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-            style = if (size >= 64.dp) {
-                MaterialTheme.typography.displayLarge.copy(fontSize = (size.value * 0.42f).sp, lineHeight = (size.value * 0.5f).sp)
-            } else {
-                MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp)
-            },
-        )
-    }
-}
-
 @Preview
 @Composable
 private fun CoverArtPreview() = MusifyTheme {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MusifyColors.Covers.take(4).forEach { CoverArt(it, Modifier.size(56.dp)) }
         CoverArt(MusifyColors.Cobalt, Modifier.size(56.dp), shape = CircleShape)
-        Avatar("S")
     }
 }

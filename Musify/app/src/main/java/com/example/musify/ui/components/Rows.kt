@@ -6,10 +6,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,9 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +51,7 @@ import com.example.musify.data.model.Track
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
+import com.example.musify.ui.theme.shade
 
 /** EqualizerBars: three bars that bounce while [animate] (the "now playing" mark). */
 @Composable
@@ -81,8 +89,8 @@ fun EqualizerBars(
 private val STILL = listOf(1f, 0.58f, 0.83f)
 
 /**
- * TrackRow: art (or a number), title with the playing mark, explicit badge and artist line, and a more
- * button. The playing track's title is accent-colored.
+ * TrackRow: art (or a number), title with the playing mark, artist line, and a more button when [onMore] is
+ * given. A video gets a wide thumbnail and a camera badge. The playing track's title is accent-colored.
  */
 @Composable
 fun TrackRow(
@@ -96,7 +104,7 @@ fun TrackRow(
     showArt: Boolean = true,
     artSize: Dp = 48.dp,
     trailing: (@Composable () -> Unit)? = null,
-    onMore: (() -> Unit)? = {},
+    onMore: (() -> Unit)? = null,
 ) {
     Row(
         modifier
@@ -116,7 +124,13 @@ fun TrackRow(
                 modifier = Modifier.width(18.dp),
             )
         }
-        if (showArt) CoverArt(track.color, Modifier.size(artSize))
+        if (showArt) {
+            CoverArt(
+                track.color,
+                if (track.isVideo) Modifier.width(80.dp).aspectRatio(16f / 9f) else Modifier.size(artSize),
+                artworkUri = track.artworkUri,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isCurrent) EqualizerBars(animate = isPlaying)
@@ -133,7 +147,7 @@ fun TrackRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (track.explicit) ExplicitBadge()
+                if (track.isVideo) Icon(Icons.Rounded.Videocam, "Video", tint = MusifyColors.TextMuted, modifier = Modifier.size(14.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -144,7 +158,7 @@ fun TrackRow(
     }
 }
 
-/** LibraryRow: square (playlist, album) or round (artist) art, title, pinned/downloaded marks and a type line. */
+/** LibraryRow: square (playlist, album, folder) or round (artist) art, title, a saved mark and a type line. */
 @Composable
 fun LibraryRow(
     title: String,
@@ -154,8 +168,9 @@ fun LibraryRow(
     modifier: Modifier = Modifier,
     circle: Boolean = false,
     pinned: Boolean = false,
-    downloaded: Boolean = false,
     highlighted: Boolean = false,
+    artworkUri: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier
@@ -166,21 +181,47 @@ fun LibraryRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CoverArt(color, Modifier.size(60.dp), shape = if (circle) CircleShape else Radii.art)
+        CoverArt(color, Modifier.size(60.dp), shape = if (circle) CircleShape else Radii.art, artworkUri = artworkUri)
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = if (highlighted) MusifyColors.Accent else MusifyColors.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (pinned) Icon(Icons.Rounded.PushPin, "Pinned", tint = MusifyColors.Accent, modifier = Modifier.size(14.dp))
-                if (downloaded) Icon(Icons.Rounded.CheckCircle, "Downloaded", tint = MusifyColors.Accent, modifier = Modifier.size(14.dp))
+                if (pinned) Icon(Icons.Rounded.PushPin, "Saved", tint = MusifyColors.Accent, modifier = Modifier.size(14.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        trailing?.invoke()
+    }
+}
+
+/** FolderRow: a folder icon on the folder's color, its name, and its path and contents. */
+@Composable
+fun FolderRow(title: String, subtitle: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick, role = Role.Button)
+            .height(68.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(56.dp).clip(Radii.card).background(color.shade(0.35f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                subtitle, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MusifyColors.TextSubtle, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -191,10 +232,11 @@ private fun RowsPreview() = MusifyTheme {
         Column {
             val t = Track("t", "Neon Tides", listOf("a"), "Halcyon Drive", "c", MusifyColors.Ember, 227_000)
             TrackRow(t, {}, isCurrent = true, isPlaying = false)
-            TrackRow(t.copy(title = "Tail Lights", explicit = true, color = MusifyColors.Orchid), {})
+            TrackRow(t.copy(title = "Harbour lights", isVideo = true, color = MusifyColors.Orchid), {}, onMore = {})
             TrackRow(t, {}, number = 1, artSize = 44.dp, subtitle = "48,201,577")
-            LibraryRow("Liked Songs", "Playlist · 6 songs", MusifyColors.Cobalt, {}, pinned = true, downloaded = true)
+            LibraryRow("Liked Songs", "Playlist · 6 songs", MusifyColors.Cobalt, {}, pinned = true)
             LibraryRow("Halcyon Drive", "Artist", MusifyColors.Cobalt, {}, circle = true)
+            FolderRow("Road", "Music/Road · 18 songs", MusifyColors.Cobalt, {})
         }
     }
 }

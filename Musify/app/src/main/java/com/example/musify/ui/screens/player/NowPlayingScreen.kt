@@ -13,17 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,9 +38,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.musify.data.SampleCatalog
+import com.example.musify.data.PreviewData
 import com.example.musify.data.model.LyricLine
 import com.example.musify.player.PlayerState
+import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.IconToggle
 import com.example.musify.ui.components.MusifyIconButton
@@ -53,6 +52,7 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.shade
+import kotlinx.coroutines.flow.map
 
 /** The callbacks every player screen shares. */
 data class PlayerActions(
@@ -99,7 +99,7 @@ fun NowPlayingScreen(
                     Text(state.contextLabel.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary)
                     Text(state.contextTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", {}, tint = MusifyColors.Text)
+                Spacer(Modifier.size(48.dp))
             }
             if (track == null) {
                 Text("Nothing playing", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(48.dp))
@@ -113,6 +113,8 @@ fun NowPlayingScreen(
                     .aspectRatio(1f),
                 shape = Radii.tile,
                 elevation = 24.dp,
+                artworkUri = track.artworkUri,
+                artworkPx = ArtworkSize.FULL,
             )
             Column(Modifier.padding(horizontal = 24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,13 +142,11 @@ fun NowPlayingScreen(
                     modifier = Modifier.padding(top = 6.dp), inactiveTint = PlayerSecondary,
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MusifyIconButton(Icons.Rounded.Devices, "Connect to a device", {}, tint = PlayerSecondary, iconSize = 20.dp)
                     Spacer(Modifier.weight(1f))
-                    MusifyIconButton(Icons.Rounded.Share, "Share", {}, tint = PlayerSecondary, iconSize = 20.dp)
                     MusifyIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onOpenQueue, tint = PlayerSecondary, iconSize = 22.dp)
                 }
             }
-            LyricsCard(
+            if (lyrics.isNotEmpty()) LyricsCard(
                 lyrics = lyrics.fittedTo(state.durationMs),
                 positionMs = state.positionMs,
                 color = track.color.shade(0.18f),
@@ -195,9 +195,9 @@ internal fun currentLineIndex(lyrics: List<LyricLine>, positionMs: Long): Int = 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun NowPlayingPreview() = MusifyTheme {
-    val t = SampleCatalog.tracks.first()
+    val t = PreviewData.repository.allTracks.first()
     NowPlayingScreen(
         PlayerState(queue = listOf(t), index = 0, isPlaying = true, positionMs = 86_000, durationMs = 227_000, contextLabel = "Playing from playlist", contextTitle = "Late Night Drive", likedTrackIds = setOf(t.id)),
-        SampleCatalog.lyrics, PlayerActions(), {}, {}, {}, {},
+        PreviewData.lyrics, PlayerActions(), {}, {}, {}, {},
     )
 }
