@@ -89,7 +89,7 @@ class ArtworkLoader(
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return retriever.frameAtTime
             val scale = (sizePx.toFloat() / maxOf(width, height)).coerceAtMost(1f)
             return retriever.getScaledFrameAtTime(
-                FRAME_TIME_US, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                FRAME_TIME_US, MediaMetadataRetriever.OPTION_CLOSEST,
                 (width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1),
             )
         } finally {

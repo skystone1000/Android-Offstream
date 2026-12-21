@@ -15,6 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +33,7 @@ import com.example.musify.data.model.counted
 import com.example.musify.data.model.folderName
 import com.example.musify.media.FolderSummary
 import com.example.musify.media.isExcluded
+import com.example.musify.settings.BackgroundVideoMode
 import com.example.musify.settings.Settings
 import com.example.musify.ui.components.BackBar
 import com.example.musify.ui.components.ChoiceRow
@@ -40,21 +44,34 @@ import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
+import kotlinx.coroutines.flow.first
 
 /** What the Settings screen knows about the library. */
 data class LibrarySummary(val songs: Int, val videos: Int, val folders: List<FolderSummary>, val scanning: Boolean)
 
 private val SHORT_AUDIO = listOf(0 to "Off", 30 to "Shorter than 30 seconds", 60 to "Shorter than 1 minute")
 
-/** 19 Settings: the library, and about the app. */
+private val LEAVING_VIDEO = listOf(
+    BackgroundVideoMode.PictureInPicture to "Picture-in-picture",
+    BackgroundVideoMode.PlayAudio to "Keep playing the sound",
+    BackgroundVideoMode.Pause to "Pause",
+)
+
+/**
+ * 19 Settings: the library, playback, videos, and about the app.
+ *
+ * @param onOpenEqualizer null when the phone has no equalizer.
+ */
 @Composable
 fun SettingsScreen(
     settings: Settings,
     library: LibrarySummary,
     versionName: String,
+    pipSupported: Boolean,
     onUpdate: ((Settings) -> Settings) -> Unit,
     onRescan: () -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenEqualizer: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
@@ -62,6 +79,10 @@ fun SettingsScreen(
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen)) {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             LibrarySection(settings, library, onUpdate, onRescan, onOpenFolders)
+            if (onOpenEqualizer != null) {
+                SettingsSection("Playback") { SettingRow(Icons.Rounded.Equalizer, "Equalizer", "Opens your phone's equalizer", onClick = onOpenEqualizer) }
+            }
+            VideoSection(settings, pipSupported, onUpdate)
             SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }
             Spacer(Modifier.height(ShellBottomClearance))
         }
@@ -96,6 +117,23 @@ private fun LibrarySection(
         Icons.Outlined.Folder, "Folders",
         if (hidden == 0) "All ${library.folders.size} shown" else "$hidden of ${library.folders.size} hidden",
         onClick = onOpenFolders,
+    )
+}
+
+@Composable
+private fun VideoSection(settings: Settings, pipSupported: Boolean, onUpdate: ((Settings) -> Settings) -> Unit) = SettingsSection("Videos") {
+    SettingRow(Icons.Rounded.PictureInPicture, "When you leave a playing video", if (pipSupported) "Going home or to another app" else "Picture-in-picture isn't supported on this device")
+    // Without picture-in-picture that mode keeps the sound going, so that is the choice to show.
+    val mode = settings.backgroundVideo.takeIf { pipSupported || it != BackgroundVideoMode.PictureInPicture } ?: BackgroundVideoMode.PlayAudio
+    Column(Modifier.selectableGroup()) {
+        LEAVING_VIDEO.filter { pipSupported || it.first != BackgroundVideoMode.PictureInPicture }.forEach { (choice, label) ->
+            ChoiceRow(label, mode == choice, { onUpdate { it.copy(backgroundVideo = choice) } })
+        }
+    }
+    SettingDivider()
+    SettingRow(
+        Icons.Rounded.History, "Resume videos", "Go on where you left off",
+        checked = settings.resumeVideos, onCheckedChange = { on -> onUpdate { it.copy(resumeVideos = on) } },
     )
 }
 
@@ -139,7 +177,7 @@ private val PreviewFolders = listOf(FolderSummary("Demo/", 1, 1), FolderSummary(
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SettingsPreview() = MusifyTheme {
-    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", {}, {}, {}, {})
+    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {})
 }
 
 @Preview(widthDp = 390, heightDp = 844)

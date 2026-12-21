@@ -36,12 +36,13 @@ private val BrowseKind.tile
         BrowseKind.Artists -> BrowseTile(Color(0xFF1F6F62), MusifyColors.Mustard)
         BrowseKind.Folders -> BrowseTile(MusifyColors.Indigo, MusifyColors.Teal)
         BrowseKind.Playlists -> BrowseTile(MusifyColors.Mustard, MusifyColors.Orchid, darkText = true)
-        BrowseKind.Videos -> BrowseTile(Color(0xFFB23A64), MusifyColors.Ember)
     }
+
+private val VideosTile = BrowseTile(Color(0xFFB23A64), MusifyColors.Ember)
 
 /** 03 Search: the search bar, and a tile for every kind of media on the phone. */
 @Composable
-fun SearchScreen(onOpenSearch: () -> Unit, onBrowse: (BrowseKind) -> Unit, onOpenSettings: () -> Unit) {
+fun SearchScreen(onOpenSearch: () -> Unit, onBrowse: (BrowseKind) -> Unit, onOpenVideos: () -> Unit, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
         TabHeader("Search", onOpenSettings)
         LazyVerticalGrid(
@@ -56,6 +57,7 @@ fun SearchScreen(onOpenSearch: () -> Unit, onBrowse: (BrowseKind) -> Unit, onOpe
             items(BrowseKind.entries, key = { it.name }) { kind ->
                 CategoryTile(kind.label, kind.tile.color, kind.tile.artColor, { onBrowse(kind) }, darkText = kind.tile.darkText)
             }
+            item { CategoryTile("Videos", VideosTile.color, VideosTile.artColor, onOpenVideos) }
             item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(ShellBottomClearance)) }
         }
     }
@@ -63,4 +65,4 @@ fun SearchScreen(onOpenSearch: () -> Unit, onBrowse: (BrowseKind) -> Unit, onOpe
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun SearchPreview() = MusifyTheme { SearchScreen({}, {}, {}) }
+private fun SearchPreview() = MusifyTheme { SearchScreen({}, {}, {}, {}) }

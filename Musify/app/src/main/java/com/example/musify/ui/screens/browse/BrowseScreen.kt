@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -26,8 +27,6 @@ import com.example.musify.data.MusicRepository
 import com.example.musify.data.PreviewData
 import com.example.musify.data.model.Artist
 import com.example.musify.data.model.Track
-import com.example.musify.data.model.Video
-import com.example.musify.data.model.asTrack
 import com.example.musify.data.model.counted
 import com.example.musify.navigation.BrowseKind
 import com.example.musify.player.PlayerState
@@ -37,7 +36,6 @@ import com.example.musify.ui.components.LibraryRow
 import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.SortBar
 import com.example.musify.ui.components.TrackRow
-import com.example.musify.ui.components.VideoRow
 import com.example.musify.ui.components.contentsOf
 import com.example.musify.ui.components.folderSubtitle
 import com.example.musify.ui.components.next
@@ -46,7 +44,6 @@ import com.example.musify.ui.theme.MusifyTheme
 
 private enum class SongSort(val label: String) { Title("Title"), Artist("Artist"), DateAdded("Date added") }
 private enum class AlbumSort(val label: String) { Title("Title"), Artist("Artist") }
-private enum class VideoSort(val label: String) { DateAdded("Date added"), Title("Title"), Duration("Duration") }
 
 /** 14 Browse: everything of one [kind] on the phone, sorted. */
 @Composable
@@ -58,7 +55,6 @@ fun BrowseScreen(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onOpenCollection: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
-    onPlayVideo: (Video) -> Unit,
     onTrackOptions: ((Track) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
@@ -75,7 +71,6 @@ fun BrowseScreen(
             BrowseKind.Playlists -> Items(repository.playlists, { it.id }) { p ->
                 LibraryRow(p.title, repository.contentsOf(p), p.color, { onOpenCollection(p.id) }, artworkUri = p.artworkUri)
             }
-            BrowseKind.Videos -> Videos(repository, onPlayVideo, onTrackOptions)
         }
     }
 }
@@ -117,20 +112,6 @@ private fun Albums(repository: MusicRepository, onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun Videos(repository: MusicRepository, onPlay: (Video) -> Unit, onOptions: ((Track) -> Unit)?) {
-    var sort by rememberSaveable { mutableStateOf(VideoSort.DateAdded) }
-    val videos = remember(repository.videos, sort) {
-        when (sort) {
-            VideoSort.DateAdded -> repository.videos // Newest first already.
-            VideoSort.Title -> repository.videos.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-            VideoSort.Duration -> repository.videos.sortedByDescending { it.durationMs }
-        }
-    }
-    if (videos.isNotEmpty()) SortBar(sort.label, { sort = sort.next() }) { Count(videos.size.counted("video")) }
-    Items(videos, { it.id }) { v -> VideoRow(v, { onPlay(v) }, onMore = onOptions?.let { { it(v.asTrack()) } }) }
-}
-
-@Composable
 private fun Count(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(end = 12.dp))
 
@@ -149,8 +130,8 @@ private fun Empty() = Text(
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun BrowseSongsPreview() = MusifyTheme { BrowseScreen(BrowseKind.Songs, PreviewData.repository, PlayerState(), {}, { _, _ -> }, {}, {}, {}) }
+private fun BrowseSongsPreview() = MusifyTheme { BrowseScreen(BrowseKind.Songs, PreviewData.repository, PlayerState(), {}, { _, _ -> }, {}, {}) }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun BrowseFoldersPreview() = MusifyTheme { BrowseScreen(BrowseKind.Folders, PreviewData.repository, PlayerState(), {}, { _, _ -> }, {}, {}, {}) }
+private fun BrowseFoldersPreview() = MusifyTheme { BrowseScreen(BrowseKind.Folders, PreviewData.repository, PlayerState(), {}, { _, _ -> }, {}, {}) }

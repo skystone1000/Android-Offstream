@@ -37,21 +37,24 @@ import com.example.musify.data.LocalMusicRepository
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
+import com.example.musify.data.model.asTrack
 import com.example.musify.media.LocalMediaLibrary
 import com.example.musify.media.MediaAccess
 import com.example.musify.media.canReadAudio
 import com.example.musify.media.mediaAccess
 import com.example.musify.media.rememberGrantedMedia
 import com.example.musify.media.rememberMediaRequest
-import com.example.musify.navigation.BrowseKind
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
 import com.example.musify.navigation.Tab
+import com.example.musify.navigation.playerRouteFor
 import com.example.musify.player.PlayerViewModel
 import com.example.musify.settings.Settings
 import com.example.musify.ui.components.MiniPlayer
 import com.example.musify.ui.components.MusifyBottomBar
 import com.example.musify.ui.components.MusifyLogo
+import com.example.musify.ui.pip.LocalPipHost
+import com.example.musify.ui.pip.rememberIsInPipMode
 import com.example.musify.ui.screens.artist.ArtistScreen
 import com.example.musify.ui.screens.browse.BrowseScreen
 import com.example.musify.ui.screens.collection.CollectionScreen
@@ -67,13 +70,15 @@ import com.example.musify.ui.screens.search.SearchScreen
 import com.example.musify.ui.screens.settings.FoldersScreen
 import com.example.musify.ui.screens.settings.LibrarySummary
 import com.example.musify.ui.screens.settings.SettingsScreen
-import com.example.musify.ui.screens.video.VideoScreen
+import com.example.musify.ui.screens.video.VideoPlayerScreen
+import com.example.musify.ui.screens.videos.VideosScreen
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.Radii
 import com.example.musify.userdata.UserData
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.movePlaylistItem
 import com.example.musify.userdata.toggleSaved
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -104,6 +109,7 @@ fun MusifyApp(container: AppContainer) {
         userData = container.userData,
         settings = settings,
         updateSettings = { change -> scope.launch { container.settings.update(change) } },
+        access = access,
         canReadAudio = canReadAudio(Build.VERSION.SDK_INT, granted),
         onManageAccess = request::run,
     )
@@ -127,13 +133,15 @@ private fun MusifyShell(
     userData: UserDataRepository,
     settings: Settings,
     updateSettings: ((Settings) -> Settings) -> Unit,
+    access: MediaAccess,
     canReadAudio: Boolean,
     onManageAccess: () -> Unit,
     navigator: Navigator = remember { Navigator() },
     playerViewModel: PlayerViewModel = viewModel(),
 ) {
     val player by playerViewModel.state.collectAsStateWithLifecycle()
-    var videoId by remember { mutableStateOf<String?>(null) }
+    val controller by playerViewModel.player.collectAsStateWithLifecycle()
+    val inPip = rememberIsInPipMode()
     var sheet by remember { mutableStateOf<AppSheet?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -165,7 +173,19 @@ private fun MusifyShell(
     val openArtist: (String) -> Unit = { navigator.push(Route.Artist(it)) }
     val trackOptions: (Track) -> Unit = { sheet = AppSheet.TrackOptions(it) }
     val openSettings = { navigator.push(Route.Settings) }
-    val playVideo: (Video) -> Unit = { videoId = it.id; navigator.push(Route.Video) }
+    val openVideos = { navigator.select(Tab.Videos) }
+    val videoOptions: (Video) -> Unit = { sheet = AppSheet.TrackOptions(it.asTrack()) }
+    val playVideo: (Video) -> Unit = {
+        playerViewModel.playVideo(it, if (settings.resumeVideos) user.videoPositions[it.id] ?: 0 else 0)
+        navigator.push(Route.VideoPlayer)
+    }
+
+    // The queue moves between songs and videos, and the open player screen goes along.
+    LaunchedEffect(player.current?.id, navigator.top, inPip) {
+        delay(PLAYER_SETTLE_MS) // Tapping a video opens its screen a moment before the player reports it.
+        playerRouteFor(navigator.top, player.current, inPip)?.let(navigator::replace)
+    }
+    LaunchedEffect(inPip) { if (inPip) sheet = null }
 
     // At a tab's root, back returns to Home before leaving the app.
     BackHandler(enabled = navigator.backStack.size == 1 && navigator.tab != Tab.Home) { navigator.pop() }
@@ -195,14 +215,15 @@ private fun MusifyShell(
                         repository, videoPositions = user.videoPositions, canReadAudio = canReadAudio,
                         onOpenCollection = openCollection, onOpenArtist = openArtist, onOpenSettings = openSettings,
                         onOpenLibrary = { navigator.select(Tab.Library) },
-                        onOpenVideos = { navigator.push(Route.Browse(BrowseKind.Videos)) },
-                        onPlayVideo = playVideo, onRescan = library::rescan, onManageAccess = onManageAccess,
+                        onOpenVideos = openVideos,
+                        onPlayVideo = playVideo, onVideoOptions = videoOptions, onRescan = library::rescan, onManageAccess = onManageAccess,
                     )
                 }
                 entry<Route.Search> {
                     SearchScreen(
                         onOpenSearch = { navigator.push(Route.SearchResults()) },
                         onBrowse = { navigator.push(Route.Browse(it)) },
+                        onOpenVideos = openVideos,
                         onOpenSettings = openSettings,
                     )
                 }
@@ -211,7 +232,7 @@ private fun MusifyShell(
                         key.kind, repository, player,
                         onBack = { navigator.pop() },
                         onPlayTracks = { tracks, i -> play(tracks, i, "Playing from your phone", "Songs") },
-                        onOpenCollection = openCollection, onOpenArtist = openArtist, onPlayVideo = playVideo, onTrackOptions = trackOptions,
+                        onOpenCollection = openCollection, onOpenArtist = openArtist, onTrackOptions = trackOptions,
                     )
                 }
                 entry<Route.SearchResults> { key ->
@@ -225,6 +246,9 @@ private fun MusifyShell(
                         onPlayVideo = playVideo,
                         onTrackOptions = trackOptions,
                     )
+                }
+                entry<Route.Videos> {
+                    VideosScreen(repository.videos, user.videoPositions, access, playVideo, onManageAccess, videoOptions, openSettings)
                 }
                 entry<Route.Library> {
                     LibraryScreen(
@@ -283,9 +307,10 @@ private fun MusifyShell(
                     SettingsScreen(
                         settings,
                         LibrarySummary(index?.tracks?.size ?: 0, index?.videos?.size ?: 0, rows, scanning),
-                        BuildConfig.VERSION_NAME, updateSettings,
+                        BuildConfig.VERSION_NAME, LocalPipHost.current?.supported == true, updateSettings,
                         onRescan = library::rescan,
                         onOpenFolders = { navigator.push(Route.FolderSettings) },
+                        onOpenEqualizer = rememberEqualizer(player.audioSessionId),
                         onBack = { navigator.pop() },
                     )
                 }
@@ -317,18 +342,22 @@ private fun MusifyShell(
                 entry<Route.Lyrics> {
                     LyricsScreen(player, repository.lyrics(player.current?.id.orEmpty()), actions, onClose = { navigator.pop() })
                 }
-                entry<Route.Video> {
-                    val video = videoId?.let(repository::video)
-                    if (video == null) {
-                        LaunchedEffect(Unit) { navigator.pop() }
-                    } else {
-                        VideoScreen(
-                            video, repository.videos.filter { it.id != video.id },
-                            onOpen = { videoId = it.id },
-                            onBack = { navigator.pop() },
-                            onStart = { if (playerViewModel.state.value.isPlaying) playerViewModel.togglePlay() },
-                        )
-                    }
+                entry<Route.VideoPlayer> {
+                    val current = player.current
+                    val video = current?.let { repository.video(it.id) }
+                    VideoPlayerScreen(
+                        controller, player, video,
+                        moreFromFolder = remember(repository.videos, video) { repository.videos.filter { it.folder == video?.folder && it.id != video.id } },
+                        settings = settings,
+                        actions = actions,
+                        onBack = { navigator.pop() },
+                        onPlayVideo = playVideo,
+                        onOpenQueue = { navigator.push(Route.Queue) },
+                        onSkipTo = playerViewModel::skipToIndex,
+                        onSpeed = playerViewModel::setSpeed,
+                        onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
+                        onVideoOptions = videoOptions,
+                    )
                 }
             },
         )
@@ -347,7 +376,7 @@ private fun MusifyShell(
                         track = current,
                         isPlaying = player.isPlaying,
                         progress = player.progress,
-                        onClick = { navigator.push(Route.NowPlaying) },
+                        onClick = { navigator.push(if (current.isVideo) Route.VideoPlayer else Route.NowPlaying) },
                         onTogglePlay = playerViewModel::togglePlay,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
@@ -365,5 +394,7 @@ private fun MusifyShell(
     MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, showMessage)
 }
 
+private const val PLAYER_SETTLE_MS = 100L
+
 private fun String.isPlayerKey() = this == Route.NowPlaying.toString() || this == Route.Queue.toString() ||
-    this == Route.Lyrics.toString() || this == Route.Video.toString()
+    this == Route.Lyrics.toString() || this == Route.VideoPlayer.toString()

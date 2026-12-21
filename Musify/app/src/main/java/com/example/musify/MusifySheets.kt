@@ -153,7 +153,7 @@ fun MusifySheets(
 
 /** Opens the system's equalizer for the player, or null when the phone has none. */
 @Composable
-private fun rememberEqualizer(audioSessionId: Int): (() -> Unit)? {
+internal fun rememberEqualizer(audioSessionId: Int): (() -> Unit)? {
     val context = LocalContext.current
     // The panel only accepts callers that ask for a result.
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}

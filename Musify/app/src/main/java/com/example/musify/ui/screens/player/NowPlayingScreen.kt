@@ -96,12 +96,7 @@ fun NowPlayingScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                MusifyIconButton(Icons.Rounded.KeyboardArrowDown, "Close player", onClose, tint = MusifyColors.Text, iconSize = 30.dp)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(state.contextLabel.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary)
-                    Text(state.contextTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            PlayerTopBar(state.contextLabel, state.contextTitle, "Close player", onClose) {
                 if (track == null) Spacer(Modifier.size(48.dp)) else MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onMore, tint = MusifyColors.Text)
             }
             if (track == null) {
@@ -157,6 +152,19 @@ fun NowPlayingScreen(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
             )
         }
+    }
+}
+
+/** The bar over a player: close, where playback came from, and one [action]. */
+@Composable
+internal fun PlayerTopBar(label: String, title: String, closeLabel: String, onClose: () -> Unit, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        MusifyIconButton(Icons.Rounded.KeyboardArrowDown, closeLabel, onClose, tint = MusifyColors.Text, iconSize = 30.dp)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        action()
     }
 }
 

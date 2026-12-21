@@ -77,6 +77,7 @@ fun HomeScreen(
     onOpenLibrary: () -> Unit,
     onOpenVideos: () -> Unit,
     onPlayVideo: (Video) -> Unit,
+    onVideoOptions: (Video) -> Unit,
     onRescan: () -> Unit,
     onManageAccess: () -> Unit,
     hour: Int = LocalTime.now().hour,
@@ -119,7 +120,7 @@ fun HomeScreen(
                 )
             }
             if (filter != HomeFilter.Music && repository.videos.isNotEmpty()) {
-                item { VideoShelf(repository.videos.take(HOME_VIDEOS), videoPositions, onPlayVideo, onOpenVideos) }
+                item { VideoShelf(repository.videos.take(HOME_VIDEOS), videoPositions, onPlayVideo, onVideoOptions, onOpenVideos) }
             }
             if (filter == HomeFilter.Videos && repository.videos.isEmpty() && repository.hasDeviceMedia) {
                 item {
@@ -157,11 +158,11 @@ private fun QuickPicks(picks: List<MediaCollection>, onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun VideoShelf(videos: List<Video>, positions: Map<String, Long>, onPlay: (Video) -> Unit, onShowAll: () -> Unit) {
+private fun VideoShelf(videos: List<Video>, positions: Map<String, Long>, onPlay: (Video) -> Unit, onOptions: (Video) -> Unit, onShowAll: () -> Unit) {
     Column(Modifier.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SectionHeader("Recent videos", Modifier.padding(horizontal = Spacing.screen), actionLabel = "Show all", onAction = onShowAll)
         LazyRow(contentPadding = PaddingValues(horizontal = Spacing.screen), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(videos, key = { it.id }) { v -> VideoCard(v, { onPlay(v) }, Modifier.width(200.dp), watched = v.watched(positions)) }
+            items(videos, key = { it.id }) { v -> VideoCard(v, { onPlay(v) }, Modifier.width(200.dp), watched = v.watched(positions), onMore = { onOptions(v) }) }
         }
     }
 }
@@ -196,5 +197,5 @@ private fun greeting(hour: Int) = when (hour) {
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun HomePreview() = MusifyTheme {
-    HomeScreen(PreviewData.repository, emptyMap(), true, {}, {}, {}, {}, {}, {}, {}, {}, hour = 21)
+    HomeScreen(PreviewData.repository, emptyMap(), true, {}, {}, {}, {}, {}, {}, {}, {}, {}, hour = 21)
 }

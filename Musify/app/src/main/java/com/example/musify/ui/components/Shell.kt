@@ -19,9 +19,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,7 +55,7 @@ val ShellBottomClearance = 168.dp
 
 /**
  * MiniPlayer: the persistent bar above the bottom nav. Tinted from the track's art color, with a progress
- * line along its bottom edge. Tap opens Now Playing.
+ * line along its bottom edge. Tap opens Now Playing, or the video player for a video.
  */
 @Composable
 fun MiniPlayer(
@@ -83,7 +86,10 @@ fun MiniPlayer(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artistNames, style = MaterialTheme.typography.bodySmall, color = MusifyColors.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (track.isVideo) Icon(Icons.Rounded.Videocam, "Video", tint = MusifyColors.Text.copy(alpha = 0.8f), modifier = Modifier.size(12.dp))
+                        Text(track.artistNames, style = MaterialTheme.typography.bodySmall, color = MusifyColors.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 PlayButton(isPlaying, onTogglePlay, size = 44.dp, containerColor = Color.Transparent, contentColor = MusifyColors.Text)
             }
@@ -101,10 +107,11 @@ private data class TabSpec(val tab: Tab, val label: String, val icon: ImageVecto
 private val Tabs = listOf(
     TabSpec(Tab.Home, "Home", Icons.Outlined.Home, Icons.Filled.Home),
     TabSpec(Tab.Search, "Search", Icons.Rounded.Search, Icons.Rounded.Search),
+    TabSpec(Tab.Videos, "Videos", Icons.Outlined.VideoLibrary, Icons.Filled.VideoLibrary),
     TabSpec(Tab.Library, "Your Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
 )
 
-/** MusifyBottomBar: Home, Search, Your Library over a fade to the background. */
+/** MusifyBottomBar: Home, Search, Videos and Your Library over a fade to the background. */
 @Composable
 fun MusifyBottomBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Box(
