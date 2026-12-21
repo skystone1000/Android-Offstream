@@ -11,7 +11,7 @@ import com.example.musify.data.model.Video
 
 /**
  * Where screens get music from. Phase 1 serves the in-memory [SampleCatalog]; phase 3 adds a
- * remote, royalty-free catalog behind the same interface (docs/PLAN.md §5).
+ * remote, royalty-free catalog behind the same interface (docs/plans/plan_1_compose-revamp.md §5).
  */
 interface MusicRepository {
     fun track(id: String): Track?

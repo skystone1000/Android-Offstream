@@ -49,7 +49,7 @@ data class PlayerState(
  * MediaPlayer of the old AudioPlayerActivity, which leaked its Timer and was never released).
  *
  * Every sample track plays the bundled demo audio. Phase 2 moves the ExoPlayer into a MediaSessionService
- * for background playback and media notifications (docs/PLAN.md §5).
+ * for background playback and media notifications (docs/plans/plan_1_compose-revamp.md §5).
  */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 

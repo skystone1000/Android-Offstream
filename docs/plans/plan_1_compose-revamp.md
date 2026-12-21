@@ -1,3 +1,10 @@
+---
+title: Musify — Compose revamp and streaming-app plan
+status: active
+last_updated: 2026-12-20
+scope: Analysis of the original Java app, the move to Jetpack Compose, target architecture, screen and component inventory, design tokens, and the phase 0–4 roadmap. Phases 0–1 are done; phases 2–4 are open.
+---
+
 # Musify — Compose revamp and streaming-app plan
 
 Musify is a music-streaming app in the style of the big streaming services, built as a learning project.
