@@ -1,22 +1,29 @@
 package com.example.musify.userdata
 
+import androidx.compose.foundation.layout.size
+import androidx.datastore.preferences.core.edit
+import com.example.musify.media.isExternalId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
 private const val MAX_RECENTS = 20
 private const val WATCHED_ENOUGH_MS = 5_000L
 
 private fun List<String>.toggled(id: String) = if (id in this) this - id else listOf(id) + this
 
 /** Newest first. */
-fun UserData.toggleLike(trackId: String) = copy(likedTrackIds = likedTrackIds.toggled(trackId))
+fun UserData.toggleLike(trackId: String) = if (isExternalId(trackId)) this else copy(likedTrackIds = likedTrackIds.toggled(trackId))
 
 /** The heart on albums and playlists, and Follow on artists. */
 fun UserData.toggleSaved(id: String) = copy(savedIds = savedIds.toggled(id))
 
-fun UserData.recordPlay(trackId: String) = copy(playCounts = playCounts + (trackId to (playCounts[trackId] ?: 0) + 1))
+fun UserData.recordPlay(trackId: String) = if (isExternalId(trackId)) this else copy(playCounts = playCounts + (trackId to (playCounts[trackId] ?: 0) + 1))
 
 fun UserData.recordCollection(id: String) = copy(recentCollectionIds = (listOf(id) + (recentCollectionIds - id)).take(MAX_RECENTS))
 
 /** Remembers where to resume. Barely started or almost finished videos start over. */
 fun UserData.saveVideoPosition(videoId: String, positionMs: Long, durationMs: Long): UserData {
+    if (isExternalId(videoId)) return this
     val worthKeeping = positionMs >= WATCHED_ENOUGH_MS && (durationMs <= 0 || positionMs <= durationMs * 0.95)
     return copy(videoPositions = if (worthKeeping) videoPositions + (videoId to positionMs) else videoPositions - videoId)
 }
@@ -49,7 +56,7 @@ fun UserData.deletePlaylist(id: String) = copy(
 /** Adds what isn't in the playlist yet, and returns how many that were. */
 fun UserData.addToPlaylist(id: String, trackIds: List<String>): Pair<UserData, Int> {
     val playlist = playlists.firstOrNull { it.id == id } ?: return this to 0
-    val new = trackIds.distinct() - playlist.trackIds.toSet()
+    val new = trackIds.distinct().filterNot { it in playlist.trackIds || isExternalId(it) }
     return editPlaylist(id) { it.copy(trackIds = it.trackIds + new) } to new.size
 }
 

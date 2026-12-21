@@ -66,5 +66,5 @@ known differences between the code and plan_1.
 - Build: `cd Musify && ./gradlew :app:assembleDebug`
 - Install: `./gradlew :app:installDebug`
 - Lint: `./gradlew :app:lintDebug` (currently 0 errors)
-- There are no tests yet. If you add them, add the command here and in `docs/CODEBASE.md`.
+- Unit tests: `./gradlew :app:testDebugUnitTest` (JVM only, no emulator). Rules go in plain functions with a test.
 - Content must stay original: no real artists, cover art, lyrics, or another service's branding.

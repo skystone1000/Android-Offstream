@@ -18,7 +18,7 @@ Android-Spotify-Clone/                 repository root
 │   ├── ARCHITECTURE.md                system design and decisions
 │   ├── CODEBASE.md                    this file
 │   ├── FEATURES.md                    user-facing features, end to end
-│   ├── BACKLOG.md                     what is missing, faked or only drawn, and which plan covers it
+│   ├── BACKLOG.md                     what is still missing
 │   ├── plans/                         plan_<N>_<feature-slug>.md
 │   ├── audits/                        audit_<N>_<feature-slug>.md (none yet)
 │   └── screenshots/                   current app screenshots used by README
@@ -29,62 +29,74 @@ Android-Spotify-Clone/                 repository root
     ├── gradle/libs.versions.toml      version catalog: every library and plugin version
     ├── gradle/wrapper/                Gradle 9.5.0 wrapper
     ├── gradlew, gradlew.bat
-    ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the demo song and video
-    │                                  (for plan_2 Task 1; the app still bundles the older files until then)
+    ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the bundled demo song and video
     └── app/
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
         └── src/main/
-            ├── AndroidManifest.xml    one launcher activity (MainActivity), no permissions
+            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, media button receiver
             ├── res/
             │   ├── drawable/          adaptive launcher icon layers (background, foreground, monochrome)
             │   ├── mipmap-anydpi/     ic_launcher, ic_launcher_round (adaptive icons)
-            │   ├── raw/               audio.mp3 (~7 s demo track), birds.mp4 (demo video)
-            │   └── values/            strings (app_name), colors, themes (window theme), font_certs (Google Fonts)
+            │   ├── raw/               demo_song.mp3, demo_video.mp4 (made by tools/)
+            │   ├── values/            strings (app_name), colors, themes (window theme), font_certs (Google Fonts)
+            │   └── xml/               data_extraction_rules (no backup)
             └── java/com/example/musify/   (Kotlin sources, below)
 ```
 
-There is no `src/test` or `src/androidTest` source set yet.
+Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
+the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. There are no `androidTest` tests.
 
 ### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)
 
 | Path | Responsibility |
 |---|---|
-| `MainActivity.kt` | The only activity. Sets edge-to-edge with dark system bars, then `setContent { MusifyTheme { MusifyApp() } }`. |
-| `MusifyApp.kt` | App shell: the sign-in gate, `NavDisplay` with one `entry<Route.X>` per screen, transitions, the mini player and bottom bar overlay, and back handling at tab roots. **The only place screens are wired to the player and navigator.** |
-| `navigation/Navigator.kt` | `Route` (every destination), `Tab`, and `Navigator` (a back stack per tab, push/pop/select, sign in and out). |
-| `player/PlayerViewModel.kt` | `PlayerViewModel` (wraps Media3 ExoPlayer), `PlayerState`, `RepeatMode`. |
-| `data/model/Models.kt` | Domain models (`Artist`, `Track`, `MediaCollection`, `CollectionType`, `Category`, `LibraryItem`, `LyricLine`, `Video`) and the `formatDuration`/`formatCount` helpers. |
-| `data/MusicRepository.kt` | The `MusicRepository` interface, `SearchResults`, and `SampleMusicRepository`. |
-| `data/SampleCatalog.kt` | All sample content: artists, tracks, albums, playlists, Home shelf ids, categories, library, videos, lyrics. |
-| `ui/theme/Color.kt` | `MusifyColors` tokens and cover palette, `shade()`/`tint()`, `MusifyColorScheme`. |
-| `ui/theme/Type.kt` | The Google Fonts provider, the `SpaceGrotesk` and `Inter` families, `MusifyTypography`, `LyricsTextStyle`. |
-| `ui/theme/Theme.kt` | `Spacing`, `Radii`, shapes, `MusifyTheme`. |
-| `ui/components/Buttons.kt` | `MusifyButton` (`ButtonVariant`, `ButtonSize`), `PlayButton`, `MusifyIconButton`, `IconToggle`. |
-| `ui/components/Chips.kt` | `MusifyFilterChip`, `ChipStyle`, `FilterChipRow<T>`. |
-| `ui/components/SearchField.kt` | `SearchLauncher` (on the Search tab), `SearchField` (the results input). |
-| `ui/components/Cards.kt` | `SectionHeader`, `QuickPickTile`, `MediaCard`, `ShelfItem`, `MediaShelf`, `CategoryTile`, `ExplicitBadge`. |
-| `ui/components/Rows.kt` | `EqualizerBars`, `TrackRow`, `LibraryRow`. |
-| `ui/components/PlayerControls.kt` | `MusifySeekBar` (tap, drag, accessibility `setProgress`), `TransportControls`. |
-| `ui/components/Shell.kt` | `ShellBottomClearance`, `MiniPlayer`, `MusifyBottomBar`. |
-| `ui/components/TopBars.kt` | `TabHeader` (avatar, title, actions), `BackBar`. |
-| `ui/components/CoverArt.kt` | `CoverArt` (generated art), `Avatar`. |
-| `ui/components/MusifyLogo.kt` | `MusifyLogo`. |
-| `ui/screens/welcome/` | `WelcomeScreen` |
-| `ui/screens/home/` | `HomeScreen`, plus `MediaCollection.toShelfItem()` |
-| `ui/screens/search/` | `SearchScreen`, `SearchResultsScreen` |
-| `ui/screens/library/` | `LibraryScreen` |
-| `ui/screens/collection/` | `CollectionScreen` (both playlists and albums) |
-| `ui/screens/artist/` | `ArtistScreen` |
-| `ui/screens/player/` | `NowPlayingScreen` (also `PlayerActions`, `PlayerSecondary`, `LyricsCard`, `fittedTo`, `currentLineIndex`), `QueueScreen`, `LyricsScreen` |
-| `ui/screens/video/` | `VideoScreen` (its own ExoPlayer for `birds.mp4`) |
-| `ui/screens/profile/` | `ProfileScreen` (profile header and settings rows) |
+| `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, library, artwork. |
+| `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
+| `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, mini player, bottom bar, snackbar. **The only place screens are wired to the player, user data and navigator.** |
+| `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
+| `DeviceActions.kt` | Sharing files and deleting them from the phone. |
+| `navigation/Navigator.kt` | `Route`, `BrowseKind`, `Tab`, `Navigator`, `playerRouteFor`. |
+| `media/MediaAccess.kt` | Permission rules per Android version, and asking for them. |
+| `media/MediaStoreScanner.kt`, `MediaRows.kt` | Reading MediaStore into rows; folder and title helpers. |
+| `media/MediaIndex.kt` | The immutable index: albums, artists, folders, search. |
+| `media/LocalMediaLibrary.kt` | Scanning, and following changes. |
+| `media/ArtworkLoader.kt` | Cover art and video frames. |
+| `media/ExternalMedia.kt` | Files opened from other apps. |
+| `data/model/Models.kt` | `Artist`, `Track`, `MediaCollection`, `LibraryItem`, `Video`, `LyricLine`, and the formatting helpers. |
+| `data/MusicRepository.kt`, `LocalMusicRepository.kt` | The read interface for the screens, and its implementation. |
+| `data/DemoMedia.kt` | The bundled demo song and video. |
+| `data/PreviewData.kt` | Invented content for `@Preview`s only. |
+| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore). |
+| `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
+| `playback/PlaybackService.kt` | The service that owns the player and the media session. |
+| `playback/PlaybackPolicies.kt` | Rules for errors, counting plays, the sleep timer and restoring the queue. |
+| `playback/VideoQueue.kt`, `QueueShuffleOrder.kt` | Where a tapped video goes in the queue; shuffle that respects "play next". |
+| `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
+| `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
+| `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, typography, `Spacing`, `Radii`, `MusifyTheme`. |
+| `ui/pip/Pip.kt` | `PipHost`, `rememberIsInPipMode`, `pipAspect`. |
+| `ui/components/Buttons.kt`, `Chips.kt`, `SearchField.kt`, `SortBar.kt`, `Banner.kt` | Buttons, filter chips, search inputs, the sort and grid bar, message banners. |
+| `ui/components/Cards.kt`, `Rows.kt`, `VideoItems.kt` | Tiles, cards, shelves, `TrackRow`, `LibraryRow`, `VideoCard`, `VideoRow`. |
+| `ui/components/CoverArt.kt`, `MusifyLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
+| `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport, mini player and bottom bar, headers. |
+| `ui/components/Sheets.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
+| `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
+| `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |
+| `ui/screens/onboarding/` | `OnboardingScreen`: asks for media access |
+| `ui/screens/home/`, `search/`, `browse/`, `library/` | Home; Search and its results; Songs, Albums, Artists, Folders and Playlists; Your Library |
+| `ui/screens/collection/`, `artist/` | Album, playlist and folder pages; artist pages |
+| `ui/screens/player/` | Now Playing (also `PlayerActions`, `PlayerTopBar`), Queue, Lyrics |
+| `ui/screens/videos/` | The Videos tab |
+| `ui/screens/video/` | The video player: `VideoPlayerScreen` (layout and lifecycle), `VideoArea` (picture, controls, gestures), `TracksSheet`, `VideoPolicies` |
+| `ui/screens/settings/` | Settings and Folders |
 
 ## Entry points
 
-- **App launch:** `MainActivity` (the `MAIN`/`LAUNCHER` intent filter in `AndroidManifest.xml`), then `MusifyApp()`.
-- **First screen:** `WelcomeScreen`, until `Navigator.signIn()` runs. Then the Home tab (`Route.Home`).
-- **Previews:** every screen and component file has a `@Preview` (except `VideoScreen`, which needs a real
+- **App launch:** `MainActivity`, then `MusifyApp`. The first screen is `OnboardingScreen` until media access is granted, then Home.
+- **Open with:** a `VIEW` intent for `audio/*` or `video/*` also starts `MainActivity`.
+- **Playback:** `PlaybackService`, started by the app's `MediaController`, or by a media button through Media3's `MediaButtonReceiver`.
+- **Previews:** every screen and component file has a `@Preview` (except the video player, which needs a real
   player). Open the file in Android Studio's split or design view.
 
 ## Build and run
@@ -95,12 +107,14 @@ Run these from `Musify/`. You need JDK 17 (the foojay resolver can download it) 
 |---|---|
 | Build a debug APK | `./gradlew :app:assembleDebug`, which writes `app/build/outputs/apk/debug/app-debug.apk` |
 | Install on a running emulator or device | `./gradlew :app:installDebug` |
+| Unit tests | `./gradlew :app:testDebugUnitTest`, with a report in `app/build/reports/tests/` |
 | Lint | `./gradlew :app:lintDebug`, with reports in `app/build/reports/lint-results-debug.*` |
 | Check dependency resolution | `./gradlew :app:dependencies` |
 | Release build (R8 + resource shrinking) | `./gradlew :app:assembleRelease`, which writes `app/build/outputs/apk/release/app-release-unsigned.apk` (there is no signing config) |
 
-Lint currently reports 0 errors and 51 warnings, mostly false "typo" hits in `font_certs.xml`, plus an
-unused `R.color.musify_accent` and two `String.toUri` suggestions.
+Lint reports 0 errors. Its warnings are mostly false "typo" hits in `font_certs.xml` and newer library versions.
+
+To try the app with files, copy some to an emulator with `adb push song.mp3 /sdcard/Music/` and press **Scan now** in Settings.
 
 ## Conventions
 
@@ -112,16 +126,19 @@ unused `R.color.musify_accent` and two `String.toUri` suggestions.
 - Callbacks are named `on<Verb><Thing>` (`onOpenCollection`, `onPlayTracks`, `onBack`).
 - Components carry the `Musify` prefix only where a Material name would clash (`MusifyButton`,
   `MusifyFilterChip`, `MusifyIconButton`, `MusifySeekBar`, `MusifyBottomBar`).
-- Sample data ids are kebab-case slugs: `"late-night-drive"`, `"halcyon-drive"`. Albums are prefixed `album-`.
+- Ids start with their kind: `t` song, `v` video, `al` album, `ar` artist, `f:` folder, `p` playlist, `ext:` a file from another app.
 
 ### Code
 - Kotlin official code style (`kotlin.code.style=official` in `gradle.properties`).
 - **Screens are stateless with respect to the app.** They take the repository, `PlayerState` and
   lambdas, and never call `viewModel()` or use the `Navigator`. Short-lived UI state (filters, toggles)
   uses `rememberSaveable` inside the screen.
+- **Rules are pure functions with tests.** Anything that decides (what to skip, what comes next, what to store) goes in a
+  function without Android types, with a JVM test. Write the test first.
+- Every change to stored data is an extension on `UserData` in `UserDataOps.kt`.
 - Components take `modifier: Modifier = Modifier` and apply it to their root.
 - Use theme tokens (`MusifyColors`, `MaterialTheme.typography`, `Spacing`, `Radii`) rather than literal
-  colors and sizes. Literal colors appear only for one-off gradient stops, such as the Home and Profile header gradients.
+  colors and sizes. Literal colors appear only for one-off gradient stops, such as the Home header gradient.
 - Scrolling screens under the shell end with `Spacer(Modifier.height(ShellBottomClearance))`, so the last
   row clears the mini player and bottom bar.
 - Accessibility: icon buttons get a `contentDescription`, titles use `semantics { heading() }`, decorative
@@ -136,14 +153,18 @@ unused `R.color.musify_accent` and two `String.toUri` suggestions.
 | Add a screen | Create `ui/screens/<feature>/<Name>Screen.kt` (stateless, with a `@Preview`), add `Route.<Name>` in `navigation/Navigator.kt` (and to `isFullScreen` if it should hide the shell), and add an `entry<Route.<Name>>` in `MusifyApp.kt` that wires the callbacks. |
 | Add a bottom-bar tab | `Tab` in `navigation/Navigator.kt` and `Tabs` in `ui/components/Shell.kt`. |
 | Change what happens on a tap | Find the callback in `MusifyApp.kt` first. Screens only raise events. |
-| Change playback behaviour | `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
-| Add or edit sample content | `data/SampleCatalog.kt` (Home shelves are the `quickPickIds`, `jumpBackInIds` and `madeForYouIds` lists). |
-| Add a data source | Implement `MusicRepository` (`data/MusicRepository.kt`) and pass it to `MusifyApp(repository = ...)`. |
-| Change search matching | `SampleMusicRepository.search()` in `data/MusicRepository.kt`. |
+| Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
+| Change what is found on the phone | `MediaStoreScanner.kt` (what is read) and `MediaIndex.kt` (how it's grouped and named). |
+| Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. |
+| Add a setting | `settings/Settings.kt` (field and key), then a row in `SettingsScreen.kt`. |
+| Add an action to the `…` menus | `ItemActions` in `ui/components/Sheets.kt`, wired in `MusifySheets.kt`. |
+| Change search matching | `MediaIndex.search()`; playlists are added in `LocalMusicRepository.search()`. |
+| Change content in previews | `data/PreviewData.kt`. |
 | Change colors, fonts, spacing, radii | `ui/theme/Color.kt`, `Type.kt`, `Theme.kt`. Mirror token changes in the design canvas. |
 | Change a shared UI piece | `ui/components/` (see the table above), then check its `@Preview` and every screen that uses it. |
 | Change lyric sync | `fittedTo` and `currentLineIndex` in `ui/screens/player/NowPlayingScreen.kt`, used by `LyricsCard` and `LyricsScreen`. |
-| Change the video | `ui/screens/video/VideoScreen.kt` and `res/raw/birds.mp4`. |
+| Change what happens when leaving a video | `VideoPolicies.kt` and `rememberVideoPlayback` in `VideoPlayerScreen.kt`. |
+| Change the demo song or video | `Musify/tools/`, then `data/DemoMedia.kt` if the length changes. |
 | Change the launcher icon | `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/`. |
 | Add a dependency | `Musify/gradle/libs.versions.toml`, then `app/build.gradle.kts`. |
 | Write a plan or audit | `docs/plans/plan_<N>_<slug>.md` or `docs/audits/audit_<N>_<slug>.md` (see `CLAUDE.md` for numbering). |

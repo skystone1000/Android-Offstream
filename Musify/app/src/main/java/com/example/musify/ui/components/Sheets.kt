@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.Schedule
@@ -135,7 +136,8 @@ fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 data class ItemActions(
     val onPlayNext: () -> Unit = {},
     val onAddToQueue: () -> Unit = {},
-    val onAddToPlaylist: () -> Unit = {},
+    val onPlayAudioOnly: (() -> Unit)? = null,
+    val onAddToPlaylist: (() -> Unit)? = null,
     val onRemoveFromPlaylist: (() -> Unit)? = null,
     val onGoToAlbum: (() -> Unit)? = null,
     val onGoToArtist: (() -> Unit)? = null,
@@ -163,7 +165,8 @@ fun CollectionOptionsSheet(
 private fun ItemActionRows(actions: ItemActions, close: CloseSheet) {
     SheetAction(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", { close(actions.onPlayNext) })
     SheetAction(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue", { close(actions.onAddToQueue) })
-    SheetAction(Icons.Rounded.Add, "Add to playlist", { close(actions.onAddToPlaylist) })
+    actions.onPlayAudioOnly?.let { SheetAction(Icons.Rounded.Headphones, "Play the sound only", { close(it) }) }
+    actions.onAddToPlaylist?.let { SheetAction(Icons.Rounded.Add, "Add to playlist", { close(it) }) }
     actions.onRemoveFromPlaylist?.let { SheetAction(Icons.Rounded.Close, "Remove from this playlist", { close(it) }) }
     actions.onGoToAlbum?.let { SheetAction(Icons.Rounded.Album, "Go to album", { close(it) }) }
     actions.onGoToArtist?.let { SheetAction(Icons.Rounded.PersonOutline, "Go to artist", { close(it) }) }
@@ -220,7 +223,8 @@ fun PlayerSheet(
     }
     ChoiceSection(Icons.Rounded.Speed, "Playback speed", speed.speedLabel(), Speeds.map { it.speedLabel() }, Speeds.indexOf(speed)) { onSpeed(Speeds[it]) }
     if (onEqualizer != null) SheetAction(Icons.Rounded.Equalizer, "Equalizer", { close(onEqualizer) })
-    SheetAction(Icons.Rounded.Add, "Add to playlist", { close(actions.onAddToPlaylist) })
+    actions.onPlayAudioOnly?.let { SheetAction(Icons.Rounded.Headphones, "Play the sound only", { close(it) }) }
+    actions.onAddToPlaylist?.let { SheetAction(Icons.Rounded.Add, "Add to playlist", { close(it) }) }
     actions.onGoToAlbum?.let { SheetAction(Icons.Rounded.Album, "Go to album", { close(it) }) }
     actions.onGoToArtist?.let { SheetAction(Icons.Rounded.PersonOutline, "Go to artist", { close(it) }) }
     actions.onShare?.let { SheetAction(Icons.Rounded.IosShare, "Share", { close(it) }) }

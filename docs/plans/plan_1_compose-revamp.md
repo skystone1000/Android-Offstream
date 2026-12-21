@@ -1,8 +1,9 @@
 ---
 title: Musify — Compose revamp and streaming-app plan
 status: active
-last_updated: 2026-12-20
-scope: Analysis of the original Java app, the move to Jetpack Compose, target architecture, screen and component inventory, design tokens, and the phase 0–4 roadmap. Phases 0–1 are done; phases 2–4 are open.
+last_updated: 2026-12-22
+scope: Analysis of the original Java app, the move to Jetpack Compose, target architecture, screen and component inventory, design tokens, and the phase 0–4 roadmap. Phases 0–1 are done, phases 2–3 were replaced by plan_2, and phase 4 is open.
+superseded_sections: §5 Phases 2 and 3, by plan_2_local-media-player.md
 ---
 
 # Musify — Compose revamp and streaming-app plan

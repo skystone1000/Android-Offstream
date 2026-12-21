@@ -1,0 +1,73 @@
+package com.example.musify.media
+
+import com.example.musify.playback.toRestorable
+import com.example.musify.playback.toStoredItem
+import com.example.musify.player.RepeatMode
+import com.example.musify.userdata.StoredItem
+import com.example.musify.userdata.StoredSession
+import com.example.musify.userdata.UserData
+import com.example.musify.userdata.addToPlaylist
+import com.example.musify.userdata.createPlaylist
+import com.example.musify.userdata.recordPlay
+import com.example.musify.userdata.saveVideoPosition
+import com.example.musify.userdata.toggleLike
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ExternalMediaTest {
+    private val song = ExternalMedia("content://files/1", "audio/mpeg", "Voice memo.mp3")
+    private val video = ExternalMedia("content://files/2", "video/mp4", "holiday.2024.mp4")
+
+    @Test fun mimeType_decidesSongOrVideo() {
+        assertFalse(song.toTrack().isVideo)
+        assertTrue(video.toTrack().isVideo)
+    }
+
+    @Test fun title_isTheNameWithoutExtension() {
+        assertEquals("Voice memo", song.toTrack().title)
+        assertEquals("holiday.2024", video.toTrack().title)
+    }
+
+    @Test fun missingName_fallsBack() {
+        assertEquals("Audio file", song.copy(displayName = null).toTrack().title)
+        assertEquals("Video file", video.copy(displayName = " ").toTrack().title)
+        assertEquals(".mp3", song.copy(displayName = ".mp3").toTrack().title)
+    }
+
+    @Test fun missingMimeType_isTakenFromTheName() {
+        assertTrue(video.copy(mimeType = null).toTrack().isVideo)
+        assertTrue(ExternalMedia("file:///sdcard/a.MKV", null, null).toTrack().isVideo)
+        assertFalse(song.copy(mimeType = null).toTrack().isVideo)
+    }
+
+    @Test fun id_isExternalAndDependsOnTheUri() {
+        assertTrue(isExternalId(song.toTrack().id))
+        assertFalse(isExternalId("t1"))
+        assertFalse(song.toTrack().id == video.toTrack().id)
+        assertEquals(song.toTrack().id, song.copy(displayName = "other").toTrack().id)
+    }
+
+    @Test fun userData_neverKeepsExternalItems() {
+        val id = song.toTrack().id
+        val (data, playlist) = UserData().createPlaylist("Road", 1)
+        assertEquals(data, data.recordPlay(id))
+        assertEquals(data, data.saveVideoPosition(id, 60_000, 200_000))
+        assertEquals(data, data.toggleLike(id))
+        assertEquals(data, data.addToPlaylist(playlist, listOf(id)).first)
+    }
+
+    private fun session(items: List<StoredItem>, positionMs: Long) =
+        StoredSession(items, 0, positionMs, "", "", null, shuffle = false, repeat = RepeatMode.Off)
+
+    @Test fun savedQueue_dropsExternalItems() {
+        val library = index(row(id = 1)).track("t1")!!
+        val items = listOf(song.toTrack().toStoredItem(), library.toStoredItem())
+        val restored = session(items, positionMs = 5_000).toRestorable { true }!!
+        assertEquals(listOf("t1"), restored.items.map { it.id })
+        assertEquals(0, restored.positionMs)
+        assertNull(session(items.take(1), positionMs = 0).toRestorable { true })
+    }
+}

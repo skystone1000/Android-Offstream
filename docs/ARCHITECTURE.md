@@ -6,9 +6,9 @@ scope: System design of the Musify Android app (Musify/app): layers, components,
 
 # Musify architecture
 
-Musify is a single-module Android app (`Musify/app`), written in Kotlin with Jetpack Compose. It runs
-entirely on the device. It has no backend, no network calls and no persistence. Music and video come from
-two bundled files in `res/raw`, and the catalog is an in-memory Kotlin object.
+Musify is a single-module Android app (`Musify/app`), written in Kotlin with Jetpack Compose. It plays the songs
+and videos stored on the phone. It runs entirely on the device: there is no backend and no network access. One
+demo song and one demo video are bundled in `res/raw`.
 
 All paths below are relative to `Musify/app/src/main/java/com/example/musify/` unless they start with `Musify/` or `docs/`.
 
@@ -16,143 +16,144 @@ All paths below are relative to `Musify/app/src/main/java/com/example/musify/` u
 
 ```mermaid
 flowchart TD
-    MA["MainActivity<br/>(single activity, edge-to-edge)"] --> Theme["MusifyTheme<br/>ui/theme"]
-    Theme --> App["MusifyApp<br/>(app shell)"]
-    App --> Nav["Navigator<br/>navigation/Navigator.kt"]
-    App --> PVM["PlayerViewModel<br/>player/PlayerViewModel.kt"]
-    App --> Repo["MusicRepository<br/>(SampleMusicRepository)"]
-    Repo --> Cat["SampleCatalog<br/>(in-memory data)"]
-    PVM --> Exo["Media3 ExoPlayer<br/>res/raw/audio.mp3"]
-    App --> ND["NavDisplay<br/>(Navigation 3)"]
-    ND --> Screens["ui/screens/*<br/>12 screens"]
-    App --> Shell["MiniPlayer + MusifyBottomBar<br/>ui/components/Shell.kt"]
-    Screens --> Comps["ui/components/*"]
-    Screens -->|"Video only"| Exo2["own ExoPlayer<br/>res/raw/birds.mp4"]
+    subgraph UI
+        MA["MainActivity"] --> App["MusifyApp<br/>(onboarding gate, shell, wiring)"]
+        App --> ND["NavDisplay + Navigator"]
+        ND --> Screens["ui/screens/*"]
+        App --> Sheets["MusifySheets<br/>(options, playlists)"]
+        App --> PVM["PlayerViewModel"]
+    end
+    subgraph Playback
+        PVM -->|MediaController| PS["PlaybackService<br/>(MediaSession)"]
+        PS --> Exo["one ExoPlayer<br/>songs and videos"]
+        Sys["Notification, lock screen,<br/>headset buttons"] --> PS
+    end
+    subgraph Data["AppContainer"]
+        Lib["LocalMediaLibrary"] --> MS["MediaStoreScanner"]
+        UD["UserDataRepository<br/>userdata.json"]
+        Set["SettingsRepository"]
+        Art["ArtworkLoader"]
+    end
+    App --> Repo["LocalMusicRepository<br/>(MediaIndex + UserData)"]
+    Repo --> Lib
+    Repo --> UD
+    PS --> UD
+    PVM --> UD
+    MS --> Media[("Android MediaStore")]
 ```
-
-There are four layers. Each one depends only on the layers below it:
 
 | Layer | Package | Responsibility |
 |---|---|---|
-| Host | `MainActivity.kt` | Sets up edge-to-edge and dark system bars, then calls `setContent { MusifyTheme { MusifyApp() } }`. |
-| Shell / wiring | `MusifyApp.kt`, `navigation/` | Holds the navigator, player and repository, and maps each `Route` to a screen with its callbacks. Also draws the mini player and bottom bar. |
-| State & data | `player/`, `data/` | `PlayerViewModel` owns playback state. `MusicRepository` serves catalog data. |
-| UI | `ui/screens/`, `ui/components/`, `ui/theme/` | Composables that only draw. Screens get state and lambdas as parameters, and components are reusable pieces built on theme tokens. |
+| Host | `MainActivity.kt`, `MusifyApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
+| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and bottom bar, and the only place where screens and sheets are connected to state. |
+| Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
+| Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
+| UI | `ui/screens/`, `ui/components/`, `ui/pip/`, `ui/theme/` | Composables that take state and lambdas. |
+
+The rules that decide something (what to ask for, what plays next, what to do in the background) are plain functions
+without Android types, and have unit tests. The Android classes around them are thin.
 
 ## 2. Major components
 
-### MainActivity (`MainActivity.kt`)
-This is the only activity and the launcher entry (`AndroidManifest.xml`). It calls `enableEdgeToEdge` with
-`SystemBarStyle.dark(TRANSPARENT)` for both bars, because the app is dark-only. The manifest declares
-`configChanges="orientation|screenSize|screenLayout|keyboardHidden"`, so rotation doesn't recreate the
-activity. That is why state held with `remember` (the `Navigator`) survives rotation.
+### AppContainer (`AppContainer.kt`)
+Made once by `MusifyApplication` and shared by the UI and the service: `settings`, `userData`, `library` and
+`artwork`, plus the coroutine scope they run in. There is no dependency injection framework.
 
-### MusifyApp (`MusifyApp.kt`)
-This is the app shell and the only place where screens are connected to state:
+### Media on the phone (`media/`)
+- `MediaAccess.kt` has the permission rules per Android version (`requiredPermissions`, `mediaAccess`,
+  `onboardingAction`) and the composables that ask (`rememberMediaRequest`, `rememberGrantedMedia`).
+- `MediaStoreScanner` reads every song (`IS_MUSIC`) and video into `AudioRow` and `VideoRow`.
+- `MediaIndex.build(...)` turns the rows into an immutable, pure-Kotlin index: songs, videos, albums (kept apart by
+  `ALBUM_ID`), artists, folders and search. It applies the "hide short audio" and hidden-folder settings, and gives
+  files without tags readable names.
+- `LocalMediaLibrary` runs the scans one at a time, scans again when MediaStore changes (debounced by 1 s), rebuilds
+  the index when the settings change, and exposes `index` (null until the first scan is done), `scanning` and `allFolders`.
+- `ArtworkLoader` loads cover art and video frames off the main thread, with a memory cache and at most a few loads at once.
+- `ExternalMedia.kt` describes a file another app asked Musify to open.
 
-- It creates or receives `repository` (default `SampleMusicRepository()`), `navigator` (default
-  `Navigator()`) and `playerViewModel` (from `viewModel()`). All three are parameters, so they can be swapped out.
-- It collects `playerViewModel.state` with `collectAsStateWithLifecycle()`.
-- **Sign-in gate:** while `navigator.signedIn` is false it shows only `WelcomeScreen`.
-- It builds a single `PlayerActions` object, which bundles the player callbacks shared by Now Playing, Queue and Lyrics.
-- It renders `NavDisplay(backStack = navigator.backStack, ...)` with an `entryProvider` that has one `entry<Route.X>` per route.
-  Routes to a collection or artist with an unknown id pop themselves in a `LaunchedEffect`.
-- **Transitions:** player routes (`NowPlaying`, `Queue`, `Lyrics`, `Video`) slide up and down. Every other route crossfades.
-- **Shell:** it overlays `MiniPlayer` (only when a track is loaded) and `MusifyBottomBar` at the bottom,
-  inside `AnimatedVisibility(!navigator.top.isFullScreen)`.
-- A `BackHandler` at the root of a non-Home tab sends back to the Home tab.
+Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar…`, folders `f:<path>`, playlists
+`p<time>`, files from other apps `ext:<hash>`. The demo pair is `t-1` and `v-1` (`data/DemoMedia.kt`).
 
-### Navigator (`navigation/Navigator.kt`)
-- `sealed interface Route` lists every destination. Routes are objects, or data classes with ids
-  (`SearchResults(initialQuery)`, `Collection(id)`, `Artist(id)`). `isFullScreen` marks the four player routes.
-- `enum class Tab(root)`: `Home`, `Search`, `Library`.
-- `class Navigator` keeps **one `SnapshotStateList<Route>` per tab**. `backStack` is the active tab's list.
-  - `push` ignores a route that is already on top.
-  - `pop` removes the top route. At a tab's root it switches to Home, and on Home's root it returns `false`.
-  - `select` switches tabs and keeps each tab's stack. Selecting the active tab again pops it back to its root.
-  - `signIn` and `signOut` set the gate. `signOut` also resets every stack.
-  - `replace` exists but nothing calls it.
+### The repository (`data/`)
+`MusicRepository` is the read interface the screens use. `LocalMusicRepository(index, userData)` implements it, is
+immutable, and is made anew when either part changes. Ids in playlists and likes that aren't in the index are
+skipped, not erased, so hiding a folder or removing an SD card loses nothing.
+
+### User data (`userdata/`) and settings (`settings/`)
+- `UserData` holds likes, saved albums and artists, playlists, play counts, recent collections, video positions and
+  the last queue. `UserDataOps.kt` has one pure function per change (`toggleLike`, `addToPlaylist`, `forget`, …).
+  `UserDataRepository` keeps it in a typed DataStore as JSON (`files/datastore/userdata.json`). A file that can't be
+  read is replaced with an empty one.
+- `Settings` is kept in a Preferences DataStore: background video mode, resume videos, hide short audio, hidden
+  folders, and whether the media permission was ever denied.
+- Backup and device transfer are off (`res/xml/data_extraction_rules.xml`), because media ids mean other files on another phone.
+
+### PlaybackService (`playback/PlaybackService.kt`)
+A Media3 `MediaSessionService` that owns the app's **one** `ExoPlayer`, for songs and videos:
+
+- Audio focus, pause on headphone unplug, a wake lock, and Media3's own media notification. Cover art in the
+  notification comes from `ArtworkBitmapLoader`, which asks the shared `ArtworkLoader`.
+- **The video track is off by default.** Only the video screen turns it on, so a video in the background plays its sound without decoding pictures.
+- **Errors:** an unplayable item is skipped and a message is sent to the UI as a custom session command. After 3 failures in a row it stops (`ErrorPolicy`).
+- **History:** counts a play once 30 s or half of a song was heard (`PlayTimeTracker`, `countsAsPlay`), and saves a video's position every 5 s.
+- **Last queue:** saved when the queue changes, on pause, and every 30 s. `onPlaybackResumption` uses it, so a headset's play button works after the app was closed.
+- **Sleep timer** (minutes or end of track), and the broadcasts that let the system equalizer find the player.
+
+Other files: `MediaItems.kt` maps between `Track`, `StoredItem` and `MediaItem` and turns a `PlayerSnapshot` into
+`PlayerState`; `VideoQueue.kt` decides where a tapped video goes; `QueueShuffleOrder.kt` is a shuffle order in which
+"play next" really plays next; `SessionCommands.kt` names the custom commands and session extras.
 
 ### PlayerViewModel (`player/PlayerViewModel.kt`)
-This is an `AndroidViewModel` that owns one Media3 `ExoPlayer` for the whole app. It exposes
-`StateFlow<PlayerState>`:
+The UI's side of the player: a `MediaController` for the service, exposed as `StateFlow<PlayerState>` (queue, up next
+in play order, position, shuffle, repeat, speed, where playback started from, sleep timer, likes, last error). Every
+player event rebuilds the state, and a ticker updates the position every 500 ms while playing. Commands sent before
+the controller has connected wait until it has. On the first connection it restores the last queue, paused.
 
-- `PlayerState` holds `queue`, `index`, `upNext`, `isPlaying`, `positionMs`, `durationMs`, `shuffle`,
-  `repeat` (`RepeatMode.Off/All/One`), `contextTitle`, `contextLabel` and `likedTrackIds`, plus the derived
-  `current`, `progress` and `isLiked()`.
-- The player is built with music `AudioAttributes` and `handleAudioFocus = true`, and with
-  `setHandleAudioBecomingNoisy(true)`, so it pauses when headphones are unplugged.
-- `play(tracks, startIndex, contextLabel, contextTitle, shuffle)` builds one `MediaItem` per track. Each
-  item has the track id as its media id, but **every URI is `res/raw/audio.mp3`**. With shuffle on and
-  `startIndex == 0`, play starts from a random track.
-- Commands: `togglePlay` (replays from the start if playback ended), `next`, `previous` (ExoPlayer's
-  `seekToPrevious`), `seekTo`, `skipTo(track)`, `toggleShuffle`, `cycleRepeat`, `toggleLike`, `clearUpNext`.
-- **Sync model:** every ExoPlayer event (`Player.Listener.onEvents`) calls `sync()`, which rebuilds
-  `PlayerState` from the player. While playing, a coroutine ticker in `viewModelScope` updates
-  `positionMs` every 500 ms. `upNext` follows the timeline's next-window order, so it respects shuffle.
-- `onCleared()` stops the ticker, removes the listener and releases the player.
-- Likes live only in memory. They start as `neon-tides`, `golden-hour-static` and `paper-satellites`.
+### MusifyApp (`MusifyApp.kt`)
+- **Gate:** `OnboardingScreen` until Musify may read audio or video, unless a file from another app is open.
+- **Shell:** `NavDisplay` with one `entry<Route.X>` per destination, `MiniPlayer` and `MusifyBottomBar` over every route that isn't full screen, a snackbar, and the open `AppSheet`.
+- **Player screens:** Now Playing shows songs and the video player shows videos. `playerRouteFor` swaps the open one when the queue moves from one kind to the other.
+- **Open with:** `MainActivity` passes on a `VIEW` intent as `ExternalMedia`; the shell plays it and opens the matching player.
 
-### Data layer (`data/`)
-- `model/Models.kt` holds the immutable models: `Artist`, `Track`, `MediaCollection` (album or playlist,
-  told apart by `CollectionType`), `Category`, `LibraryItem` (`OfCollection` / `OfArtist`), `LyricLine`
-  and `Video`, plus the formatters `Long.formatDuration()` and `Long.formatCount()`. Models carry a
-  `Color` instead of an image URL, because the cover art is generated.
-- `MusicRepository.kt` defines the `MusicRepository` interface (lookups, home shelves, categories,
-  library, videos, lyrics, search), the `SearchResults` type (`isEmpty`, `topArtist`), and the
-  `SampleMusicRepository` implementation over `SampleCatalog`. Search is a case-insensitive `contains`
-  over artist names, track titles and artist names, album titles and owners, and playlist titles.
-  `lyrics(trackId)` returns the same sample lyrics for every track.
-- `SampleCatalog.kt` is a Kotlin `object` holding 6 artists, 20 tracks, 6 albums, 7 playlists, the id
-  lists for Home's shelves, 2 + 8 categories, 10 library items, 4 videos, and 10 lyric lines timed at
-  `4 000 + 7 000·i` ms.
+### Navigator (`navigation/Navigator.kt`)
+`Route` lists every destination, and `Tab` the four tabs: Home, Search, Videos and Library. Each tab has its own back
+stack. `push` ignores a route that is already on top, `replace` swaps the top one, and `pop` at a tab's root goes to Home.
 
-### UI layer (`ui/`)
-- `theme/` defines `MusifyColors` (tokens and the cover palette), `Color.shade()` and `Color.tint()`,
-  `MusifyColorScheme` (dark only), `MusifyTypography` (Space Grotesk and Inter, loaded as downloadable
-  Google Fonts), `LyricsTextStyle`, `Spacing`, `Radii`, and `MusifyTheme`. `MusifyTheme` also provides
-  `LocalContentColor = MusifyColors.Text`, so text drawn outside a `Surface` is light.
-- `components/` holds reusable composables, each with `@Preview`s: buttons, chips, search fields, cards
-  and shelves, rows, player controls, the shell, top bars, `CoverArt`, `Avatar` and `MusifyLogo`. A few
-  components use domain types: `TrackRow` and `MiniPlayer` take a `Track`, `TransportControls` takes a
-  `RepeatMode`, and `MusifyBottomBar` takes a `Tab`.
-- `screens/` has one package per feature. Each screen is a function of its parameters: the repository,
-  `PlayerState` and callbacks. Screens never create a ViewModel or touch the `Navigator`. Short-lived UI
-  state lives inside them with `rememberSaveable`: selected filters, sort order, grid mode, the
-  collection "saved" heart, artist "Following", shuffle toggles and profile switches.
-- `VideoScreen` is the exception that owns a resource. It creates its **own** `ExoPlayer` for
-  `res/raw/birds.mp4`, shows it through a Media3 `PlayerView` in `AndroidView` (with
-  `useController = false`), draws Compose controls over it, and releases the player in `DisposableEffect.onDispose`.
+### UI (`ui/`)
+- `theme/` has the design tokens. The app is dark-only.
+- `components/` has the reusable pieces, including the sheets and dialogs, drag-to-reorder and the settings rows.
+- `screens/` has one package per feature. Screens take state and callbacks and never use the navigator or a view model.
+- `screens/video/` holds the video player. `VideoPlayerScreen` turns the video track on while it is visible, applies
+  the background mode when it stops being visible, and tells `PipHost` (the activity) whether leaving the app should
+  shrink it. Its decisions are in `VideoPolicies.kt`.
 
 ## 3. Data and control flow
 
-State flows down and events flow up. `MusifyApp` turns events into navigator or player calls.
+State flows down and events flow up. `MusifyApp` and `MusifySheets` turn events into navigator, player or user-data calls.
 
-### Starting playback (for example, tapping a track on a playlist)
-1. `CollectionScreen` calls `onPlay(tracks, i, shuffle)`.
-2. `MusifyApp` turns that into `playerViewModel.play(tracks, i, "Playing from playlist", collection.title, shuffle)`.
-3. `PlayerViewModel` sets the queue and context in `PlayerState`, loads the media items into ExoPlayer,
-   prepares and plays, then calls `sync()`.
-4. ExoPlayer events and the 500 ms ticker keep updating `PlayerState`.
-5. `MusifyApp` recomposes with the new `player` state. The mini player appears. `TrackRow`s whose
-   `track.id == player.current?.id` turn the title accent-colored and show `EqualizerBars`. The
-   `PlayButton` on a collection or artist shows pause when `player.contextTitle` matches that page.
+### From the phone to the screen
+1. `LocalMediaLibrary.start()` runs once access is granted. The scanner reads MediaStore into rows.
+2. `MediaIndex.build` makes the index on a background thread, and `index` emits it.
+3. `MusifyApp` combines it with `UserData` in a `LocalMusicRepository`, and the screens recompose.
 
-### Navigation
-- Screens call callbacks such as `onOpenCollection(id)` and `onBack()`. `MusifyApp` maps them to
-  `navigator.push(Route.Collection(id))`, `navigator.pop()`, `navigator.select(Tab.Library)` and so on.
-- `NavDisplay` renders whatever is on top of `navigator.backStack`. System back goes to `NavDisplay`'s
-  `onBack`, which calls `navigator.pop()`, or to the tab-root `BackHandler`.
+### Playing a song
+1. A screen calls `onPlayTracks(tracks, i)`, and `MusifyApp` calls `playerViewModel.play(...)` with a label, a title and the collection's id.
+2. The view model sends the items to the service through the controller, with the context as playlist metadata.
+3. The service plays and publishes the notification. Player events come back and become `PlayerState`.
 
-### The two players
-The music player (`PlayerViewModel`) and the video player (`VideoScreen`) are separate ExoPlayer
-instances. When the video starts, `VideoScreen` calls `onStart`, and `MusifyApp` pauses music if it is playing.
+### Playing a video
+`playVideo` keeps the queue. The video goes in right after the current item and plays at once; an already queued one is
+moved there, and with nothing queued it starts a new queue (`videoQueueAction`). When it ends, the queue goes on.
 
-### Lyrics timing
-Lyric timestamps are written for a full-length song, but the demo audio is only about 7 seconds long.
-`fittedTo(durationMs)` in `ui/screens/player/NowPlayingScreen.kt` scales the timestamps down when the
-track is shorter than the lyrics. `currentLineIndex()` picks the line to highlight. Both the lyrics card
-and `LyricsScreen` use them.
+### Leaving a playing video
+| Setting | Home or another app | Back |
+|---|---|---|
+| Picture-in-picture (default) | A small window. Closing it keeps the sound. | Pauses |
+| Keep playing the sound | The sound goes on, with the notification | The sound goes on |
+| Pause | Pauses | Pauses |
+
+Where picture-in-picture isn't supported, that mode keeps the sound. Android 12 and up shrink the app by themselves
+(`setAutoEnterEnabled`); older versions do it in `onUserLeaveHint`.
 
 ## 4. External dependencies and integrations
 
@@ -160,58 +161,50 @@ Versions come from `Musify/gradle/libs.versions.toml`.
 
 | Dependency | Version | Used for |
 |---|---|---|
-| Android Gradle Plugin | 9.3.3 | Build. Kotlin support is built into AGP 9, so there is no separate `kotlin-android` plugin. |
-| Kotlin Compose compiler plugin | 2.2.10 | Compose compilation |
-| Compose BOM | 2026.02.01 | `ui`, `ui-graphics`, `foundation`, `material3`, `ui-tooling(-preview)`, `ui-text-google-fonts` |
-| `material-icons-extended` | 1.7.8 | All icons |
-| `androidx.core:core-ktx` | 1.19.1 | Kotlin extensions |
-| `androidx.activity:activity-compose` | 1.13.0 | `ComponentActivity.setContent`, `enableEdgeToEdge`, `BackHandler` |
-| Lifecycle (`viewmodel-compose`, `runtime-compose`) | 2.11.0 | `viewModel()`, `collectAsStateWithLifecycle` |
-| Navigation 3 (`runtime`, `ui`) | 1.2.1 | `NavDisplay`, `entryProvider` |
-| Media3 (`exoplayer`, `ui`) | 1.8.0 | Audio playback, video playback, `PlayerView` |
-| `kotlinx-coroutines-android` | 1.10.2 | The position ticker, `LaunchedEffect` loops |
-| JUnit, Compose UI test | 4.13.2 / BOM | Declared as test dependencies. No tests exist yet. |
+| Android Gradle Plugin | 9.3.3 | Build. Kotlin support is built in. |
+| Kotlin, Compose and serialization plugins | 2.2.10 | Compilation |
+| Compose BOM | 2026.02.01 | UI, Material 3, downloadable fonts |
+| `material-icons-extended` | 1.7.8 | Icons |
+| Navigation 3 | 1.2.1 | `NavDisplay`, `entryProvider` |
+| Lifecycle | 2.11.0 | `viewModel()`, lifecycle-aware state |
+| Media3 (`exoplayer`, `session`, `ui`) | 1.11.1 | Playback, the media session and notification, `PlayerView` |
+| DataStore (typed and preferences) | 1.3.0 | User data and settings |
+| kotlinx-serialization-json | 1.9.0 | The user data file |
+| kotlinx-coroutines | 1.10.2 | Scans, tickers, flows |
+| JUnit 4, coroutines-test | 4.13.2, 1.10.2 | Unit tests |
 
-Integrations at runtime:
+At runtime:
 
-- **Google Fonts provider** (`com.google.android.gms.fonts`) downloads Space Grotesk and Inter, using
-  the certificates in `res/values/font_certs.xml`. According to the comment in `ui/theme/Type.kt`, text
-  falls back to the system font where Google Play services is missing.
-- **Bundled media:** `res/raw/audio.mp3` and `res/raw/birds.mp4`, loaded through `android.resource://` URIs.
-- **No network, accounts or storage.** The manifest requests no permissions.
-
-Build infrastructure: Gradle 9.5.0 wrapper, foojay toolchain resolver 1.0.0, JDK 17 toolchain,
-`compileSdk`/`targetSdk` 37, `minSdk` 26, and `FAIL_ON_PROJECT_REPOS`, so repositories are declared only
-in `settings.gradle.kts`. Release builds turn on R8 minify and resource shrinking.
+- **MediaStore** for the media, with `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` / `READ_MEDIA_VISUAL_USER_SELECTED`, or `READ_EXTERNAL_STORAGE` before Android 13.
+- **Foreground service** permissions of type `mediaPlayback`, and a wake lock.
+- **Google Fonts provider** downloads Space Grotesk and Inter. Without Google Play services, text uses the system font.
+- **The system's equalizer**, share sheet and delete confirmation (Android 11+).
+- No internet permission.
 
 ## 5. Key design decisions
 
 | Decision | Why |
 |---|---|
-| One activity, all-Compose UI | The original app had three activities with XML layouts and no navigation model. One activity with Compose gives one theme, one back stack model, and previews for every screen. |
-| One app-wide `PlayerViewModel` | The original `AudioPlayerActivity` created a `MediaPlayer` per screen, leaked its `Timer`, and stopped music when you left the screen. One shared player lets the mini player, Now Playing, Queue and Lyrics show the same state, and it is released in `onCleared`. |
-| Media3 ExoPlayer instead of `MediaPlayer` / `VideoView` | It handles audio focus and headphone unplug, has playlist, shuffle and repeat built in, and is the path to `MediaSessionService` for background playback (planned). |
-| Navigation 3 with one back stack per tab | Back stacks are plain snapshot lists that the app owns, so keeping each tab's history and popping to root on reselect is simple list code. |
-| Stateless screens wired in `MusifyApp` | Screens take state and lambdas, so each one has a `@Preview` with sample data and doesn't depend on navigation or the player. |
-| `MusicRepository` interface over an in-memory catalog | The UI can be built and shown with no backend. A remote catalog can be added behind the same interface later. |
-| Generated `CoverArt` (color, disc and ring) | No copyrighted artwork and no image loading, so the app ships with no image assets. |
-| Dark-only theme with an original brand | Matches the design. The app uses its own name, logo, accent and invented content, so screenshots can be shared without using another service's brand. |
-| `configChanges` in the manifest | Rotation doesn't recreate the activity, so `remember`-held state (the navigator) survives it without extra saving code. |
+| One player in a `MediaSessionService` for songs **and** videos | Background playback, the notification and headset buttons come with it, and songs and videos can share a queue. Two players would need rules for which one is in charge. |
+| The picture is only decoded while the video screen shows | A video in the background goes on as sound without a second player or a jump, and costs no more than a song. |
+| DataStore with JSON instead of a database | What's stored is small (ids, counts, positions) and always read as a whole. The media itself is already in MediaStore's database. |
+| An in-memory `MediaIndex` | Search, grouping and sorting are plain Kotlin with unit tests. A test builds 10,000 songs in under 2 seconds. |
+| Missing files are skipped, not forgotten | Only deleting a file in Musify removes it from playlists and likes. |
+| No per-screen view models | Screens are functions of the repository, `PlayerState` and callbacks, so each one has a preview. |
+| Navigation 3 with a back stack per tab | The stacks are plain lists the app owns. |
+| Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |
+| Dark-only theme with an original brand | Matches the design, and screenshots can be shared. |
+| `singleTask` and `configChanges` on the activity | "Open with" and the notification return to the running app, and rotation and picture-in-picture don't recreate it. |
 
 ## 6. Known gaps
 
-These are verifiable in the code today:
-
-- No `MediaSessionService`: playback stops when the app process does, and there is no notification or lock-screen control.
-- Navigator state is held with `remember`, not saved state, so process death resets navigation and returns to Welcome.
-- Likes, saves, follows and settings are in memory only.
-- Every track plays the same ~7 s demo file, and every track returns the same lyrics.
-- Many controls are visual only (their click handlers are `{}`). [BACKLOG.md](BACKLOG.md) lists them.
-- There are no unit or UI tests.
+- Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
+- The navigator isn't saved, so a closed app reopens on Home, with its queue.
+- MediaStore can give files new ids, for example after its data is cleared. Playlists and likes then lose those files.
+- There are no UI tests.
+- `lyrics()` returns nothing, so the lyrics screen and card aren't reachable yet (B-14).
 
 ### Where the code differs from the plan
 
-[plan_1_compose-revamp](plans/plan_1_compose-revamp.md) §2 describes a `…ViewModel` per screen with an
-`XScreen`/`XContent` split. The code has no per-screen ViewModels. Screens are stateless and are wired
-in `MusifyApp`. §4 also lists a `CollectionHeader` component; the collection header is written inline
-in `CollectionScreen`. Coil and kotlinx-serialization, mentioned in the plan's stack, are not dependencies yet.
+- [plan_1_compose-revamp](plans/plan_1_compose-revamp.md) §2 describes a view model per screen, Coil and a remote catalog. The code has none of them.
+- [plan_2_local-media-player](plans/plan_2_local-media-player.md): the queue carries its context as playlist metadata, error messages travel as a session command, and drag handles drag at once instead of after a long press.

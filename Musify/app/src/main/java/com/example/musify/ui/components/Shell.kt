@@ -88,7 +88,7 @@ fun MiniPlayer(
                     Text(track.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (track.isVideo) Icon(Icons.Rounded.Videocam, "Video", tint = MusifyColors.Text.copy(alpha = 0.8f), modifier = Modifier.size(12.dp))
-                        Text(track.artistNames, style = MaterialTheme.typography.bodySmall, color = MusifyColors.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artistNames.ifEmpty { if (track.isVideo) "Video" else "Song" }, style = MaterialTheme.typography.bodySmall, color = MusifyColors.Text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 PlayButton(isPlaying, onTogglePlay, size = 44.dp, containerColor = Color.Transparent, contentColor = MusifyColors.Text)

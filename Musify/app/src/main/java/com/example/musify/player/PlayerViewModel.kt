@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.media.audiofx.AudioEffect
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -216,13 +219,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Plays [video] now without losing the queue: it goes in right after the current item (see [videoQueueAction]). */
-    fun playVideo(video: Video, startPositionMs: Long = 0) = withPlayer { player ->
-        val item = video.asTrack().toMediaItem()
+    fun playVideo(video: Video, startPositionMs: Long = 0) =
+        playVideo(video.asTrack(), PlayContext("Playing from videos", folderName(video.folder), "f:${video.folder}"), startPositionMs)
+
+    /** Plays a file another app opened: a video like any other, a song as a queue of its own. */
+    fun playExternal(track: Track) {
+        val context = PlayContext("Playing from another app", track.title)
+        if (track.isVideo) playVideo(track, context, 0) else play(listOf(track), 0, context.label, context.title)
+    }
+
+    private fun playVideo(video: Track, context: PlayContext, startPositionMs: Long) = withPlayer { player ->
+        val item = video.toMediaItem()
         val action = videoQueueAction(queueItems.map { it.id }, player.currentMediaItemIndex, player.upNextIndices(), video.id)
         when (action) {
             VideoQueueAction.StartNew -> {
                 player.setMediaItems(listOf(item), 0, startPositionMs)
-                player.playlistMetadata = PlayContext("Playing from videos", folderName(video.folder), "f:${video.folder}").toMetadata()
+                player.playlistMetadata = context.toMetadata()
             }
             VideoQueueAction.OpenCurrent -> if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
             VideoQueueAction.InsertNext, is VideoQueueAction.MoveNext -> {

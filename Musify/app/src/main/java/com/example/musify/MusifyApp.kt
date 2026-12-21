@@ -26,8 +26,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,12 +40,15 @@ import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.asTrack
+import com.example.musify.media.ExternalMedia
 import com.example.musify.media.LocalMediaLibrary
 import com.example.musify.media.MediaAccess
 import com.example.musify.media.canReadAudio
 import com.example.musify.media.mediaAccess
 import com.example.musify.media.rememberGrantedMedia
 import com.example.musify.media.rememberMediaRequest
+import com.example.musify.media.toTrack
+import com.example.musify.media.withDetails
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
 import com.example.musify.navigation.Tab
@@ -76,15 +81,22 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.Radii
 import com.example.musify.userdata.UserData
 import com.example.musify.userdata.UserDataRepository
+import com.example.musify.userdata.forget
 import com.example.musify.userdata.movePlaylistItem
 import com.example.musify.userdata.toggleSaved
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The app: onboarding until Musify may read the phone's media, then the library. */
+/**
+ * The app: onboarding until Musify may read the phone's media, then the library.
+ *
+ * @param opened a file another app wants to play. It plays without any permission, so it goes before onboarding.
+ * @param onOpenedClosed the player with that file was closed.
+ */
 @Composable
-fun MusifyApp(container: AppContainer) {
+fun MusifyApp(container: AppContainer, opened: ExternalMedia? = null, onOpenedClosed: () -> Unit = {}) {
     val settings = container.settings.settings.collectAsStateWithLifecycle().value ?: return Splash()
     val scope = rememberCoroutineScope()
     val granted by rememberGrantedMedia()
@@ -92,9 +104,9 @@ fun MusifyApp(container: AppContainer) {
     val request = rememberMediaRequest(settings.askedForMedia) { scope.launch { container.settings.update { it.copy(askedForMedia = true) } } }
 
     // Scan at the start, and again whenever the user grants more.
-    LaunchedEffect(granted) { if (access != MediaAccess.None) container.library.start() }
+    LaunchedEffect(granted, opened != null) { if (access != MediaAccess.None || opened != null) container.library.start() }
 
-    if (access == MediaAccess.None) {
+    if (access == MediaAccess.None && opened == null) {
         OnboardingScreen(request.action, onAllow = request.ask, onOpenSettings = request.openSettings)
         return
     }
@@ -112,6 +124,8 @@ fun MusifyApp(container: AppContainer) {
         access = access,
         canReadAudio = canReadAudio(Build.VERSION.SDK_INT, granted),
         onManageAccess = request::run,
+        opened = opened,
+        onOpenedClosed = onOpenedClosed,
     )
 }
 
@@ -136,6 +150,8 @@ private fun MusifyShell(
     access: MediaAccess,
     canReadAudio: Boolean,
     onManageAccess: () -> Unit,
+    opened: ExternalMedia?,
+    onOpenedClosed: () -> Unit,
     navigator: Navigator = remember { Navigator() },
     playerViewModel: PlayerViewModel = viewModel(),
 ) {
@@ -175,9 +191,31 @@ private fun MusifyShell(
     val openSettings = { navigator.push(Route.Settings) }
     val openVideos = { navigator.select(Tab.Videos) }
     val videoOptions: (Video) -> Unit = { sheet = AppSheet.TrackOptions(it.asTrack()) }
+    val resumePosition: (Video) -> Long = { if (settings.resumeVideos) user.videoPositions[it.id] ?: 0 else 0 }
     val playVideo: (Video) -> Unit = {
-        playerViewModel.playVideo(it, if (settings.resumeVideos) user.videoPositions[it.id] ?: 0 else 0)
+        playerViewModel.playVideo(it, resumePosition(it))
         navigator.push(Route.VideoPlayer)
+    }
+
+    val deviceActions = rememberDeviceActions(
+        onDeleted = { track ->
+            playerViewModel.removeEverywhere(track.id)
+            userData.update { forget(track.id) }
+            library.rescan()
+            showMessage("Deleted “${track.title}”")
+        },
+        onMessage = showMessage,
+    )
+
+    val resolver = LocalContext.current.contentResolver
+    LaunchedEffect(opened) {
+        if (opened == null) return@LaunchedEffect
+        val track = opened.withDetails(resolver).toTrack()
+        while (navigator.top.isFullScreen) navigator.pop()
+        playerViewModel.playExternal(track)
+        navigator.push(if (track.isVideo) Route.VideoPlayer else Route.NowPlaying)
+        snapshotFlow { navigator.top.isFullScreen }.first { !it }
+        onOpenedClosed()
     }
 
     // The queue moves between songs and videos, and the open player screen goes along.
@@ -357,6 +395,7 @@ private fun MusifyShell(
                         onSpeed = playerViewModel::setSpeed,
                         onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
                         onVideoOptions = videoOptions,
+                        onShare = current?.let(deviceActions.share),
                     )
                 }
             },
@@ -391,7 +430,7 @@ private fun MusifyShell(
         ) { Snackbar(it, shape = Radii.tile, containerColor = MusifyColors.SurfaceInput, contentColor = MusifyColors.Text) }
     }
 
-    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, showMessage)
+    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, resumePosition, showMessage)
 }
 
 private const val PLAYER_SETTLE_MS = 100L

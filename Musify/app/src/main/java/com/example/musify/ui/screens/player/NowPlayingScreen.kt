@@ -41,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.PreviewData
 import com.example.musify.data.model.LyricLine
+import com.example.musify.media.isExternalId
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.components.CoverArt
@@ -127,7 +128,7 @@ fun NowPlayingScreen(
                                 .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) },
                         )
                     }
-                    IconToggle(
+                    if (!isExternalId(track.id)) IconToggle(
                         Icons.Rounded.FavoriteBorder, "Like", state.isLiked(track), actions.toggleLike,
                         activeIcon = Icons.Rounded.Favorite, inactiveTint = MusifyColors.Text, iconSize = 26.dp,
                     )

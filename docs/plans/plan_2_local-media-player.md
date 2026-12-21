@@ -1,6 +1,6 @@
 ---
 title: Local music and video player with background video playback
-status: active
+status: completed
 last_updated: 2026-12-22
 scope: Turn Musify into an on-device player. It scans the device's music and videos with MediaStore and plays them through a Media3 MediaSessionService, so playback, including video audio, continues in the background with a media notification. Also covers picture-in-picture, playlists, likes, history, queue editing, a sleep timer, playback speed, video tracks and gestures, "Open with", share and delete, and settings. Songs and videos share one mixed queue. Replaces the sample catalog, keeping one demo song and one demo video. Everything left out is in docs/BACKLOG.md.
 supersedes_sections: plan_1_compose-revamp.md §5 Phase 2 (real player behaviour) and Phase 3 (remote catalog). This plan uses on-device media instead of a remote catalog and DataStore instead of Room.

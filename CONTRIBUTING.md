@@ -33,22 +33,24 @@ organised, and how to get a change merged.
 
 1. Create a branch from `main` with a short, descriptive name, such as `feature/queue-reorder` or `fix/seek-jump`.
 2. Keep each pull request to one topic. Smaller pull requests are reviewed faster.
-3. Before you push, make sure the app builds and lint reports no errors:
+3. Before you push, make sure the app builds, the tests pass and lint reports no errors:
 
    ```bash
-   ./gradlew :app:assembleDebug :app:lintDebug
+   ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
    ```
 
    Lint currently reports some warnings, mostly false "typo" hits in `res/values/font_certs.xml`.
    Don't add new ones in the code you touch.
-4. Run the app and try the screens you changed, including system back and switching tabs.
-5. If you change the UI, add before-and-after screenshots to the pull request. If a screen in the README
+4. Put anything that decides something (what plays next, what to store) in a plain function with a unit test. Tests are in
+   `app/src/test` and run without an emulator.
+5. Run the app and try the screens you changed, including system back and switching tabs.
+6. If you change the UI, add before-and-after screenshots to the pull request. If a screen in the README
    changes, update its image in `docs/screenshots/` (540 × 1200 PNG).
-6. Keep the docs in step with the code. If your change affects the architecture, a module's responsibility or a
+7. Keep the docs in step with the code. If your change affects the architecture, a module's responsibility or a
    user-facing feature, update only the affected sections of [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
    [docs/CODEBASE.md](docs/CODEBASE.md) or [docs/FEATURES.md](docs/FEATURES.md) in the same pull request,
    and bump their `last_updated` date.
-7. New plans go in `docs/plans/plan_<N>_<feature-slug>.md` and audits in `docs/audits/audit_<N>_<feature-slug>.md`.
+8. New plans go in `docs/plans/plan_<N>_<feature-slug>.md` and audits in `docs/audits/audit_<N>_<feature-slug>.md`.
    Continue from the highest `N` in that folder, reuse a feature's slug for a new plan about the same feature,
    and add the YAML front matter (`title`, `status`, `last_updated`, `scope`). [CLAUDE.md](CLAUDE.md) has the full rules.
 
@@ -84,8 +86,9 @@ organised, and how to get a change merged.
 | A new screen | `ui/screens/<feature>/<Name>Screen.kt`, plus a `Route` in `navigation/Navigator.kt` and an `entry<Route.X>` in `MusifyApp.kt` |
 | A reusable UI piece | `ui/components/` |
 | Data models | `data/model/Models.kt` |
-| Sample content | `data/SampleCatalog.kt` |
-| Playback behaviour | `player/PlayerViewModel.kt` |
+| Content for previews | `data/PreviewData.kt` |
+| Changes to likes, playlists and history | `userdata/UserDataOps.kt`, with a test |
+| Playback behaviour | `playback/PlaybackService.kt` (the player), `player/PlayerViewModel.kt` (what the UI asks of it) |
 | A new dependency | `gradle/libs.versions.toml`, then reference it from `app/build.gradle.kts` |
 
 ## Commits and pull requests

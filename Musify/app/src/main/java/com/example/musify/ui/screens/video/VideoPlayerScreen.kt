@@ -112,7 +112,7 @@ fun VideoPlayerScreen(
     onSpeed: (Float) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onVideoOptions: (Video) -> Unit,
-    onShare: ((Track) -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
 ) {
     val track = state.current
     val inPip = rememberIsInPipMode()
@@ -154,7 +154,7 @@ fun VideoPlayerScreen(
 @Composable
 private fun Details(
     track: Track, video: Video?, next: QueuedTrack?, moreFromFolder: List<Video>,
-    onSkipTo: (Int) -> Unit, onPlayVideo: (Video) -> Unit, onAddToPlaylist: (Track) -> Unit, onVideoOptions: (Video) -> Unit, onShare: ((Track) -> Unit)?,
+    onSkipTo: (Int) -> Unit, onPlayVideo: (Video) -> Unit, onAddToPlaylist: (Track) -> Unit, onVideoOptions: (Video) -> Unit, onShare: (() -> Unit)?,
 ) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = Spacing.screen)) {
     item {
         Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, bottom = 12.dp)) {
@@ -162,10 +162,10 @@ private fun Details(
             val facts = if (video == null) listOf(track.artistNames) else {
                 listOfNotNull(folderName(video.folder), "${video.width} × ${video.height}".takeIf { video.width > 0 }, video.sizeBytes.formatFileSize())
             }
-            Text(facts.filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
+            if (facts.any { it.isNotEmpty() }) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (video != null) PillButton(Icons.Rounded.Add, "Add to playlist") { onAddToPlaylist(track) }
-                if (onShare != null) PillButton(Icons.Rounded.IosShare, "Share") { onShare(track) }
+                if (onShare != null) PillButton(Icons.Rounded.IosShare, "Share", onShare)
             }
         }
     }

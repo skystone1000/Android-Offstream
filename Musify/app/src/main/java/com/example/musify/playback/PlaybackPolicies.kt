@@ -1,7 +1,9 @@
 package com.example.musify.playback
 
+import com.example.musify.media.isExternalId
 import com.example.musify.userdata.StoredItem
 import com.example.musify.userdata.StoredSession
+import kotlinx.coroutines.flow.map
 
 sealed interface ErrorAction {
     data object SkipToNext : ErrorAction
@@ -67,13 +69,13 @@ fun sleepLabel(endsAtMs: Long?, nowMs: Long): String? = when (endsAtMs) {
 data class RestorableQueue(val items: List<StoredItem>, val index: Int, val positionMs: Long)
 
 /**
- * Drops items that no longer exist. If the current one is gone, the next survivor takes its place (or the last
+ * Drops items that no longer exist, or that another app opened. If the current one is gone, the next survivor takes its place (or the last
  * one before it) and starts from the beginning. Null when nothing is left.
  */
 fun StoredSession.toRestorable(exists: (String) -> Boolean): RestorableQueue? {
     if (items.isEmpty()) return null
     val current = index.coerceIn(items.indices)
-    val kept = items.map { exists(it.id) }
+    val kept = items.map { !isExternalId(it.id) && exists(it.id) }
     val survivors = items.filterIndexed { i, _ -> kept[i] }
     if (survivors.isEmpty()) return null
     val newIndex = kept.take(current).count { it }.coerceAtMost(survivors.lastIndex)

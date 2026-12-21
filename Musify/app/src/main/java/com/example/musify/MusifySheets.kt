@@ -1,7 +1,5 @@
 package com.example.musify
 
-import com.example.musify.ui.components.contentsOf
-import com.example.musify.data.model.counted
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,10 +12,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Artist
+import com.example.musify.data.model.counted
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
+import com.example.musify.data.model.Video
+import com.example.musify.media.isExternalId
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
+import com.example.musify.playback.sleepOption
 import com.example.musify.player.PlayerState
 import com.example.musify.player.PlayerViewModel
 import com.example.musify.ui.components.AddToPlaylistSheet
@@ -27,6 +29,7 @@ import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.PlayerSheet
 import com.example.musify.ui.components.PlaylistNameDialog
 import com.example.musify.ui.components.TrackOptionsSheet
+import com.example.musify.ui.components.contentsOf
 import com.example.musify.ui.components.subtitleOf
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.addToPlaylist
@@ -64,6 +67,8 @@ fun MusifySheets(
     playerViewModel: PlayerViewModel,
     userData: UserDataRepository,
     navigator: Navigator,
+    deviceActions: DeviceActions,
+    resumePosition: (Video) -> Long,
     onMessage: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -75,11 +80,13 @@ fun MusifySheets(
     fun actions(tracks: List<Track>) = ItemActions(
         onPlayNext = { playerViewModel.playNext(tracks); onMessage("Playing next") },
         onAddToQueue = { playerViewModel.addToQueue(tracks); onMessage("Added to queue") },
-        onAddToPlaylist = { onSheet(AppSheet.AddToPlaylist(tracks)) },
+        onAddToPlaylist = { onSheet(AppSheet.AddToPlaylist(tracks)) }.takeIf { tracks.any { !isExternalId(it.id) } },
     )
     fun trackActions(track: Track) = actions(listOf(track)).copy(
         onGoToAlbum = track.collectionId.takeIf { !track.isVideo && repository.collection(it) != null }?.let { { open(Route.Collection(it)) } },
         onGoToArtist = track.artistIds.firstOrNull { repository.artist(it) != null }?.let { { open(Route.Artist(it)) } },
+        onShare = deviceActions.share(track),
+        onDelete = deviceActions.delete(track),
     )
     fun addTo(playlistId: String, name: String, tracks: List<Track>) = scope.launch {
         val added = userData.updateAndGet { addToPlaylist(playlistId, tracks.map { it.id }) }
@@ -91,6 +98,12 @@ fun MusifySheets(
         is AppSheet.TrackOptions -> TrackOptionsSheet(
             sheet.track,
             trackActions(sheet.track).copy(
+                onPlayAudioOnly = repository.video(sheet.track.id)?.let { video ->
+                    {
+                        while (navigator.top.isFullScreen) navigator.pop()
+                        playerViewModel.playVideo(video, resumePosition(video))
+                    }
+                },
                 onRemoveFromPlaylist = sheet.playlistId?.let { id -> { userData.update { removeFromPlaylist(id, sheet.track.id) } } },
             ),
             dismiss,
