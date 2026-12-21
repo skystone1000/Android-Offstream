@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,7 @@ import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.IconToggle
 import com.example.musify.ui.components.MediaShelf
 import com.example.musify.ui.components.MusifyButton
+import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.ShelfItem
@@ -67,13 +69,16 @@ fun ArtistScreen(
     onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit,
     onTogglePlay: () -> Unit,
     onOpenCollection: (String) -> Unit,
+    following: Boolean = false,
+    onToggleFollow: () -> Unit = {},
+    onOptions: () -> Unit = {},
+    onTrackOptions: (Track) -> Unit = {},
 ) {
     val popular = repository.popularTracks(artist.id)
     val allTracks = remember(repository, artist.id) { repository.tracksByArtist(artist.id) }
     val discography = repository.discography(artist.id)
-    var following by rememberSaveable(artist.id) { mutableStateOf(false) }
     var shuffle by rememberSaveable(artist.id) { mutableStateOf(false) }
-    val isThisPlaying = player.contextTitle == artist.name && player.current != null
+    val isThisPlaying = player.contextId == artist.id && player.current != null
 
     LazyColumn(Modifier.fillMaxSize().background(MusifyColors.Background)) {
         item {
@@ -108,10 +113,11 @@ fun ArtistScreen(
             Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusifyButton(
                     if (following) "Following" else "Follow",
-                    { following = !following },
+                    onToggleFollow,
                     variant = ButtonVariant.Outline, size = ButtonSize.Small,
                     borderColor = if (following) MusifyColors.Accent else MusifyColors.OutlineStrong,
                 )
+                MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions, Modifier.padding(start = 4.dp))
                 Spacer(Modifier.weight(1f))
                 IconToggle(Icons.Rounded.Shuffle, "Shuffle play", shuffle, { shuffle = !shuffle }, iconSize = 26.dp)
                 Spacer(Modifier.size(8.dp))
@@ -132,6 +138,7 @@ fun ArtistScreen(
                 isPlaying = player.isPlaying,
                 number = i + 1,
                 artSize = 44.dp,
+                onMore = { onTrackOptions(t) },
             )
         }
         if (discography.isNotEmpty()) {
@@ -150,6 +157,7 @@ fun ArtistScreen(
                 TrackRow(
                     t, onClick = { onPlay(allTracks, i, false) }, subtitle = t.albumTitle,
                     isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                    onMore = { onTrackOptions(t) },
                 )
             }
         }

@@ -1,25 +1,36 @@
 package com.example.musify.ui.screens.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -27,63 +38,84 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.PreviewData
 import com.example.musify.data.model.Track
+import com.example.musify.data.model.formatDuration
 import com.example.musify.player.PlayerState
+import com.example.musify.player.QueuedTrack
 import com.example.musify.ui.components.ButtonSize
 import com.example.musify.ui.components.ButtonVariant
+import com.example.musify.ui.components.DragHandle
 import com.example.musify.ui.components.MusifyButton
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.TransportControls
 import com.example.musify.ui.components.next
+import com.example.musify.ui.components.rememberReorderState
+import com.example.musify.ui.components.reorderable
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
+import com.example.musify.ui.theme.shade
+import kotlinx.coroutines.launch
 
-/** 09 Queue: now playing, then what plays next, in play order. */
+/** 09 Queue: now playing, then what plays next, in play order. Swipe a row to remove it, drag it to move it. */
 @Composable
 fun QueueScreen(
     state: PlayerState,
     actions: PlayerActions,
     onClose: () -> Unit,
-    onSkipTo: (Track) -> Unit,
+    onSkipTo: (mediaIndex: Int) -> Unit,
+    onRemove: (mediaIndex: Int) -> Unit,
+    onMove: (fromMediaIndex: Int, toMediaIndex: Int) -> Unit,
+    onSaveAsPlaylist: () -> Unit,
     onClear: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val reorder = rememberReorderState(listState, state.upNext, QueuedTrack::key) { from, to -> onMove(state.upNext[from].mediaIndex, state.upNext[to].mediaIndex) }
     Box(Modifier.fillMaxSize().background(MusifyColors.Surface)) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), listState, contentPadding = PaddingValues(bottom = 140.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     MusifyIconButton(Icons.Rounded.KeyboardArrowDown, "Close queue", onClose, tint = MusifyColors.Text, iconSize = 30.dp)
                     Text("Queue", style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { heading() })
-                    Spacer(Modifier.padding(24.dp))
+                    Spacer(Modifier.size(48.dp))
                 }
             }
             val current = state.current
             if (current != null) {
                 item { SectionHeader("Now playing", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 8.dp), large = false) }
-                item { TrackRow(current, onClick = actions.togglePlay, isCurrent = true, isPlaying = state.isPlaying, onMore = null) }
+                item { TrackRow(current, onClick = actions.togglePlay, subtitle = current.queueSubtitle(), isCurrent = true, isPlaying = state.isPlaying) }
             }
             if (state.upNext.isNotEmpty()) {
                 item {
-                    Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SectionHeader("Next from: ${state.contextTitle}", Modifier.weight(1f), large = false)
-                        MusifyButton("Clear queue", onClear, variant = ButtonVariant.Outline, size = ButtonSize.Small, borderColor = MusifyColors.Outline)
+                    Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 20.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SectionHeader(if (state.contextTitle.isEmpty()) "Next" else "Next from: ${state.contextTitle}", large = false)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MusifyButton("Save as playlist", onSaveAsPlaylist, variant = ButtonVariant.Outline, size = ButtonSize.Small, borderColor = MusifyColors.Outline)
+                            MusifyButton("Clear queue", onClear, variant = ButtonVariant.Outline, size = ButtonSize.Small, borderColor = MusifyColors.Outline)
+                        }
                     }
                 }
-                items(state.upNext, key = { "next-" + it.id }) { t ->
-                    TrackRow(
-                        t, onClick = { onSkipTo(t) }, onMore = null,
-                    )
+                items(reorder.order, key = { it.key }) { queued ->
+                    val remove = { onRemove(queued.mediaIndex) }
+                    val actions = listOf(CustomAccessibilityAction("Remove from queue") { remove(); true })
+                    RemovableRow(remove, Modifier.reorderable(reorder, queued.key, enabled = !state.shuffle, actions)) {
+                        TrackRow(
+                            queued.track, onClick = { onSkipTo(queued.mediaIndex) }, subtitle = queued.track.queueSubtitle(),
+                            trailing = if (state.shuffle) null else {
+                                { DragHandle(reorder, queued.key) }
+                            },
+                        )
+                    }
                 }
             } else {
                 item {
                     Text(
-                        "Nothing queued after this song.", style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted,
+                        "Nothing queued after this.", style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted,
                         modifier = Modifier.padding(Spacing.screen),
                     )
                 }
             }
-            item { Spacer(Modifier.height(140.dp)) }
         }
         Box(
             Modifier
@@ -102,9 +134,39 @@ fun QueueScreen(
     }
 }
 
+/** The same song can be queued twice, so the id alone isn't enough. */
+private val QueuedTrack.key get() = "$mediaIndex-${track.id}"
+
+private fun Track.queueSubtitle() = if (isVideo && durationMs > 0) "${durationMs.formatDuration()} · $artistNames" else artistNames
+
+/** Swiping left uncovers a bin, and past half the row removes it. */
+@Composable
+private fun RemovableRow(onRemove: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    SwipeToDismissBox(
+        state,
+        backgroundContent = {
+            Box(Modifier.fillMaxSize().background(MusifyColors.Ember.shade(0.62f)).padding(end = 20.dp), contentAlignment = Alignment.CenterEnd) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MusifyColors.Text)
+            }
+        },
+        modifier = modifier,
+        enableDismissFromStartToEnd = false,
+        onDismiss = {
+            onRemove()
+            // The same key can come back for the next copy of this song, which must not start out swiped away.
+            scope.launch { state.snapTo(SwipeToDismissBoxValue.Settled) }
+        },
+    ) { Box(Modifier.background(MusifyColors.Surface)) { content() } }
+}
+
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun QueuePreview() = MusifyTheme {
     val q = PreviewData.repository.allTracks.take(6)
-    QueueScreen(PlayerState(queue = q, index = 0, upNext = q.drop(1), isPlaying = true, contextTitle = "Late Night Drive"), PlayerActions(), {}, {}, {})
+    QueueScreen(
+        PlayerState(queue = q, index = 0, upNext = q.drop(1).mapIndexed { i, t -> QueuedTrack(i + 1, t) }, isPlaying = true, contextTitle = "Late Night Drive"),
+        PlayerActions(), {}, {}, {}, { _, _ -> }, {}, {},
+    )
 }

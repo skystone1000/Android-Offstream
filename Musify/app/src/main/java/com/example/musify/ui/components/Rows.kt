@@ -151,9 +151,11 @@ fun TrackRow(
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        when {
-            trailing != null -> trailing()
-            onMore != null -> MusifyIconButton(Icons.Rounded.MoreHoriz, "More options for ${track.title}", onMore)
+        if (trailing != null || onMore != null) {
+            Row {
+                if (onMore != null) MusifyIconButton(Icons.Rounded.MoreHoriz, "More options for ${track.title}", onMore)
+                trailing?.invoke()
+            }
         }
     }
 }

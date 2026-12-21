@@ -13,7 +13,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +69,12 @@ import com.example.musify.ui.screens.settings.LibrarySummary
 import com.example.musify.ui.screens.settings.SettingsScreen
 import com.example.musify.ui.screens.video.VideoScreen
 import com.example.musify.ui.theme.MusifyColors
+import com.example.musify.ui.theme.Radii
 import com.example.musify.userdata.UserData
+import com.example.musify.userdata.UserDataRepository
+import com.example.musify.userdata.movePlaylistItem
+import com.example.musify.userdata.toggleSaved
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The app: onboarding until Musify may read the phone's media, then the library. */
@@ -84,11 +94,14 @@ fun MusifyApp(container: AppContainer) {
         return
     }
     val index = container.library.index.collectAsStateWithLifecycle().value ?: return Splash()
-    val user = remember { UserData() }
+    val user = container.userData.data.collectAsStateWithLifecycle().value ?: return Splash()
+    // Playing changes these two every few seconds, and nothing in the repository depends on them.
+    val shown = remember(user) { user.copy(lastSession = null, videoPositions = emptyMap()) }
     MusifyShell(
-        repository = remember(index, user) { LocalMusicRepository(index, user) },
+        repository = remember(index, shown) { LocalMusicRepository(index, shown) },
         library = container.library,
         user = user,
+        userData = container.userData,
         settings = settings,
         updateSettings = { change -> scope.launch { container.settings.update(change) } },
         canReadAudio = canReadAudio(Build.VERSION.SDK_INT, granted),
@@ -111,6 +124,7 @@ private fun MusifyShell(
     repository: MusicRepository,
     library: LocalMediaLibrary,
     user: UserData,
+    userData: UserDataRepository,
     settings: Settings,
     updateSettings: ((Settings) -> Settings) -> Unit,
     canReadAudio: Boolean,
@@ -120,6 +134,19 @@ private fun MusifyShell(
 ) {
     val player by playerViewModel.state.collectAsStateWithLifecycle()
     var videoId by remember { mutableStateOf<String?>(null) }
+    var sheet by remember { mutableStateOf<AppSheet?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val showMessage: (String) -> Unit = { text ->
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch { snackbar.showSnackbar(text) }
+    }
+    LaunchedEffect(player.lastError) {
+        player.lastError?.let {
+            playerViewModel.consumeError()
+            showMessage(it)
+        }
+    }
 
     val actions = remember(playerViewModel) {
         PlayerActions(
@@ -132,10 +159,11 @@ private fun MusifyShell(
             toggleLike = { playerViewModel.state.value.current?.let(playerViewModel::toggleLike) },
         )
     }
-    fun play(tracks: List<Track>, start: Int, label: String, title: String, shuffle: Boolean = false) =
-        playerViewModel.play(tracks, start, label, title, shuffle)
+    fun play(tracks: List<Track>, start: Int, label: String, title: String, id: String? = null, shuffle: Boolean = false) =
+        playerViewModel.play(tracks, start, label, title, shuffle, id)
     val openCollection: (String) -> Unit = { navigator.push(Route.Collection(it)) }
     val openArtist: (String) -> Unit = { navigator.push(Route.Artist(it)) }
+    val trackOptions: (Track) -> Unit = { sheet = AppSheet.TrackOptions(it) }
     val openSettings = { navigator.push(Route.Settings) }
     val playVideo: (Video) -> Unit = { videoId = it.id; navigator.push(Route.Video) }
 
@@ -183,7 +211,7 @@ private fun MusifyShell(
                         key.kind, repository, player,
                         onBack = { navigator.pop() },
                         onPlayTracks = { tracks, i -> play(tracks, i, "Playing from your phone", "Songs") },
-                        onOpenCollection = openCollection, onOpenArtist = openArtist, onPlayVideo = playVideo,
+                        onOpenCollection = openCollection, onOpenArtist = openArtist, onPlayVideo = playVideo, onTrackOptions = trackOptions,
                     )
                 }
                 entry<Route.SearchResults> { key ->
@@ -193,18 +221,20 @@ private fun MusifyShell(
                         onPlayTracks = { tracks, i -> play(tracks, i, "Playing from search", "“${tracks[i].title}”") },
                         onOpenArtist = openArtist,
                         onOpenCollection = openCollection,
-                        onPlayArtist = { a -> play(repository.tracksByArtist(a.id), 0, "Playing from artist", a.name) },
+                        onPlayArtist = { a -> play(repository.tracksByArtist(a.id), 0, "Playing from artist", a.name, a.id) },
                         onPlayVideo = playVideo,
+                        onTrackOptions = trackOptions,
                     )
                 }
                 entry<Route.Library> {
                     LibraryScreen(
                         repository,
-                        currentCollectionId = repository.library.firstOrNull { it.title == player.contextTitle }?.id,
+                        currentCollectionId = player.contextId,
                         onOpenCollection = openCollection,
                         onOpenArtist = openArtist,
                         onOpenSettings = openSettings,
                         onSearch = { navigator.push(Route.SearchResults()) },
+                        onCreatePlaylist = { sheet = AppSheet.NewPlaylist() },
                     )
                 }
                 entry<Route.Collection> { key ->
@@ -215,9 +245,16 @@ private fun MusifyShell(
                         CollectionScreen(
                             collection, repository, player,
                             onBack = { navigator.pop() },
-                            onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from ${collection.type.label.lowercase()}", collection.title, shuffle) },
+                            onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from ${collection.type.label.lowercase()}", collection.title, collection.id, shuffle) },
                             onTogglePlay = playerViewModel::togglePlay,
                             onOpenArtist = openArtist,
+                            saved = collection.id in user.savedIds,
+                            onToggleSaved = { userData.update { toggleSaved(collection.id) } },
+                            onOptions = { sheet = AppSheet.CollectionOptions(collection) },
+                            onTrackOptions = { sheet = AppSheet.TrackOptions(it, collection.id.takeIf { collection.isUserPlaylist }) },
+                            onMoveTrack = if (!collection.isUserPlaylist) null else {
+                                { track, target -> userData.update { movePlaylistItem(collection.id, track.id, target.id) } }
+                            },
                         )
                     }
                 }
@@ -229,9 +266,13 @@ private fun MusifyShell(
                         ArtistScreen(
                             artist, repository, player,
                             onBack = { navigator.pop() },
-                            onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from artist", artist.name, shuffle) },
+                            onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from artist", artist.name, artist.id, shuffle) },
                             onTogglePlay = playerViewModel::togglePlay,
                             onOpenCollection = openCollection,
+                            following = artist.id in user.savedIds,
+                            onToggleFollow = { userData.update { toggleSaved(artist.id) } },
+                            onOptions = { sheet = AppSheet.ArtistOptions(artist) },
+                            onTrackOptions = trackOptions,
                         )
                     }
                 }
@@ -259,10 +300,19 @@ private fun MusifyShell(
                         onOpenArtist = { id -> navigator.pop(); openArtist(id) },
                         onOpenQueue = { navigator.push(Route.Queue) },
                         onOpenLyrics = { navigator.push(Route.Lyrics) },
+                        onMore = { sheet = AppSheet.Player },
                     )
                 }
                 entry<Route.Queue> {
-                    QueueScreen(player, actions, onClose = { navigator.pop() }, onSkipTo = playerViewModel::skipTo, onClear = playerViewModel::clearUpNext)
+                    QueueScreen(
+                        player, actions,
+                        onClose = { navigator.pop() },
+                        onSkipTo = playerViewModel::skipToIndex,
+                        onRemove = playerViewModel::removeFromQueue,
+                        onMove = playerViewModel::moveInQueue,
+                        onSaveAsPlaylist = { sheet = AppSheet.NewPlaylist(player.queue.filter { repository.track(it.id) != null }) },
+                        onClear = playerViewModel::clearUpNext,
+                    )
                 }
                 entry<Route.Lyrics> {
                     LyricsScreen(player, repository.lyrics(player.current?.id.orEmpty()), actions, onClose = { navigator.pop() })
@@ -305,7 +355,14 @@ private fun MusifyShell(
                 MusifyBottomBar(selected = navigator.tab, onSelect = navigator::select)
             }
         }
+
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showShell) 128.dp else 16.dp),
+        ) { Snackbar(it, shape = Radii.tile, containerColor = MusifyColors.SurfaceInput, contentColor = MusifyColors.Text) }
     }
+
+    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, showMessage)
 }
 
 private fun String.isPlayerKey() = this == Route.NowPlaying.toString() || this == Route.Queue.toString() ||

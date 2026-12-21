@@ -1,0 +1,94 @@
+package com.example.musify.playback
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import com.example.musify.data.model.Track
+import com.example.musify.data.model.paletteColor
+import com.example.musify.player.PlayerState
+import com.example.musify.player.QueuedTrack
+import com.example.musify.player.RepeatMode
+import com.example.musify.userdata.StoredItem
+import com.example.musify.userdata.StoredSession
+
+fun Track.toStoredItem() = StoredItem(id, uri, title, artistNames, isVideo)
+
+fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle)
+
+/** The item's own uri is also its artwork uri: [ArtworkBitmapLoader] reads the cover or a frame from the file. */
+fun StoredItem.toMediaItem(albumTitle: String = ""): MediaItem = MediaItem.Builder()
+    .setMediaId(id)
+    .setUri(uri)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(albumTitle.ifEmpty { null })
+            .setArtworkUri(Uri.parse(uri))
+            .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
+            .setIsBrowsable(false)
+            .setIsPlayable(true)
+            .build(),
+    )
+    .build()
+
+fun MediaItem.toStoredItem() = StoredItem(
+    id = mediaId,
+    uri = (localConfiguration?.uri ?: mediaMetadata.artworkUri)?.toString().orEmpty(),
+    title = mediaMetadata.title?.toString().orEmpty(),
+    artist = mediaMetadata.artist?.toString().orEmpty(),
+    isVideo = mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
+)
+
+/** Where the queue came from. It travels as the player's playlist metadata, so the service and a new activity see it. */
+data class PlayContext(val label: String = "", val title: String = "", val id: String? = null)
+
+private const val CONTEXT_ID = "contextId"
+
+fun PlayContext.toMetadata(): MediaMetadata = MediaMetadata.Builder()
+    .setTitle(title)
+    .setSubtitle(label)
+    .setExtras(Bundle().apply { putString(CONTEXT_ID, id) })
+    .build()
+
+fun MediaMetadata.toPlayContext() = PlayContext(subtitle?.toString().orEmpty(), title?.toString().orEmpty(), extras?.getString(CONTEXT_ID))
+
+val StoredSession.context get() = PlayContext(contextLabel, contextTitle, contextId)
+
+/** What the player says about itself, without Media3 types, so [toState] can be tested on its own. */
+data class PlayerSnapshot(
+    val items: List<StoredItem> = emptyList(),
+    val currentIndex: Int = -1,
+    /** What plays after the current item, in play order. */
+    val upNextIndices: List<Int> = emptyList(),
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val shuffle: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.Off,
+    val speed: Float = 1f,
+)
+
+/** The snapshot as UI state. [resolve] finds a track in the library; the rest falls back to what the item itself says. */
+fun PlayerSnapshot.toState(previous: PlayerState, resolve: (String) -> Track?): PlayerState {
+    val queue = items.map { resolve(it.id) ?: it.toTrack() }
+    val current = queue.getOrNull(currentIndex)
+    return previous.copy(
+        queue = queue,
+        index = if (current == null) -1 else currentIndex,
+        upNext = upNextIndices.mapNotNull { i -> queue.getOrNull(i)?.let { QueuedTrack(i, it) } },
+        isPlaying = isPlaying,
+        positionMs = positionMs,
+        durationMs = if (durationMs > 0) durationMs else current?.durationMs ?: 0,
+        shuffle = shuffle,
+        repeat = repeat,
+        speed = speed,
+    )
+}
+
+/** A queue item that isn't in the library: hidden since, deleted, or opened from another app. */
+private fun StoredItem.toTrack() = Track(
+    id = id, title = title, artistIds = emptyList(), artistNames = artist, collectionId = "",
+    color = paletteColor(id), durationMs = 0, uri = uri, isVideo = isVideo, artworkUri = uri.ifEmpty { null },
+)

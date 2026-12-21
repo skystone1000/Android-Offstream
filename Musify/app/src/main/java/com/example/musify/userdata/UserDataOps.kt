@@ -1,0 +1,70 @@
+package com.example.musify.userdata
+
+private const val MAX_RECENTS = 20
+private const val WATCHED_ENOUGH_MS = 5_000L
+
+private fun List<String>.toggled(id: String) = if (id in this) this - id else listOf(id) + this
+
+/** Newest first. */
+fun UserData.toggleLike(trackId: String) = copy(likedTrackIds = likedTrackIds.toggled(trackId))
+
+/** The heart on albums and playlists, and Follow on artists. */
+fun UserData.toggleSaved(id: String) = copy(savedIds = savedIds.toggled(id))
+
+fun UserData.recordPlay(trackId: String) = copy(playCounts = playCounts + (trackId to (playCounts[trackId] ?: 0) + 1))
+
+fun UserData.recordCollection(id: String) = copy(recentCollectionIds = (listOf(id) + (recentCollectionIds - id)).take(MAX_RECENTS))
+
+/** Remembers where to resume. Barely started or almost finished videos start over. */
+fun UserData.saveVideoPosition(videoId: String, positionMs: Long, durationMs: Long): UserData {
+    val worthKeeping = positionMs >= WATCHED_ENOUGH_MS && (durationMs <= 0 || positionMs <= durationMs * 0.95)
+    return copy(videoPositions = if (worthKeeping) videoPositions + (videoId to positionMs) else videoPositions - videoId)
+}
+
+/** Only for a file the user deleted. A file that merely isn't found keeps its place, because it may come back. */
+fun UserData.forget(id: String) = copy(
+    likedTrackIds = likedTrackIds - id,
+    playlists = playlists.map { if (id in it.trackIds) it.copy(trackIds = it.trackIds - id) else it },
+    playCounts = playCounts - id,
+    videoPositions = videoPositions - id,
+)
+
+/** Adds a playlist to the front and returns its id. A blank name becomes "My playlist #N". */
+fun UserData.createPlaylist(name: String, nowMs: Long): Pair<UserData, String> {
+    val taken = playlists.mapTo(HashSet()) { it.id }
+    val id = generateSequence(nowMs) { it + 1 }.map { "p$it" }.first { it !in taken }
+    val playlist = StoredPlaylist(id, name.trim().ifEmpty { "My playlist #${playlists.size + 1}" }, emptyList(), nowMs)
+    return copy(playlists = listOf(playlist) + playlists) to id
+}
+
+/** A blank name keeps the old one. */
+fun UserData.renamePlaylist(id: String, name: String) = editPlaylist(id) { it.copy(name = name.trim().ifEmpty { it.name }) }
+
+fun UserData.deletePlaylist(id: String) = copy(
+    playlists = playlists.filterNot { it.id == id },
+    recentCollectionIds = recentCollectionIds - id,
+    savedIds = savedIds - id,
+)
+
+/** Adds what isn't in the playlist yet, and returns how many that were. */
+fun UserData.addToPlaylist(id: String, trackIds: List<String>): Pair<UserData, Int> {
+    val playlist = playlists.firstOrNull { it.id == id } ?: return this to 0
+    val new = trackIds.distinct() - playlist.trackIds.toSet()
+    return editPlaylist(id) { it.copy(trackIds = it.trackIds + new) } to new.size
+}
+
+fun UserData.removeFromPlaylist(id: String, trackId: String) = editPlaylist(id) { it.copy(trackIds = it.trackIds - trackId) }
+
+/**
+ * Moves [trackId] to where [targetId] is now. By id, not by position: the screen leaves out items that aren't on
+ * the phone at the moment, so its positions differ from the stored ones.
+ */
+fun UserData.movePlaylistItem(id: String, trackId: String, targetId: String) = editPlaylist(id) { playlist ->
+    val from = playlist.trackIds.indexOf(trackId)
+    val to = playlist.trackIds.indexOf(targetId)
+    if (from < 0 || to < 0) playlist
+    else playlist.copy(trackIds = playlist.trackIds.toMutableList().apply { add(to, removeAt(from)) })
+}
+
+private fun UserData.editPlaylist(id: String, edit: (StoredPlaylist) -> StoredPlaylist) =
+    copy(playlists = playlists.map { if (it.id == id) edit(it) else it })

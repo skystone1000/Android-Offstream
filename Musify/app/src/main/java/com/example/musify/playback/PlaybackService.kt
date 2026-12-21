@@ -1,0 +1,305 @@
+package com.example.musify.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.core.os.bundleOf
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.example.musify.AppContainer
+import com.example.musify.MainActivity
+import com.example.musify.appContainer
+import com.example.musify.player.toPlayer
+import com.example.musify.player.toRepeatMode
+import com.example.musify.userdata.StoredItem
+import com.example.musify.userdata.StoredSession
+import com.example.musify.userdata.recordPlay
+import com.example.musify.userdata.saveVideoPosition
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Owns the app's one player, for songs and videos, and keeps it playing with the app in the background. The UI
+ * reaches it through a MediaController (PlayerViewModel); the notification, the lock screen and headset buttons
+ * reach it through the session.
+ */
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaSessionService() {
+    private lateinit var container: AppContainer
+    private lateinit var player: ExoPlayer
+    private lateinit var session: MediaSession
+
+    private var consecutiveErrors = 0
+    private var ticker: Job? = null
+    private var sleepTimer: Job? = null
+    private var sleepOption: SleepOption = SleepOption.Off
+    private var sleepEndsAtMs: Long? = null
+
+    /** The item whose playing time is being counted. */
+    private val playTime = PlayTimeTracker(SystemClock::elapsedRealtime)
+    private var counted: StoredItem? = null
+    private var countedDurationMs = 0L
+
+    /** The queue as stored items, rebuilt only when the queue changes. */
+    private var storedQueue: List<StoredItem> = emptyList()
+
+    override fun onCreate() {
+        super.onCreate()
+        container = checkNotNull(appContainer)
+        val audioSession = getSystemService(AudioManager::class.java).generateAudioSessionId()
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+            .apply {
+                if (audioSession != AudioManager.ERROR) audioSessionId = audioSession
+                setShuffleOrder(QueueShuffleOrder({ currentMediaItemIndex }))
+                // Only the video screen turns the picture on, so a video that nobody watches costs no decoding.
+                trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
+                addListener(listener)
+            }
+        session = MediaSession.Builder(this, player)
+            .setCallback(callback)
+            .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(container.artwork, lifecycleScope)))
+            .setSessionActivity(
+                PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+            )
+            .setSessionExtras(sessionExtras())
+            .build()
+        sendAudioSession(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        saveSession()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        countPlay()
+        savePosition()
+        saveSession()
+        sendAudioSession(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+        player.removeListener(listener)
+        session.release()
+        player.release()
+        super.onDestroy()
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            countPlay()
+            counted = mediaItem?.toStoredItem()
+            countedDurationMs = 0
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) {
+                playTime.onPlaying()
+                startTicker()
+            } else {
+                playTime.onPaused()
+                ticker?.cancel()
+                savePosition()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                consecutiveErrors = 0
+                countedDurationMs = player.duration.coerceAtLeast(0)
+            }
+            if (playbackState == Player.STATE_ENDED) countPlay()
+        }
+
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            // The queue moves on from a video: remember where it was left.
+            val left = old.mediaItem?.toStoredItem() ?: return
+            if (left.isVideo && old.mediaItemIndex != new.mediaItemIndex) {
+                val duration = if (left.id == counted?.id) countedDurationMs else 0
+                container.userData.update { saveVideoPosition(left.id, old.positionMs, duration) }
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            if (shuffleModeEnabled) {
+                (player.shuffleOrder as? QueueShuffleOrder)?.let { player.setShuffleOrder(it.startingAt(player.currentMediaItemIndex)) }
+            }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                storedQueue = List(player.mediaItemCount) { player.getMediaItemAt(it).toStoredItem() }
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) setSleepTimer(SleepOption.Off)
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            session.broadcastCustomCommand(
+                MusifyCommands.ERROR, bundleOf(MusifyCommands.ERROR_TITLE to player.mediaMetadata.title?.toString().orEmpty()),
+            )
+            consecutiveErrors++
+            when (ErrorPolicy.onError(consecutiveErrors, player.hasNextMediaItem())) {
+                ErrorAction.SkipToNext -> {
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                }
+                ErrorAction.Stop -> {
+                    consecutiveErrors = 0
+                    player.stop()
+                }
+            }
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYLIST_METADATA_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                ) || events.contains(Player.EVENT_IS_PLAYING_CHANGED) && !player.isPlaying
+            ) saveSession()
+        }
+    }
+
+    private val callback = object : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            if (controller.packageName != packageName) return super.onConnect(session, controller)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MusifyCommands.SLEEP).add(MusifyCommands.ERROR).build(),
+                )
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand != MusifyCommands.SLEEP) return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            setSleepTimer(sleepOption(args.getInt(MusifyCommands.SLEEP_MINUTES)))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        /** A headset's play button, or Android's own, after the app was closed. */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            lifecycleScope.launch {
+                val stored = container.userData.loaded().lastSession
+                val index = container.library.index.value
+                val queue = stored?.toRestorable { index == null || index.track(it) != null }
+                if (stored == null || queue == null) {
+                    future.setException(UnsupportedOperationException("Nothing to resume"))
+                } else {
+                    player.shuffleModeEnabled = stored.shuffle
+                    player.repeatMode = stored.repeat.toPlayer()
+                    player.playlistMetadata = stored.context.toMetadata()
+                    future.set(MediaSession.MediaItemsWithStartPosition(queue.items.map { it.toMediaItem() }, queue.index, queue.positionMs))
+                }
+            }
+            return future
+        }
+    }
+
+    /** Counts the play of [counted] if enough of it was heard. Videos don't count, so they don't affect top artists. */
+    private fun countPlay() {
+        val played = playTime.takePlayedMs()
+        val item = counted ?: return
+        if (!item.isVideo && countsAsPlay(played, countedDurationMs)) container.userData.update { recordPlay(item.id) }
+    }
+
+    private fun startTicker() {
+        ticker?.cancel()
+        ticker = lifecycleScope.launch {
+            var seconds = 0
+            while (isActive) {
+                delay(TICK_SECONDS * 1_000L)
+                seconds += TICK_SECONDS
+                savePosition()
+                if (seconds % SAVE_SESSION_SECONDS == 0) saveSession()
+            }
+        }
+    }
+
+    /** Remembers how far a video got, whether it is on screen, in picture-in-picture or only heard. */
+    private fun savePosition() {
+        val item = player.currentMediaItem?.toStoredItem()?.takeIf { it.isVideo } ?: return
+        val position = player.currentPosition
+        val duration = player.duration.coerceAtLeast(0)
+        container.userData.update { saveVideoPosition(item.id, position, duration) }
+    }
+
+    private fun saveSession() {
+        val context = player.playlistMetadata.toPlayContext()
+        val stored = if (storedQueue.isEmpty()) null else StoredSession(
+            items = storedQueue, index = player.currentMediaItemIndex, positionMs = player.currentPosition.coerceAtLeast(0),
+            contextLabel = context.label, contextTitle = context.title, contextId = context.id,
+            shuffle = player.shuffleModeEnabled, repeat = player.repeatMode.toRepeatMode(),
+        )
+        container.userData.update { if (lastSession == stored) this else copy(lastSession = stored) }
+    }
+
+    private fun setSleepTimer(option: SleepOption) {
+        sleepTimer?.cancel()
+        sleepOption = option
+        sleepEndsAtMs = sleepEndsAt(System.currentTimeMillis(), option)
+        player.pauseAtEndOfMediaItems = option == SleepOption.EndOfTrack
+        sleepTimer = (option as? SleepOption.Minutes)?.let {
+            lifecycleScope.launch {
+                delay(it.value * 60_000L)
+                player.pause()
+                setSleepTimer(SleepOption.Off)
+            }
+        }
+        session.setSessionExtras(sessionExtras())
+    }
+
+    private fun sessionExtras() = Bundle().apply {
+        putInt(MusifyCommands.AUDIO_SESSION_ID, player.audioSessionId)
+        putInt(MusifyCommands.SLEEP_MINUTES, sleepOption.toMinutes())
+        sleepEndsAtMs?.let { putLong(MusifyCommands.SLEEP_ENDS_AT, it) }
+    }
+
+    /** Lets the system's equalizer find the player. */
+    private fun sendAudioSession(action: String) = sendBroadcast(
+        Intent(action)
+            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
+            .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+            .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
+    )
+
+    private companion object {
+        const val TICK_SECONDS = 5
+        const val SAVE_SESSION_SECONDS = 30
+    }
+}

@@ -50,6 +50,8 @@ data class MediaCollection(
     val year: Int? = null,
     val artistId: String? = null,
     val artworkUri: String? = null,
+    /** Made by the user, so it can be renamed, reordered and deleted. */
+    val isUserPlaylist: Boolean = false,
 )
 
 /** Something in Your Library. */

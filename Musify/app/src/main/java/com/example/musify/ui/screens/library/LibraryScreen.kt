@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +60,7 @@ fun LibraryScreen(
     onOpenArtist: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
+    onCreatePlaylist: () -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf<LibraryFilter?>(null) }
     var sort by rememberSaveable { mutableStateOf(LibrarySort.Recents) }
@@ -72,6 +74,7 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
         TabHeader("Your Library", onOpenSettings) {
             MusifyIconButton(Icons.Rounded.Search, "Search your library", onSearch, tint = MusifyColors.Text)
+            MusifyIconButton(Icons.Rounded.Add, "New playlist", onCreatePlaylist, tint = MusifyColors.Text)
         }
         FilterChipRow(
             LibraryFilter.entries, filter,
@@ -137,4 +140,4 @@ private fun LibraryItem.subtitle(repository: MusicRepository): String = when (th
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun LibraryPreview() = MusifyTheme { LibraryScreen(PreviewData.repository, "p1", {}, {}, {}, {}) }
+private fun LibraryPreview() = MusifyTheme { LibraryScreen(PreviewData.repository, "p1", {}, {}, {}, {}, {}) }

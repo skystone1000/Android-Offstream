@@ -42,6 +42,7 @@ import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.shade
+import kotlinx.coroutines.flow.first
 
 private val Upcoming = Color(0xFF2A0D05)
 
@@ -76,6 +77,7 @@ fun LyricsScreen(
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 160.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (timed.isEmpty()) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = Upcoming) }
                 itemsIndexed(timed) { i, line ->
                     val color by animateColorAsState(if (i <= current) Color.White else Upcoming, label = "line")
                     Text(

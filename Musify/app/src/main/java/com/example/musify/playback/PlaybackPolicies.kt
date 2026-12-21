@@ -1,0 +1,81 @@
+package com.example.musify.playback
+
+import com.example.musify.userdata.StoredItem
+import com.example.musify.userdata.StoredSession
+
+sealed interface ErrorAction {
+    data object SkipToNext : ErrorAction
+    data object Stop : ErrorAction
+}
+
+/** A file that can't be played is skipped, but three in a row stop playback instead of racing through the queue. */
+object ErrorPolicy {
+    fun onError(consecutiveErrors: Int, hasNext: Boolean): ErrorAction =
+        if (hasNext && consecutiveErrors < 3) ErrorAction.SkipToNext else ErrorAction.Stop
+}
+
+/** Adds up how long the current item was really playing; pauses and seeks don't count. */
+class PlayTimeTracker(private val clock: () -> Long) {
+    private var playedMs = 0L
+    private var playingSince: Long? = null
+
+    fun onPlaying() {
+        if (playingSince == null) playingSince = clock()
+    }
+
+    fun onPaused() {
+        playingSince?.let { playedMs += clock() - it }
+        playingSince = null
+    }
+
+    /** The time played since the last call. Starts again from zero, and keeps counting if still playing. */
+    fun takePlayedMs(): Long {
+        val wasPlaying = playingSince != null
+        onPaused()
+        if (wasPlaying) onPlaying()
+        return playedMs.also { playedMs = 0 }
+    }
+}
+
+/** 30 seconds make a play, or half of a song shorter than a minute. */
+fun countsAsPlay(playedMs: Long, durationMs: Long): Boolean =
+    playedMs >= if (durationMs > 0) minOf(30_000, durationMs / 2) else 30_000
+
+sealed interface SleepOption {
+    data class Minutes(val value: Int) : SleepOption
+    data object EndOfTrack : SleepOption
+    data object Off : SleepOption
+}
+
+/** The [sleepEndsAt] value that means "when the current item ends". */
+const val SLEEP_AT_END_OF_TRACK = -1L
+
+fun sleepEndsAt(nowMs: Long, option: SleepOption): Long? = when (option) {
+    is SleepOption.Minutes -> nowMs + option.value * 60_000L
+    SleepOption.EndOfTrack -> SLEEP_AT_END_OF_TRACK
+    SleepOption.Off -> null
+}
+
+/** "24 min left", or null when the timer is off. */
+fun sleepLabel(endsAtMs: Long?, nowMs: Long): String? = when (endsAtMs) {
+    null -> null
+    SLEEP_AT_END_OF_TRACK -> "End of track"
+    else -> "${((endsAtMs - nowMs).coerceAtLeast(1) + 59_999) / 60_000} min left"
+}
+
+/** The part of a [StoredSession] that can still be played. */
+data class RestorableQueue(val items: List<StoredItem>, val index: Int, val positionMs: Long)
+
+/**
+ * Drops items that no longer exist. If the current one is gone, the next survivor takes its place (or the last
+ * one before it) and starts from the beginning. Null when nothing is left.
+ */
+fun StoredSession.toRestorable(exists: (String) -> Boolean): RestorableQueue? {
+    if (items.isEmpty()) return null
+    val current = index.coerceIn(items.indices)
+    val kept = items.map { exists(it.id) }
+    val survivors = items.filterIndexed { i, _ -> kept[i] }
+    if (survivors.isEmpty()) return null
+    val newIndex = kept.take(current).count { it }.coerceAtMost(survivors.lastIndex)
+    return RestorableQueue(survivors, newIndex, if (kept[current]) positionMs else 0)
+}

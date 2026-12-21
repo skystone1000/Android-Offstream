@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.shade
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** The callbacks every player screen shares. */
@@ -78,6 +80,7 @@ fun NowPlayingScreen(
     onOpenArtist: (String) -> Unit,
     onOpenQueue: () -> Unit,
     onOpenLyrics: () -> Unit,
+    onMore: () -> Unit,
 ) {
     val track = state.current
     val base = track?.color ?: MusifyColors.Surface
@@ -99,7 +102,7 @@ fun NowPlayingScreen(
                     Text(state.contextLabel.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary)
                     Text(state.contextTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.size(48.dp))
+                if (track == null) Spacer(Modifier.size(48.dp)) else MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onMore, tint = MusifyColors.Text)
             }
             if (track == null) {
                 Text("Nothing playing", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(48.dp))
@@ -126,7 +129,7 @@ fun NowPlayingScreen(
                             color = PlayerSecondary,
                             modifier = Modifier
                                 .padding(top = 2.dp)
-                                .clickable(role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) },
+                                .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) },
                         )
                     }
                     IconToggle(
@@ -198,6 +201,6 @@ private fun NowPlayingPreview() = MusifyTheme {
     val t = PreviewData.repository.allTracks.first()
     NowPlayingScreen(
         PlayerState(queue = listOf(t), index = 0, isPlaying = true, positionMs = 86_000, durationMs = 227_000, contextLabel = "Playing from playlist", contextTitle = "Late Night Drive", likedTrackIds = setOf(t.id)),
-        PreviewData.lyrics, PlayerActions(), {}, {}, {}, {},
+        PreviewData.lyrics, PlayerActions(), {}, {}, {}, {}, {},
     )
 }

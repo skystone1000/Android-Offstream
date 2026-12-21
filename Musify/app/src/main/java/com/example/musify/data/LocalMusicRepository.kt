@@ -38,7 +38,7 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
 
     override val playlists: List<MediaCollection> by lazy {
         val liked = playlist(LIKED_ID, "Liked Songs", user.likedTrackIds).copy(color = MusifyColors.Cobalt, artworkUri = null)
-        listOf(liked) + user.playlists.map { playlist(it.id, it.name, it.trackIds) }
+        listOf(liked) + user.playlists.map { playlist(it.id, it.name, it.trackIds).copy(isUserPlaylist = true) }
     }
 
     override val recentlyPlayed by lazy { user.recentCollectionIds.mapNotNull(::collection).take(10) }

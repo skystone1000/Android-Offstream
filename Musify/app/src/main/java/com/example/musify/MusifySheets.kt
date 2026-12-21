@@ -1,0 +1,168 @@
+package com.example.musify
+
+import com.example.musify.ui.components.contentsOf
+import com.example.musify.data.model.counted
+import android.content.Intent
+import android.media.audiofx.AudioEffect
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
+import com.example.musify.data.MusicRepository
+import com.example.musify.data.model.Artist
+import com.example.musify.data.model.MediaCollection
+import com.example.musify.data.model.Track
+import com.example.musify.navigation.Navigator
+import com.example.musify.navigation.Route
+import com.example.musify.player.PlayerState
+import com.example.musify.player.PlayerViewModel
+import com.example.musify.ui.components.AddToPlaylistSheet
+import com.example.musify.ui.components.CollectionOptionsSheet
+import com.example.musify.ui.components.ConfirmDialog
+import com.example.musify.ui.components.ItemActions
+import com.example.musify.ui.components.PlayerSheet
+import com.example.musify.ui.components.PlaylistNameDialog
+import com.example.musify.ui.components.TrackOptionsSheet
+import com.example.musify.ui.components.subtitleOf
+import com.example.musify.userdata.UserDataRepository
+import com.example.musify.userdata.addToPlaylist
+import com.example.musify.userdata.createPlaylist
+import com.example.musify.userdata.deletePlaylist
+import com.example.musify.userdata.removeFromPlaylist
+import com.example.musify.userdata.renamePlaylist
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** The sheet or dialog that is open over the current screen. */
+sealed interface AppSheet {
+    /** [playlistId] is set when the track was picked inside a playlist of the user, so it can be removed from it. */
+    data class TrackOptions(val track: Track, val playlistId: String? = null) : AppSheet
+    data class CollectionOptions(val collection: MediaCollection) : AppSheet
+    data class ArtistOptions(val artist: Artist) : AppSheet
+    data object Player : AppSheet
+    data class AddToPlaylist(val tracks: List<Track>) : AppSheet
+
+    /** Makes a playlist and adds [tracks] to it. Without tracks, it opens the new playlist. */
+    data class NewPlaylist(val tracks: List<Track> = emptyList(), val name: String = "") : AppSheet
+    data class RenamePlaylist(val playlist: MediaCollection) : AppSheet
+    data class DeletePlaylist(val playlist: MediaCollection) : AppSheet
+}
+
+/** Draws [sheet] and wires what the user picks in it to the player, the user's data and the navigator. */
+@Composable
+fun MusifySheets(
+    sheet: AppSheet?,
+    onSheet: (AppSheet?) -> Unit,
+    repository: MusicRepository,
+    player: PlayerState,
+    playerViewModel: PlayerViewModel,
+    userData: UserDataRepository,
+    navigator: Navigator,
+    onMessage: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val dismiss = { onSheet(null) }
+    fun open(route: Route) {
+        while (navigator.top.isFullScreen) navigator.pop()
+        navigator.push(route)
+    }
+    fun actions(tracks: List<Track>) = ItemActions(
+        onPlayNext = { playerViewModel.playNext(tracks); onMessage("Playing next") },
+        onAddToQueue = { playerViewModel.addToQueue(tracks); onMessage("Added to queue") },
+        onAddToPlaylist = { onSheet(AppSheet.AddToPlaylist(tracks)) },
+    )
+    fun trackActions(track: Track) = actions(listOf(track)).copy(
+        onGoToAlbum = track.collectionId.takeIf { !track.isVideo && repository.collection(it) != null }?.let { { open(Route.Collection(it)) } },
+        onGoToArtist = track.artistIds.firstOrNull { repository.artist(it) != null }?.let { { open(Route.Artist(it)) } },
+    )
+    fun addTo(playlistId: String, name: String, tracks: List<Track>) = scope.launch {
+        val added = userData.updateAndGet { addToPlaylist(playlistId, tracks.map { it.id }) }
+        onMessage(if (added == 0) "Already in $name" else "Added to $name")
+    }
+
+    when (sheet) {
+        null -> Unit
+        is AppSheet.TrackOptions -> TrackOptionsSheet(
+            sheet.track,
+            trackActions(sheet.track).copy(
+                onRemoveFromPlaylist = sheet.playlistId?.let { id -> { userData.update { removeFromPlaylist(id, sheet.track.id) } } },
+            ),
+            dismiss,
+        )
+        is AppSheet.CollectionOptions -> {
+            val c = sheet.collection
+            CollectionOptionsSheet(
+                c.title, repository.subtitleOf(c), c.color, c.artworkUri,
+                actions(repository.tracksOf(c)).copy(
+                    onRename = { onSheet(AppSheet.RenamePlaylist(c)) }.takeIf { c.isUserPlaylist },
+                    onDeletePlaylist = { onSheet(AppSheet.DeletePlaylist(c)) }.takeIf { c.isUserPlaylist },
+                ),
+                dismiss,
+            )
+        }
+        is AppSheet.ArtistOptions -> CollectionOptionsSheet(
+            sheet.artist.name, "Artist · ${sheet.artist.trackCount.counted("song")}", sheet.artist.color, sheet.artist.artworkUri,
+            actions(repository.tracksByArtist(sheet.artist.id)), dismiss, circle = true,
+        )
+        AppSheet.Player -> {
+            val track = player.current
+            if (track == null) LaunchedEffect(Unit) { dismiss() } else PlayerSheet(
+                track, player.sleepOption, player.sleepEndsAtMs, player.speed,
+                onSleep = playerViewModel::setSleepTimer, onSpeed = playerViewModel::setSpeed, onEqualizer = rememberEqualizer(player.audioSessionId),
+                actions = trackActions(track), onDismiss = dismiss,
+            )
+        }
+        is AppSheet.AddToPlaylist -> AddToPlaylistSheet(
+            repository.playlists.filter { it.isUserPlaylist }, sheet.tracks.map { it.id }, repository::contentsOf,
+            onPick = { addTo(it.id, it.title, sheet.tracks) },
+            onNew = { onSheet(AppSheet.NewPlaylist(sheet.tracks)) },
+            onDismiss = dismiss,
+        )
+        is AppSheet.NewPlaylist -> PlaylistNameDialog("New playlist", "Create", sheet.name, onDismiss = dismiss, onConfirm = { name ->
+            scope.launch {
+                val id = userData.updateAndGet { createPlaylist(name, System.currentTimeMillis()) }
+                if (sheet.tracks.isEmpty()) {
+                    // The repository learns of the playlist a moment later, and the page can't open before that.
+                    userData.data.first { data -> data?.playlists.orEmpty().any { it.id == id } }
+                    withFrameNanos {}
+                    open(Route.Collection(id))
+                } else {
+                    addTo(id, name.trim().ifEmpty { "the new playlist" }, sheet.tracks)
+                }
+            }
+        })
+        is AppSheet.RenamePlaylist -> PlaylistNameDialog("Rename playlist", "Rename", sheet.playlist.title, onDismiss = dismiss, onConfirm = { name ->
+            userData.update { renamePlaylist(sheet.playlist.id, name) }
+        })
+        is AppSheet.DeletePlaylist -> ConfirmDialog(
+            "Delete “${sheet.playlist.title}”?", "The playlist is deleted. Its songs and videos stay on your phone.", "Delete",
+            onConfirm = {
+                if (navigator.top == Route.Collection(sheet.playlist.id)) navigator.pop()
+                userData.update { deletePlaylist(sheet.playlist.id) }
+            },
+            onDismiss = dismiss,
+        )
+    }
+}
+
+/** Opens the system's equalizer for the player, or null when the phone has none. */
+@Composable
+private fun rememberEqualizer(audioSessionId: Int): (() -> Unit)? {
+    val context = LocalContext.current
+    // The panel only accepts callers that ask for a result.
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    val intent = remember(audioSessionId) {
+        Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+            .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+            .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+    }
+    val available = remember(intent) { audioSessionId > 0 && context.packageManager.queryIntentActivities(intent, 0).isNotEmpty() }
+    return if (available) { { launcher.launch(intent) } } else null
+}
