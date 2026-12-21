@@ -8,10 +8,10 @@ organised, and how to get a change merged.
 - **Report a bug.** Open an issue with steps to reproduce it, what you expected, what happened, and your
   device or emulator and Android version. A screenshot or a `logcat` excerpt helps a lot.
 - **Suggest a feature.** Open an issue first, so we can agree on the approach before you write code.
-  Check the roadmap in [docs/PLAN.md](docs/PLAN.md) to see whether it's already planned.
+  Check the roadmap in [the plan](docs/plans/plan_1_compose-revamp.md) to see whether it's already planned.
 - **Pick up planned work.** Phase 2 items in the plan (background playback, queue reordering, Room
   persistence, tests) are good places to start. Comment on the matching issue, or open one, so work isn't duplicated.
-- **Improve the docs.** Fixes to the README, the plan or KDoc are always welcome.
+- **Improve the docs.** Fixes to the README, the docs in `docs/` or KDoc are always welcome.
 
 ## Setting up
 
@@ -45,6 +45,13 @@ organised, and how to get a change merged.
 4. Run the app and try the screens you changed, including system back and switching tabs.
 5. If you change the UI, add before-and-after screenshots to the pull request. If a screen in the README
    changes, update its image in `docs/screenshots/` (540 × 1200 PNG).
+6. Keep the docs in step with the code. If your change affects the architecture, a module's responsibility or a
+   user-facing feature, update only the affected sections of [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+   [docs/CODEBASE.md](docs/CODEBASE.md) or [docs/FEATURES.md](docs/FEATURES.md) in the same pull request,
+   and bump their `last_updated` date.
+7. New plans go in `docs/plans/plan_<N>_<feature-slug>.md` and audits in `docs/audits/audit_<N>_<feature-slug>.md`.
+   Continue from the highest `N` in that folder, reuse a feature's slug for a new plan about the same feature,
+   and add the YAML front matter (`title`, `status`, `last_updated`, `scope`). [CLAUDE.md](CLAUDE.md) has the full rules.
 
 ## Code guidelines
 
