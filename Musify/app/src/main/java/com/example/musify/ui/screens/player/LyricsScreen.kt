@@ -125,7 +125,7 @@ fun LyricsScreen(
                 .background(Brush.verticalGradient(0f to background.copy(alpha = 0f), 0.35f to background))
                 .navigationBarsPadding()
                 .sideInsets()
-                .padding(start = side, end = side, top = if (low) 16.dp else 40.dp, bottom = if (low) 4.dp else 16.dp),
+                .padding(start = side, end = side, top = if (low) 4.dp else 28.dp, bottom = if (low) 4.dp else 16.dp),
         ) {
             // A low window needs its height for the lyrics.
             if (low) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {

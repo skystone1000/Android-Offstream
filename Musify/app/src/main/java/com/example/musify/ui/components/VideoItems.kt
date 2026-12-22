@@ -67,7 +67,7 @@ fun VideoThumbnail(video: Video, modifier: Modifier = Modifier, watched: Float =
 /** VideoCard: a thumbnail over the title and folder, for shelves and grids. */
 @Composable
 fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, watched: Float = 0f, onMore: (() -> Unit)? = null) {
-    Column(modifier.clip(Radii.card).combinedClickable(onClick = onClick, onLongClick = onMore, onLongClickLabel = "More options", role = Role.Button)) {
+    Column(modifier.clip(Radii.card).combinedClickable(onClick = onClick, onLongClick = onMore, onLongClickLabel = "More options", role = Role.Button).readAs(video.title, folderName(video.folder), if (video.durationMs > 0) video.durationMs.formatDuration() else "")) {
         VideoThumbnail(video, Modifier.fillMaxWidth(), watched)
         Text(video.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(

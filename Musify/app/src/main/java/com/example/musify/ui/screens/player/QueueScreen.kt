@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,9 +96,9 @@ fun QueueScreen(
             }
             if (state.upNext.isNotEmpty()) {
                 item {
-                    Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 20.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 20.dp)) {
                         SectionHeader(if (state.contextTitle.isEmpty()) "Next" else "Next from: ${state.contextTitle}", large = false)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MusifyButton("Save as playlist", onSaveAsPlaylist, variant = ButtonVariant.Outline, size = ButtonSize.Small, borderColor = MusifyColors.Outline)
                             MusifyButton("Clear queue", onClear, variant = ButtonVariant.Outline, size = ButtonSize.Small, borderColor = MusifyColors.Outline)
                         }

@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -47,7 +47,7 @@ import com.example.musify.ui.theme.Radii
 enum class ButtonVariant { Primary, Secondary, Outline, Text }
 enum class ButtonSize { Large, Small }
 
-/** MusifyButton from the design: pill buttons in four variants and two sizes. */
+/** MusifyButton from the design: pill buttons in four variants and two sizes. The small one is drawn 32 dp high and takes 48. */
 @Composable
 fun MusifyButton(
     text: String,
@@ -67,7 +67,7 @@ fun MusifyButton(
     val large = size == ButtonSize.Large
     Surface(
         onClick = onClick,
-        modifier = modifier.height(if (large) 52.dp else 32.dp).alpha(if (enabled) 1f else 0.4f),
+        modifier = modifier.heightIn(min = if (large) 52.dp else 32.dp).alpha(if (enabled) 1f else 0.4f).semantics { role = Role.Button },
         enabled = enabled,
         shape = Radii.pill,
         color = container,
@@ -75,7 +75,7 @@ fun MusifyButton(
         border = if (variant == ButtonVariant.Outline) BorderStroke(1.dp, borderColor) else null,
     ) {
         Row(
-            Modifier.padding(PaddingValues(horizontal = if (large) 24.dp else 16.dp)),
+            Modifier.padding(PaddingValues(horizontal = if (large) 24.dp else 16.dp, vertical = if (large) 8.dp else 4.dp)),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -105,7 +105,10 @@ fun PlayButton(
     val description = (if (isPlaying) "Pause" else "Play") + if (label.isNotEmpty()) " $label" else ""
     Surface(
         onClick = onClick,
-        modifier = modifier.size(size).semantics { stateDescription = if (isPlaying) "Playing" else "Paused" },
+        modifier = modifier.size(size).semantics {
+            role = Role.Button
+            stateDescription = if (isPlaying) "Playing" else "Paused"
+        },
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,

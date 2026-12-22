@@ -22,6 +22,11 @@ class ArtColorTest {
     @Test fun backdrop_isNoDarkerThanItHasToBe() =
         assertTrue(contrast(MusifyColors.Text, readableBackdrop(MusifyColors.Mustard)) < 7.5f)
 
+    /** The line around chips and buttons is all that shows where they are. */
+    @Test fun outline_isVisible() = listOf(MusifyColors.Background, MusifyColors.Surface).forEach {
+        assertTrue("outline on $it", contrast(MusifyColors.Outline, it) >= 3f)
+    }
+
     @Test fun contrast_isTheUsualRatio() {
         assertEquals(21f, contrast(Color.White, Color.Black), 0.01f)
         assertEquals(21f, contrast(Color.Black, Color.White), 0.01f)

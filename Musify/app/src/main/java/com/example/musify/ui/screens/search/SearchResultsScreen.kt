@@ -32,6 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -101,9 +106,7 @@ fun SearchResultsScreen(
                 .fillMaxWidth()
                 .background(MusifyColors.Surface)
                 .statusBarsPadding()
-                .sideInsets()
-                .padding(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .sideInsets(),
         ) {
             Row(Modifier.padding(start = 4.dp, end = Spacing.screen, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusifyIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tint = MusifyColors.Text)
@@ -189,7 +192,7 @@ private fun SearchResults.countOf(filter: ResultFilter): Int = when (filter) {
 
 @Composable
 private fun TopResultCard(artist: Artist, onClick: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = Radii.panel, color = MusifyColors.Surface) {
+    Surface(onClick = onClick, modifier = modifier.fillMaxWidth().semantics { role = Role.Button }, shape = Radii.panel, color = MusifyColors.Surface) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CoverArt(artist.color, Modifier.size(88.dp), shape = CircleShape, artworkUri = artist.artworkUri)
@@ -203,10 +206,11 @@ private fun TopResultCard(artist: Artist, onClick: () -> Unit, onPlay: () -> Uni
     }
 }
 
+/** Instead of results. TalkBack reads it when it appears, because the keyboard keeps the focus. */
 @Composable
 private fun EmptyHint(title: String, body: String) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }

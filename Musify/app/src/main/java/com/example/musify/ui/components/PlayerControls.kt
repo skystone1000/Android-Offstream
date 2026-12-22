@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +49,14 @@ import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.shade
 
 /**
- * SeekBar: a thin track whose thumb grows while dragged, with elapsed and remaining time under it.
+ * The position TalkBack reads: the one it read before ([spoken]) until playback is ten seconds past it, because it
+ * reads the bar again whenever the text changes. A jump back shows at once.
+ */
+internal fun spokenPosition(spoken: Long, now: Long): Long = if (now - spoken in 0 until 10_000) spoken else now
+
+/**
+ * SeekBar: a thin track whose thumb grows while dragged, with elapsed and remaining time under it. The track is in the
+ * middle of the 48 dp that can be touched, which reach over the times.
  * [positionMs] is read in here only, so playing doesn't redraw the screen around it. Tap or drag to seek; TalkBack users can set the position with the volume keys / swipe.
  */
 @Composable
@@ -67,12 +75,14 @@ fun MusifySeekBar(
     val seek by rememberUpdatedState(onSeek)
     val fraction = dragFraction ?: if (durationMs > 0) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val shownPosition = (fraction * durationMs).toLong()
+    val spoken = remember { longArrayOf(shownPosition) }
+    spoken[0] = spokenPosition(spoken[0], shownPosition)
 
-    Column(modifier) {
+    Box(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(24.dp)
+                .height(48.dp)
                 .pointerInput(Unit) {
                     detectTapGestures { offset -> seek((offset.x / size.width).coerceIn(0f, 1f).times(duration).toLong()) }
                 }
@@ -88,9 +98,13 @@ fun MusifySeekBar(
                 }
                 .semantics {
                     contentDescription = "Seek"
-                    stateDescription = "${shownPosition.formatDuration()} of ${durationMs.formatDuration()}"
+                    stateDescription = "${spoken[0].formatDuration()} of ${durationMs.formatDuration()}"
                     progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                    setProgress { target -> seek((target.coerceIn(0f, 1f) * duration).toLong()); true }
+                    setProgress { target ->
+                        spoken[0] = (target.coerceIn(0f, 1f) * duration).toLong()
+                        seek(spoken[0])
+                        true
+                    }
                 },
         ) {
             Canvas(Modifier.matchParentSize()) {
@@ -103,7 +117,8 @@ fun MusifySeekBar(
             }
         }
         if (showTimes) {
-            Row(Modifier.fillMaxWidth()) {
+            // The seek bar tells both already.
+            Row(Modifier.padding(top = 36.dp).fillMaxWidth().clearAndSetSemantics {}) {
                 Text(shownPosition.formatDuration(), style = MaterialTheme.typography.labelSmall, color = timeColor)
                 Box(Modifier.weight(1f))
                 Text("-" + (durationMs - shownPosition).coerceAtLeast(0).formatDuration(), style = MaterialTheme.typography.labelSmall, color = timeColor)

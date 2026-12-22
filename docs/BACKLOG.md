@@ -6,9 +6,10 @@ scope: Every feature, screen and control that is missing from the app today. Che
 
 # Musify backlog
 
-[plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) covers B-23 and B-26, which aren't built yet, and B-24 and the screen tests of B-28, which are. The other rows have no plan. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
-B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58) and
-[plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60) finished is gone from this list and described in [FEATURES.md](FEATURES.md).
+None of the rows below has a plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
+B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58),
+[plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60) and
+[plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) (B-23, B-24, B-26 and the screen tests of B-28) finished is gone from this list and described in [FEATURES.md](FEATURES.md).
 
 **Keeping it current:** when a row is built, delete it here and describe the feature in [FEATURES.md](FEATURES.md).
 When you draw a control that does nothing yet, add a row. Ids are never reused.
@@ -49,8 +50,6 @@ These need an online music source.
 
 | Id | Feature | Today |
 |---|---|---|
-| B-23 | **Mini player grows into Now Playing** (shared-element transition) | Slides up |
-| B-26 | **Accessibility pass**: TalkBack, large text, 48 dp targets | Labels are in place, but no full check has been done |
 
 ### Project and release
 

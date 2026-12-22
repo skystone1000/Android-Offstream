@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -154,8 +156,8 @@ private fun QuickPicks(picks: List<MediaCollection>, onOpen: (String) -> Unit, m
     val columns = columns(maxWidth.value, 300f, 2)
     Column(Modifier.padding(horizontal = Spacing.screen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         picks.chunked(columns).take(maxRows).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { c -> QuickPickTile(c.title, c.color, { onOpen(c.id) }, Modifier.weight(1f), artworkUri = c.artworkUri) }
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { c -> QuickPickTile(c.title, c.color, { onOpen(c.id) }, Modifier.weight(1f).fillMaxHeight(), artworkUri = c.artworkUri) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }

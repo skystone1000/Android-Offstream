@@ -89,7 +89,7 @@ fun MusifySheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(CloseSh
         shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
         containerColor = MusifyColors.Surface,
         contentColor = MusifyColors.Text,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MusifyColors.Outline) },
+        dragHandle = { BottomSheetDefaults.DragHandle(Modifier.padding(horizontal = 8.dp), color = MusifyColors.Outline) },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) { content(close) }
     }
@@ -122,7 +122,7 @@ fun SheetHeader(title: String, subtitle: String, color: Color, artworkUri: Strin
 @Composable
 fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = MusifyColors.Text, trailing: (@Composable () -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 20.dp),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -244,13 +244,13 @@ fun SpeedSheet(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () -> Unit) = 
 /** An icon, a name and the current value, with the choices as chips under them. */
 @Composable
 private fun ChoiceSection(icon: ImageVector, title: String, value: String, choices: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(icon, contentDescription = null, tint = MusifyColors.TextMuted, modifier = Modifier.size(22.dp))
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(value, style = MaterialTheme.typography.titleSmall, color = MusifyColors.Accent)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             choices.forEachIndexed { i, label -> MusifyFilterChip(label, i == selected, { onPick(i) }) }
         }
     }

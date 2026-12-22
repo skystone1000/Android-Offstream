@@ -2,6 +2,10 @@ package com.example.musify.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,11 +51,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -62,9 +70,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.model.Track
 import com.example.musify.media.rememberBackdrop
@@ -76,10 +89,11 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.shade
+import kotlinx.coroutines.launch
 
 /**
  * MiniPlayer: the persistent bar above the bottom nav. Tinted from the track's art color, with a progress
- * line along its bottom edge. Tap opens Now Playing, or the video player for a video.
+ * line along its bottom edge. Tap opens Now Playing, or the video player for a video. [coverModifier] is for the cover alone.
  */
 @Composable
 fun MiniPlayer(
@@ -89,23 +103,28 @@ fun MiniPlayer(
     onClick: () -> Unit,
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).semantics {
+            role = Role.Button
+            onClick("Open the player", null)
+        },
         shape = Radii.tile,
         color = rememberBackdrop(track.artworkUri, track.color).shade(0.4f),
         contentColor = MusifyColors.Text,
     ) {
         Box {
             Row(
-                Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // [coverModifier] goes before the size, or the cover doesn't move when Now Playing closes.
                 CoverArt(
                     track.color,
-                    if (track.isVideo) Modifier.height(40.dp).aspectRatio(16f / 9f) else Modifier.size(40.dp),
+                    if (track.isVideo) Modifier.height(40.dp).aspectRatio(16f / 9f) else coverModifier.size(40.dp),
                     artworkUri = track.artworkUri,
                 )
                 Column(Modifier.weight(1f)) {
@@ -145,8 +164,8 @@ fun MusifyBottomBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier =
             .navigationBarsPadding()
             .sideInsets(),
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp).selectableGroup(), horizontalArrangement = Arrangement.SpaceAround) {
-            Tabs.forEach { TabItem(it, it.tab == selected, { onSelect(it.tab) }, Modifier.weight(1f).fillMaxSize().padding(top = 10.dp)) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).selectableGroup(), horizontalArrangement = Arrangement.SpaceAround) {
+            Tabs.forEach { TabItem(it, it.tab == selected, { onSelect(it.tab) }, Modifier.weight(1f).heightIn(min = 64.dp).padding(top = 10.dp)) }
         }
     }
 }
@@ -178,11 +197,16 @@ private fun TabItem(spec: TabSpec, selected: Boolean, onClick: () -> Unit, modif
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(if (selected) spec.selectedIcon else spec.icon, contentDescription = null, tint = if (selected) MusifyColors.Text else MusifyColors.TextMuted)
-        Text(
-            spec.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-            color = if (selected) MusifyColors.Text else MusifyColors.TextMuted,
-        )
+        // As in Android's own bars, the labels stop growing where four of them no longer fit.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_LABEL_SCALE))) {
+            Text(
+                spec.label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                color = if (selected) MusifyColors.Text else MusifyColors.TextMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -193,11 +217,17 @@ val LocalShellClearance = compositionLocalOf { 168.dp }
 val LocalSideBar = compositionLocalOf { false }
 private val SIDE_BAR_WIDTH = 80.dp
 
+/** Free room between the last row of a page and the bars. */
+private val CLEARANCE_AIR = 24.dp
+private const val MAX_LABEL_SCALE = 1.3f
+
 /**
  * The bars around every page: tabs at the bottom, or at the left in a wide window, and the mini player. [content] stays
  * the same composition in both, so nothing restarts when the window changes. Pages in it go into a [ShellPage].
  *
  * @param showBars false while a screen covers everything.
+ * @param revealed how far a back gesture, still under the finger, has uncovered the bars again, or null without one. A function,
+ * so that only the bars are drawn again while the finger moves.
  */
 @Composable
 fun ShellLayout(
@@ -205,6 +235,7 @@ fun ShellLayout(
     onSelect: (Tab) -> Unit,
     showBars: Boolean,
     modifier: Modifier = Modifier,
+    revealed: () -> Float? = { null },
     miniPlayer: @Composable AnimatedVisibilityScope.(Modifier) -> Unit = {},
     snackbar: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
@@ -212,12 +243,13 @@ fun ShellLayout(
     val sideBar = usesSideBar(maxWidth.value)
     val density = LocalDensity.current
     var clearance by remember { mutableStateOf(168.dp) }
+    val bars = barsTransition(showBars, revealed)
     CompositionLocalProvider(LocalSideBar provides sideBar, LocalShellClearance provides clearance, content = content)
-    AnimatedVisibility(showBars && sideBar, enter = fadeIn(), exit = fadeOut(tween(120))) {
+    bars.AnimatedVisibility({ it && sideBar }, enter = fadeIn(), exit = fadeOut(tween(120))) {
         MusifySideBar(selected, onSelect, low = this@BoxWithConstraints.maxHeight.value < LOW_WINDOW_DP)
     }
-    AnimatedVisibility(showBars, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut(tween(120))) {
-        Column(Modifier.onSizeChanged { clearance = with(density) { it.height.toDp() } + 24.dp }) {
+    bars.AnimatedVisibility({ it }, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut(tween(120))) {
+        Column(Modifier.onSizeChanged { clearance = with(density) { it.height.toDp() } + CLEARANCE_AIR }) {
             if (sideBar) {
                 Box(
                     Modifier
@@ -234,12 +266,43 @@ fun ShellLayout(
             }
         }
     }
-    Box(Modifier.align(Alignment.BottomCenter).then(if (showBars) Modifier.padding(bottom = (clearance - 24.dp).coerceAtLeast(0.dp)) else Modifier.navigationBarsPadding().padding(bottom = 16.dp))) { snackbar() }
+    Box(Modifier.align(Alignment.BottomCenter).then(if (showBars) Modifier.padding(bottom = (clearance - CLEARANCE_AIR).coerceAtLeast(0.dp)) else Modifier.navigationBarsPadding().padding(bottom = 16.dp))) { snackbar() }
 }
 
-/** A page of [ShellLayout] that leaves the side bar free. */
+/** Shows and hides the bars, or goes along with the finger while a back gesture is [revealed] by that much. */
 @Composable
-fun ShellPage(content: @Composable () -> Unit) = Box(if (LocalSideBar.current) Modifier.besideSideBar() else Modifier) { content() }
+private fun barsTransition(show: Boolean, revealed: () -> Float?): Transition<Boolean> {
+    val state = remember { SeekableTransitionState(show) }
+    val progress by rememberUpdatedState(revealed)
+    val revealing by remember { derivedStateOf { progress() != null } }
+    LaunchedEffect(show, revealing) {
+        when {
+            show -> state.animateTo(true)
+            revealing -> snapshotFlow { progress() }.collect { if (it != null) state.seekTo(it.coerceIn(0f, 1f), true) }
+            // Cancelled: all the way back.
+            state.targetState && !state.currentState -> {
+                animate(state.fraction, 0f) { fraction, _ -> launch { state.seekTo(fraction, true) } }
+                state.snapTo(false)
+            }
+            else -> state.animateTo(false)
+        }
+    }
+    return rememberTransition(state, "bars")
+}
+
+/**
+ * A page of [ShellLayout] that leaves the side bar free. It runs on behind the bars at the bottom, but not with a
+ * [screenReader]: TalkBack takes a covered row for visible, so it would skip it instead of scrolling to it.
+ */
+@Composable
+fun ShellPage(screenReader: Boolean = rememberScreenReader(), content: @Composable () -> Unit) {
+    val clearance = LocalShellClearance.current
+    val beside = if (LocalSideBar.current) Modifier.besideSideBar() else Modifier
+    // The same boxes either way, so that turning TalkBack on keeps the page as it is.
+    Box(beside.padding(bottom = if (screenReader) (clearance - CLEARANCE_AIR).coerceAtLeast(0.dp) else 0.dp)) {
+        CompositionLocalProvider(LocalShellClearance provides if (screenReader) CLEARANCE_AIR else clearance, content = content)
+    }
+}
 
 @Composable
 private fun Modifier.besideSideBar() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)).padding(start = SIDE_BAR_WIDTH)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -64,8 +65,11 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +87,7 @@ import com.example.musify.ui.components.MusifySeekBar
 import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.components.SpeedSheet
 import com.example.musify.ui.components.next
+import com.example.musify.ui.components.rememberScreenReader
 import com.example.musify.ui.components.speedLabel
 import com.example.musify.ui.screens.player.PlayerActions
 import com.example.musify.ui.theme.MusifyColors
@@ -123,10 +128,12 @@ internal fun VideoArea(
     val current by rememberUpdatedState(state)
     val position by rememberUpdatedState(positionMs)
 
+    // TalkBack may still be reading the controls, or have its focus on one.
+    val screenReader = rememberScreenReader()
     val timeout = LocalAccessibilityManager.current
         ?.calculateRecommendedTimeoutMillis(HIDE_CONTROLS_MS, containsIcons = true, containsText = true, containsControls = true) ?: HIDE_CONTROLS_MS
-    LaunchedEffect(state.isPlaying, visible, sheet, touching, state.current?.id) {
-        if (state.isPlaying && visible && sheet == null && !touching) {
+    LaunchedEffect(state.isPlaying, visible, sheet, touching, screenReader, state.current?.id) {
+        if (state.isPlaying && visible && sheet == null && !touching && !screenReader) {
             delay(timeout)
             visible = false
         }
@@ -168,7 +175,11 @@ internal fun VideoArea(
                 )
             }
         }
-        .semantics { onClick(if (visible) "Hide controls" else "Show controls") { visible = !visible; true } }
+        .semantics {
+            contentDescription = "Video"
+            role = Role.Image
+            onClick(if (visible) "Hide controls" else "Show controls") { visible = !visible; true }
+        }
 
     Box(modifier.background(Color.Black).onGloballyPositioned { playback.bounds = it.boundsInWindow().toAndroidRectF().let { r -> Rect().apply { r.round(this) } } }.then(gestures)) {
         val track = state.current
@@ -224,7 +235,8 @@ private fun Controls(
 ) {
     Row(Modifier.align(Alignment.TopEnd).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (fullscreen) MusifyIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tint = Color.White)
-        Text(if (fullscreen) title else "", style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (fullscreen) Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        else Spacer(Modifier.weight(1f))
         MusifyIconButton(Icons.Rounded.Speed, "Playback speed, ${state.speed.speedLabel()}", onSpeedSheet, tint = Color.White, iconSize = 22.dp)
         if (onTracksSheet != null) MusifyIconButton(Icons.Rounded.ClosedCaption, "Audio and subtitles", onTracksSheet, tint = Color.White, iconSize = 22.dp)
         MusifyIconButton(Icons.Rounded.AspectRatio, "Picture size, ${fit.label}", onFit, tint = Color.White, iconSize = 22.dp)
@@ -260,7 +272,11 @@ private fun Controls(
 /** Reads the position in here, so only this text follows it. */
 @Composable
 private fun Elapsed(positionMs: () -> Long, durationMs: Long) =
-    Text("${positionMs().formatDuration()} / ${durationMs.formatDuration()}", style = MaterialTheme.typography.labelSmall, color = Color.White)
+    // The seek bar tells both already.
+    Text(
+        "${positionMs().formatDuration()} / ${durationMs.formatDuration()}", style = MaterialTheme.typography.labelSmall, color = Color.White,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
 
 @Composable
 private fun LevelBar(level: Feedback.Level, modifier: Modifier = Modifier) = Column(

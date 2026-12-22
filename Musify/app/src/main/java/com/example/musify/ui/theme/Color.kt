@@ -11,7 +11,7 @@ object MusifyColors {
     val SurfaceRaised = Color(0xFF22222A)
     val SurfaceInput = Color(0xFF2C2C35)
     val Divider = Color(0xFF26262E)
-    val Outline = Color(0xFF5A5864)
+    val Outline = Color(0xFF666471)
     val OutlineStrong = Color(0xFF8A8893)
     val Text = Color(0xFFF5F3EF)
     val TextMuted = Color(0xFFA9A7B0)

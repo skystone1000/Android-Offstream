@@ -143,12 +143,12 @@ class ArtworkLoader(
     }
 }
 
-/** The artwork of [uri], or null while it loads and when there is none. */
+/** The artwork of [uri], or null while it loads and when there is none. Starts with the small one of the lists if that is there already. */
 @Composable
 fun rememberArtwork(uri: String?, sizePx: Int): ImageBitmap? {
     if (uri == null) return null
     val loader = LocalContext.current.appContainer?.artwork ?: return null
-    val artwork by produceState(loader.cached(uri, sizePx), uri, sizePx) { value = loader.load(uri, sizePx) }
+    val artwork by produceState(loader.cached(uri, sizePx) ?: loader.cached(uri, ArtworkSize.ROW), uri, sizePx) { value = loader.load(uri, sizePx) }
     return artwork
 }
 

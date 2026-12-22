@@ -57,7 +57,7 @@ fun PlaylistNameDialog(title: String, confirmLabel: String, initialName: String,
             onKeyboardAction = { confirm() },
             decorator = { field ->
                 Box(
-                    Modifier.clip(Radii.tile).background(MusifyColors.Surface).border(1.dp, MusifyColors.Accent, Radii.tile).heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                    Modifier.clip(Radii.tile).background(MusifyColors.Surface).border(1.dp, MusifyColors.Accent, Radii.tile).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) { field() }
             },

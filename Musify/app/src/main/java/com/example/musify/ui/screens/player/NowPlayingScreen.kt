@@ -3,6 +3,7 @@ package com.example.musify.ui.screens.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,14 +34,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.Lyrics
 import com.example.musify.data.PreviewData
@@ -79,7 +84,11 @@ data class PlayerActions(
 /** The secondary text color on art-tinted player backgrounds. */
 internal val PlayerSecondary = Color(0xFFE9DCD5)
 
-/** 08 Now Playing: artwork, title, seek bar, transport, and a lyrics card further down. */
+/**
+ * 08 Now Playing: artwork, title, seek bar, transport, and a lyrics card further down.
+ *
+ * @param modifier for everything that grows out of the mini player, and [coverModifier] for the cover in it.
+ */
 @Composable
 fun NowPlayingScreen(
     state: PlayerState,
@@ -91,14 +100,13 @@ fun NowPlayingScreen(
     onOpenQueue: () -> Unit,
     onOpenLyrics: () -> Unit,
     onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
 ) {
     val track = state.current
     val backdrop = rememberBackdrop(track?.artworkUri, track?.color ?: MusifyColors.Surface)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(0f to backdrop, 0.45f to backdrop.shade(0.48f), 1f to MusifyColors.Background)),
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The size it ends up with. [modifier] can make it smaller for a while.
         val width = maxWidth
         val height = maxHeight
         val topBar = @Composable {
@@ -108,7 +116,11 @@ fun NowPlayingScreen(
         }
         val controls = @Composable { modifier: Modifier -> if (track != null) Controls(track, state, positionMs, actions, onOpenArtist, onOpenQueue, modifier) }
         val lyricsCard = @Composable { modifier: Modifier -> if (lyrics != null) LyricsCard(lyrics, positionMs, backdrop, onOpenLyrics, modifier) }
-        when {
+        Box(
+            modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(0f to backdrop, 0.45f to backdrop.shade(0.48f), 1f to MusifyColors.Background)),
+        ) { when {
             track == null -> Column(Modifier.statusBarsPadding().sideInsets()) {
                 topBar()
                 Text("Nothing playing", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(48.dp))
@@ -121,7 +133,7 @@ fun NowPlayingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (low) 48.dp else 72.dp),
                 ) {
-                    Cover(track, Modifier.navigationBarsPadding().padding(vertical = 8.dp).widthIn(max = width * 0.45f).aspectRatio(1f))
+                    Cover(track, Modifier.navigationBarsPadding().padding(vertical = 8.dp).widthIn(max = width * 0.45f).aspectRatio(1f).then(coverModifier))
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                         controls(Modifier)
                         lyricsCard(Modifier.padding(top = 16.dp, bottom = 16.dp))
@@ -134,11 +146,11 @@ fun NowPlayingScreen(
             ) {
                 topBar()
                 val cover = stackedCoverSize(width.value, height.value, LocalDensity.current.fontScale).dp
-                Cover(track, Modifier.padding(vertical = 20.dp).size(cover))
+                Cover(track, Modifier.padding(vertical = 20.dp).size(cover).then(coverModifier))
                 controls(Modifier.widthIn(max = MAX_CONTROLS).padding(horizontal = 24.dp))
                 lyricsCard(Modifier.widthIn(max = MAX_CONTROLS).padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp))
             }
-        }
+        } }
     }
 }
 
@@ -163,8 +175,10 @@ private fun Controls(
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal),
                 color = PlayerSecondary,
                 modifier = Modifier
-                    .padding(top = 2.dp)
-                    .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) },
+                    .overlapAbove(24.dp)
+                    .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) }
+                    .heightIn(min = 48.dp)
+                    .padding(top = 26.dp, bottom = 2.dp),
             )
         }
         if (!isExternalId(track.id)) IconToggle(
@@ -172,7 +186,7 @@ private fun Controls(
             activeIcon = Icons.Rounded.Favorite, inactiveTint = MusifyColors.Text, iconSize = 26.dp,
         )
     }
-    MusifySeekBar(positionMs, state.durationMs, actions.seekTo, Modifier.padding(top = 14.dp), timeColor = PlayerSecondary)
+    MusifySeekBar(positionMs, state.durationMs, actions.seekTo, timeColor = PlayerSecondary)
     TransportControls(
         isPlaying = state.isPlaying, shuffle = state.shuffle, repeat = state.repeat,
         onTogglePlay = actions.togglePlay, onPrevious = actions.previous, onNext = actions.next,
@@ -185,12 +199,18 @@ private fun Controls(
     }
 }
 
+/** Reaches up over what is above it, so that more of it can be touched without moving anything. */
+private fun Modifier.overlapAbove(by: Dp) = layout { measurable, constraints ->
+    val content = measurable.measure(constraints)
+    layout(content.width, content.height - by.roundToPx()) { content.place(0, -by.roundToPx()) }
+}
+
 /** The bar over a player: close, where playback came from, and one [action]. */
 @Composable
 internal fun PlayerTopBar(label: String, title: String, closeLabel: String, onClose: () -> Unit, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         MusifyIconButton(Icons.Rounded.KeyboardArrowDown, closeLabel, onClose, tint = MusifyColors.Text, iconSize = 30.dp)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (label.isEmpty() && title.isEmpty()) Spacer(Modifier.weight(1f)) else Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -203,7 +223,7 @@ internal fun PlayerTopBar(label: String, title: String, closeLabel: String, onCl
 private fun LyricsCard(lyrics: Lyrics, positionMs: () -> Long, color: Color, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val current = if (lyrics.synced) currentLineIndex(lyrics.lines, positionMs()).coerceAtLeast(0) else 0
     val coming = if (lyrics.synced) UpcomingLyrics else MusifyColors.Text
-    Surface(onClick = onOpen, modifier = modifier.fillMaxWidth(), shape = Radii.panel, color = color, contentColor = Color.White) {
+    Surface(onClick = onOpen, modifier = modifier.fillMaxWidth().semantics { role = Role.Button }, shape = Radii.panel, color = color, contentColor = Color.White) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Lyrics", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

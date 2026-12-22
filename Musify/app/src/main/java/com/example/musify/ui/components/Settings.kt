@@ -121,7 +121,7 @@ fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit, modifier: 
             .alpha(if (enabled) 1f else 0.5f)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .padding(start = 64.dp, end = 14.dp),
+            .padding(start = 64.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

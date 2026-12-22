@@ -2,7 +2,12 @@ package com.example.musify
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,10 +16,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,7 +39,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
@@ -61,7 +67,6 @@ import com.example.musify.navigation.playerRouteFor
 import com.example.musify.player.PlayerViewModel
 import com.example.musify.settings.Settings
 import com.example.musify.ui.components.MiniPlayer
-import com.example.musify.ui.components.MusifyBottomBar
 import com.example.musify.ui.components.MusifyLogo
 import com.example.musify.ui.components.ShellLayout
 import com.example.musify.ui.components.ShellPage
@@ -147,6 +152,7 @@ private fun Splash() = Box(Modifier.fillMaxSize().background(MusifyColors.Backgr
  * The app shell: one Navigation 3 back stack per tab, with the mini player and bottom bar over every screen
  * except the full-screen player routes.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun MusifyShell(
     repository: MusicRepository,
@@ -248,209 +254,221 @@ private fun MusifyShell(
     // At a tab's root, back returns to Home before leaving the app.
     BackHandler(enabled = navigator.backStack.size == 1 && navigator.tab != Tab.Home) { navigator.pop() }
 
-    ShellLayout(
-        selected = navigator.tab,
-        onSelect = navigator::select,
-        showBars = !navigator.top.isFullScreen,
-        modifier = Modifier.background(MusifyColors.Background),
-        miniPlayer = { modifier ->
-            val current = player.current
-            if (current != null) {
-                MiniPlayer(
-                    track = current,
-                    isPlaying = player.isPlaying,
-                    progress = { if (player.durationMs > 0) (position.value.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f },
-                    onClick = { navigator.push(if (current.isVideo) Route.VideoPlayer else Route.NowPlaying) },
-                    onTogglePlay = playerViewModel::togglePlay,
-                    modifier = modifier,
-                )
-            }
-        },
-        snackbar = {
-            SnackbarHost(snackbar) { Snackbar(it, shape = Radii.tile, containerColor = MusifyColors.SurfaceInput, contentColor = MusifyColors.Text) }
-        },
-    ) {
-        NavDisplay(
-            backStack = navigator.backStack,
-            onBack = { navigator.pop() },
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                if (targetState.entries.last().contentKey.toString().isPlayerKey()) {
-                    slideInVertically(tween(300)) { it } togetherWith fadeOut(tween(300))
-                } else {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+    val backProgress = rememberBackProgress()
+    SharedTransitionLayout(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        ShellLayout(
+            selected = navigator.tab,
+            onSelect = navigator::select,
+            showBars = !navigator.top.isFullScreen,
+            revealed = { if (navigator.top == Route.NowPlaying && navigator.backStack.getOrNull(navigator.backStack.size - 2)?.isFullScreen == false) backProgress() else null },
+            miniPlayer = { modifier ->
+                val current = player.current
+                if (current != null) {
+                    MiniPlayer(
+                        track = current,
+                        isPlaying = player.isPlaying,
+                        progress = { if (player.durationMs > 0) (position.value.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f },
+                        onClick = { navigator.push(if (current.isVideo) Route.VideoPlayer else Route.NowPlaying) },
+                        onTogglePlay = playerViewModel::togglePlay,
+                        // Only a song grows into its player. A video has another shape, and its player slides up.
+                        modifier = if (current.isVideo) modifier else modifier.then(playerBounds(this)),
+                        coverModifier = if (current.isVideo) Modifier else playerCover(this),
+                    )
                 }
             },
-            popTransitionSpec = {
-                if (initialState.entries.last().contentKey.toString().isPlayerKey()) {
-                    fadeIn(tween(250)) togetherWith slideOutVertically(tween(250)) { it }
-                } else {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(180))
-                }
+            snackbar = {
+                SnackbarHost(snackbar) { Snackbar(it, shape = Radii.tile, containerColor = MusifyColors.SurfaceInput, contentColor = MusifyColors.Text) }
             },
-            entryProvider = entryProvider {
-                page<Route.Home> {
-                    HomeScreen(
-                        repository, videoPositions = user.videoPositions, canReadAudio = canReadAudio,
-                        onOpenCollection = openCollection, onOpenArtist = openArtist, onOpenSettings = openSettings,
-                        onOpenLibrary = { navigator.select(Tab.Library) },
-                        onOpenVideos = openVideos,
-                        onPlayVideo = playVideo, onVideoOptions = videoOptions, onRescan = library::rescan, onManageAccess = onManageAccess,
-                    )
-                }
-                page<Route.Search> {
-                    SearchScreen(
-                        onOpenSearch = { navigator.push(Route.SearchResults()) },
-                        onBrowse = { navigator.push(Route.Browse(it)) },
-                        onOpenVideos = openVideos,
-                        onOpenSettings = openSettings,
-                    )
-                }
-                page<Route.Browse> { key ->
-                    BrowseScreen(
-                        key.kind, repository, player,
-                        onBack = { navigator.pop() },
-                        onPlayTracks = { tracks, i -> play(tracks, i, "Playing from your phone", "Songs") },
-                        onOpenCollection = openCollection, onOpenArtist = openArtist, onTrackOptions = trackOptions,
-                    )
-                }
-                page<Route.SearchResults> { key ->
-                    SearchResultsScreen(
-                        repository, player, key.initialQuery,
-                        onBack = { navigator.pop() },
-                        onPlayTracks = { tracks, i -> play(tracks, i, "Playing from search", "“${tracks[i].title}”") },
-                        onOpenArtist = openArtist,
-                        onOpenCollection = openCollection,
-                        onPlayArtist = { a -> play(repository.tracksByArtist(a.id), 0, "Playing from artist", a.name, a.id) },
-                        onPlayVideo = playVideo,
-                        onTrackOptions = trackOptions,
-                    )
-                }
-                page<Route.Videos> {
-                    VideosScreen(repository.videos, user.videoPositions, access, playVideo, onManageAccess, videoOptions, openSettings)
-                }
-                page<Route.Library> {
-                    LibraryScreen(
-                        repository,
-                        currentCollectionId = player.contextId,
-                        onOpenCollection = openCollection,
-                        onOpenArtist = openArtist,
-                        onOpenSettings = openSettings,
-                        onSearch = { navigator.push(Route.SearchResults()) },
-                        onCreatePlaylist = { sheet = AppSheet.NewPlaylist() },
-                    )
-                }
-                page<Route.Collection> { key ->
-                    val collection = repository.collection(key.id)
-                    if (collection == null) {
-                        LaunchedEffect(key) { navigator.pop() }
-                    } else {
-                        CollectionScreen(
-                            collection, repository, player,
-                            onBack = { navigator.pop() },
-                            onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from ${collection.type.label.lowercase()}", collection.title, collection.id, shuffle) },
-                            onTogglePlay = playerViewModel::togglePlay,
-                            onToggleShuffle = playerViewModel::toggleShuffle,
-                            onOpenArtist = openArtist,
-                            saved = collection.id in user.savedIds,
-                            onToggleSaved = { userData.update { toggleSaved(collection.id) } },
-                            onOptions = { sheet = AppSheet.CollectionOptions(collection) },
-                            onTrackOptions = { sheet = AppSheet.TrackOptions(it, collection.id.takeIf { collection.isUserPlaylist }) },
-                            onMoveTrack = if (!collection.isUserPlaylist) null else {
-                                { track, target -> userData.update { movePlaylistItem(collection.id, track.id, target.id) } }
-                            },
+        ) {
+            NavDisplay(
+                backStack = navigator.backStack,
+                onBack = { navigator.pop() },
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val from = initialState.topKey()
+                    val to = targetState.topKey()
+                    when {
+                        // It grows out of the mini player by itself (playerBounds).
+                        to == Route.NowPlaying.toString() && !from.isPlayerKey() -> EnterTransition.None togetherWith fadeOut(tween(PLAYER_GROWS_MS))
+                        to.isPlayerKey() -> slideInVertically(tween(300)) { it } togetherWith fadeOut(tween(300))
+                        else -> fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                    }
+                },
+                popTransitionSpec = {
+                    val from = initialState.topKey()
+                    val to = targetState.topKey()
+                    when {
+                        from == Route.NowPlaying.toString() && !to.isPlayerKey() -> fadeIn(tween(250)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                        from.isPlayerKey() -> fadeIn(tween(250)) togetherWith slideOutVertically(tween(250)) { it }
+                        else -> fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                    }
+                },
+                entryProvider = entryProvider {
+                    page<Route.Home> {
+                        HomeScreen(
+                            repository, videoPositions = user.videoPositions, canReadAudio = canReadAudio,
+                            onOpenCollection = openCollection, onOpenArtist = openArtist, onOpenSettings = openSettings,
+                            onOpenLibrary = { navigator.select(Tab.Library) },
+                            onOpenVideos = openVideos,
+                            onPlayVideo = playVideo, onVideoOptions = videoOptions, onRescan = library::rescan, onManageAccess = onManageAccess,
                         )
                     }
-                }
-                page<Route.Artist> { key ->
-                    val artist = repository.artist(key.id)
-                    if (artist == null) {
-                        LaunchedEffect(key) { navigator.pop() }
-                    } else {
-                        ArtistScreen(
-                            artist, repository, player,
+                    page<Route.Search> {
+                        SearchScreen(
+                            onOpenSearch = { navigator.push(Route.SearchResults()) },
+                            onBrowse = { navigator.push(Route.Browse(it)) },
+                            onOpenVideos = openVideos,
+                            onOpenSettings = openSettings,
+                        )
+                    }
+                    page<Route.Browse> { key ->
+                        BrowseScreen(
+                            key.kind, repository, player,
                             onBack = { navigator.pop() },
-                            onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from artist", artist.name, artist.id, shuffle) },
-                            onTogglePlay = playerViewModel::togglePlay,
-                            onToggleShuffle = playerViewModel::toggleShuffle,
+                            onPlayTracks = { tracks, i -> play(tracks, i, "Playing from your phone", "Songs") },
+                            onOpenCollection = openCollection, onOpenArtist = openArtist, onTrackOptions = trackOptions,
+                        )
+                    }
+                    page<Route.SearchResults> { key ->
+                        SearchResultsScreen(
+                            repository, player, key.initialQuery,
+                            onBack = { navigator.pop() },
+                            onPlayTracks = { tracks, i -> play(tracks, i, "Playing from search", "“${tracks[i].title}”") },
+                            onOpenArtist = openArtist,
                             onOpenCollection = openCollection,
-                            following = artist.id in user.savedIds,
-                            onToggleFollow = { userData.update { toggleSaved(artist.id) } },
-                            onOptions = { sheet = AppSheet.ArtistOptions(artist) },
+                            onPlayArtist = { a -> play(repository.tracksByArtist(a.id), 0, "Playing from artist", a.name, a.id) },
+                            onPlayVideo = playVideo,
                             onTrackOptions = trackOptions,
                         )
                     }
-                }
-                page<Route.Settings> {
-                    val index by library.index.collectAsStateWithLifecycle()
-                    val rows by library.allFolders.collectAsStateWithLifecycle()
-                    val scanning by library.scanning.collectAsStateWithLifecycle()
-                    SettingsScreen(
-                        settings,
-                        LibrarySummary(index?.tracks?.size ?: 0, index?.videos?.size ?: 0, rows, scanning),
-                        BuildConfig.VERSION_NAME, LocalPipHost.current?.supported == true, updateSettings,
-                        onRescan = library::rescan,
-                        onOpenFolders = { navigator.push(Route.FolderSettings) },
-                        onOpenEqualizer = rememberEqualizer(player.audioSessionId),
-                        onBack = { navigator.pop() },
-                    )
-                }
-                page<Route.FolderSettings> {
-                    val folders by library.allFolders.collectAsStateWithLifecycle()
-                    FoldersScreen(settings, folders, updateSettings, onBack = { navigator.pop() })
-                }
-                entry<Route.NowPlaying> {
-                    NowPlayingScreen(
-                        player, positionMs, rememberLyrics(currentInLibrary).lyrics, actions,
-                        onClose = { navigator.pop() },
-                        onOpenArtist = { id -> navigator.pop(); openArtist(id) },
-                        onOpenQueue = { navigator.push(Route.Queue) },
-                        onOpenLyrics = { navigator.push(Route.Lyrics) },
-                        onMore = { sheet = AppSheet.Player },
-                    )
-                }
-                entry<Route.Queue> {
-                    QueueScreen(
-                        player, actions,
-                        onClose = { navigator.pop() },
-                        onSkipTo = playerViewModel::skipToIndex,
-                        onRemove = playerViewModel::removeFromQueue,
-                        onMove = playerViewModel::moveInQueue,
-                        onSaveAsPlaylist = { sheet = AppSheet.NewPlaylist(player.queue.filter { repository.track(it.id) != null }) },
-                        onClear = playerViewModel::clearUpNext,
-                    )
-                }
-                entry<Route.Lyrics> {
-                    val (lyrics, loading) = rememberLyrics(currentInLibrary)
-                    LyricsScreen(
-                        player, positionMs, lyrics, actions, loading,
-                        onClose = { navigator.pop() },
-                        onShare = { if (currentInLibrary != null && lyrics != null) sheet = AppSheet.ShareLyrics(currentInLibrary, lyrics, position.value) },
-                    )
-                }
-                entry<Route.VideoPlayer> {
-                    val current = player.current
-                    val video = current?.let { repository.video(it.id) }
-                    VideoPlayerScreen(
-                        controller, player, positionMs, video,
-                        moreFromFolder = remember(repository.videos, video) { repository.videos.filter { it.folder == video?.folder && it.id != video.id } },
-                        settings = settings,
-                        actions = actions,
-                        onBack = { navigator.pop() },
-                        onPlayVideo = playVideo,
-                        onOpenQueue = { navigator.push(Route.Queue) },
-                        onSkipTo = playerViewModel::skipToIndex,
-                        onSpeed = playerViewModel::setSpeed,
-                        onMuted = playerViewModel::setMuted,
-                        onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
-                        onVideoOptions = videoOptions,
-                        onAddSubtitle = pickSubtitle,
-                        onRemoveSubtitle = playerViewModel::removeSubtitle,
-                        onShare = current?.let(deviceActions.share),
-                    )
-                }
-            },
-        )
+                    page<Route.Videos> {
+                        VideosScreen(repository.videos, user.videoPositions, access, playVideo, onManageAccess, videoOptions, openSettings)
+                    }
+                    page<Route.Library> {
+                        LibraryScreen(
+                            repository,
+                            currentCollectionId = player.contextId,
+                            onOpenCollection = openCollection,
+                            onOpenArtist = openArtist,
+                            onOpenSettings = openSettings,
+                            onSearch = { navigator.push(Route.SearchResults()) },
+                            onCreatePlaylist = { sheet = AppSheet.NewPlaylist() },
+                        )
+                    }
+                    page<Route.Collection> { key ->
+                        val collection = repository.collection(key.id)
+                        if (collection == null) {
+                            LaunchedEffect(key) { navigator.pop() }
+                        } else {
+                            CollectionScreen(
+                                collection, repository, player,
+                                onBack = { navigator.pop() },
+                                onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from ${collection.type.label.lowercase()}", collection.title, collection.id, shuffle) },
+                                onTogglePlay = playerViewModel::togglePlay,
+                                onToggleShuffle = playerViewModel::toggleShuffle,
+                                onOpenArtist = openArtist,
+                                saved = collection.id in user.savedIds,
+                                onToggleSaved = { userData.update { toggleSaved(collection.id) } },
+                                onOptions = { sheet = AppSheet.CollectionOptions(collection) },
+                                onTrackOptions = { sheet = AppSheet.TrackOptions(it, collection.id.takeIf { collection.isUserPlaylist }) },
+                                onMoveTrack = if (!collection.isUserPlaylist) null else {
+                                    { track, target -> userData.update { movePlaylistItem(collection.id, track.id, target.id) } }
+                                },
+                            )
+                        }
+                    }
+                    page<Route.Artist> { key ->
+                        val artist = repository.artist(key.id)
+                        if (artist == null) {
+                            LaunchedEffect(key) { navigator.pop() }
+                        } else {
+                            ArtistScreen(
+                                artist, repository, player,
+                                onBack = { navigator.pop() },
+                                onPlay = { tracks, i, shuffle -> play(tracks, i, "Playing from artist", artist.name, artist.id, shuffle) },
+                                onTogglePlay = playerViewModel::togglePlay,
+                                onToggleShuffle = playerViewModel::toggleShuffle,
+                                onOpenCollection = openCollection,
+                                following = artist.id in user.savedIds,
+                                onToggleFollow = { userData.update { toggleSaved(artist.id) } },
+                                onOptions = { sheet = AppSheet.ArtistOptions(artist) },
+                                onTrackOptions = trackOptions,
+                            )
+                        }
+                    }
+                    page<Route.Settings> {
+                        val index by library.index.collectAsStateWithLifecycle()
+                        val rows by library.allFolders.collectAsStateWithLifecycle()
+                        val scanning by library.scanning.collectAsStateWithLifecycle()
+                        SettingsScreen(
+                            settings,
+                            LibrarySummary(index?.tracks?.size ?: 0, index?.videos?.size ?: 0, rows, scanning),
+                            BuildConfig.VERSION_NAME, LocalPipHost.current?.supported == true, updateSettings,
+                            onRescan = library::rescan,
+                            onOpenFolders = { navigator.push(Route.FolderSettings) },
+                            onOpenEqualizer = rememberEqualizer(player.audioSessionId),
+                            onBack = { navigator.pop() },
+                        )
+                    }
+                    page<Route.FolderSettings> {
+                        val folders by library.allFolders.collectAsStateWithLifecycle()
+                        FoldersScreen(settings, folders, updateSettings, onBack = { navigator.pop() })
+                    }
+                    entry<Route.NowPlaying> {
+                        NowPlayingScreen(
+                            player, positionMs, rememberLyrics(currentInLibrary).lyrics, actions,
+                            onClose = { navigator.pop() },
+                            onOpenArtist = { id -> navigator.pop(); openArtist(id) },
+                            onOpenQueue = { navigator.push(Route.Queue) },
+                            onOpenLyrics = { navigator.push(Route.Lyrics) },
+                            onMore = { sheet = AppSheet.Player },
+                            modifier = playerBounds(LocalNavAnimatedContentScope.current),
+                            coverModifier = playerCover(LocalNavAnimatedContentScope.current),
+                        )
+                    }
+                    entry<Route.Queue> {
+                        QueueScreen(
+                            player, actions,
+                            onClose = { navigator.pop() },
+                            onSkipTo = playerViewModel::skipToIndex,
+                            onRemove = playerViewModel::removeFromQueue,
+                            onMove = playerViewModel::moveInQueue,
+                            onSaveAsPlaylist = { sheet = AppSheet.NewPlaylist(player.queue.filter { repository.track(it.id) != null }) },
+                            onClear = playerViewModel::clearUpNext,
+                        )
+                    }
+                    entry<Route.Lyrics> {
+                        val (lyrics, loading) = rememberLyrics(currentInLibrary)
+                        LyricsScreen(
+                            player, positionMs, lyrics, actions, loading,
+                            onClose = { navigator.pop() },
+                            onShare = { if (currentInLibrary != null && lyrics != null) sheet = AppSheet.ShareLyrics(currentInLibrary, lyrics, position.value) },
+                        )
+                    }
+                    entry<Route.VideoPlayer> {
+                        val current = player.current
+                        val video = current?.let { repository.video(it.id) }
+                        VideoPlayerScreen(
+                            controller, player, positionMs, video,
+                            moreFromFolder = remember(repository.videos, video) { repository.videos.filter { it.folder == video?.folder && it.id != video.id } },
+                            settings = settings,
+                            actions = actions,
+                            onBack = { navigator.pop() },
+                            onPlayVideo = playVideo,
+                            onOpenQueue = { navigator.push(Route.Queue) },
+                            onSkipTo = playerViewModel::skipToIndex,
+                            onSpeed = playerViewModel::setSpeed,
+                            onMuted = playerViewModel::setMuted,
+                            onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
+                            onVideoOptions = videoOptions,
+                            onAddSubtitle = pickSubtitle,
+                            onRemoveSubtitle = playerViewModel::removeSubtitle,
+                            onShare = current?.let(deviceActions.share),
+                        )
+                    }
+                },
+            )
+        }
     }
 
     MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, resumePosition, showMessage)
@@ -461,6 +479,35 @@ private inline fun <reified K : Route> EntryProviderScope<Route>.page(noinline c
     entry<K> { key -> ShellPage { content(key) } }
 
 private const val PLAYER_SETTLE_MS = 100L
+
+/** How far the back gesture under the finger has come, from 0 to 1, or null without one. */
+@Composable
+private fun rememberBackProgress(): () -> Float? {
+    val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher ?: return { null }
+    val state = dispatcher.transitionState.collectAsStateWithLifecycle()
+    return remember(state) { { (state.value as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress } }
+}
+
+private const val PLAYER_GROWS_MS = 300
+
+/**
+ * The mini player and Now Playing are the same surface: opening one out of the other moves and resizes it.
+ * It keeps the default spring: with a `tween` the bounds jump to the end when closing.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SharedTransitionScope.playerBounds(scope: AnimatedVisibilityScope): Modifier = Modifier.sharedBounds(
+    rememberSharedContentState("player"), scope, enter = fadeIn(tween(PLAYER_GROWS_MS)), exit = fadeOut(tween(PLAYER_GROWS_MS)),
+    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+)
+
+/** The cover in them, which stays visible on its way. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SharedTransitionScope.playerCover(scope: AnimatedVisibilityScope): Modifier =
+    Modifier.sharedElement(rememberSharedContentState("cover"), scope)
+
+private fun Scene<Route>.topKey() = entries.last().contentKey.toString()
 
 private fun String.isPlayerKey() = this == Route.NowPlaying.toString() || this == Route.Queue.toString() ||
     this == Route.Lyrics.toString() || this == Route.VideoPlayer.toString()

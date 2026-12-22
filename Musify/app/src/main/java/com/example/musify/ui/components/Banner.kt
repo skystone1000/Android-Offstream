@@ -40,7 +40,7 @@ fun Banner(text: String, actionLabel: String, onAction: () -> Unit, modifier: Mo
 @Composable
 fun MusifyTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = MusifyColors.Accent) {
     Box(
-        modifier.heightIn(min = 48.dp).clip(Radii.pill).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        modifier.heightIn(min = 48.dp).clip(Radii.pill).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = MaterialTheme.typography.titleSmall, color = color)

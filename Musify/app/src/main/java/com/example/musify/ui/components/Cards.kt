@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,8 +29,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,18 +74,24 @@ fun SectionHeader(
     }
 }
 
-/** QuickPickTile: the compact art + title tile of Home's 2-column grid. */
+/**
+ * What TalkBack reads for a whole card, in this order. It leaves out text that is covered, and a card's text can be
+ * behind the mini player while its picture still shows. Goes after `clickable`, or it clears that too.
+ */
+internal fun Modifier.readAs(vararg parts: String) = clearAndSetSemantics { text = AnnotatedString(parts.filter { it.isNotEmpty() }.joinToString(", ")) }
+
+/** QuickPickTile: the compact art + title tile of Home's grid. Its row sets the height, so that the art fills it with large text. */
 @Composable
 fun QuickPickTile(title: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier, artworkUri: String? = null) {
-    Surface(onClick = onClick, modifier = modifier.height(56.dp), shape = Radii.card, color = MusifyColors.SurfaceRaised, contentColor = MusifyColors.Text) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CoverArt(color, Modifier.size(56.dp), shape = RectangleShape, artworkUri = artworkUri)
+    Surface(onClick = onClick, modifier = modifier.heightIn(min = 56.dp).semantics { role = Role.Button }, shape = Radii.card, color = MusifyColors.SurfaceRaised, contentColor = MusifyColors.Text) {
+        Row(Modifier.readAs(title), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CoverArt(color, Modifier.width(56.dp).fillMaxHeight(), shape = RectangleShape, artworkUri = artworkUri)
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier.padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
             )
         }
     }
@@ -101,7 +113,8 @@ fun MediaCard(
         modifier
             .then(if (size == null) Modifier.fillMaxWidth() else Modifier.width(size))
             .clip(Radii.card)
-            .clickable(onClick = onClick, role = Role.Button),
+            .clickable(onClick = onClick, role = Role.Button)
+            .readAs(title, subtitle),
         horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         CoverArt(color, Modifier.fillMaxWidth().aspectRatio(1f), shape = if (circle) CircleShape else Radii.card, artworkUri = artworkUri)
@@ -165,8 +178,8 @@ fun CategoryTile(
     height: Dp = 96.dp,
     darkText: Boolean = false,
 ) {
-    Surface(onClick = onClick, modifier = modifier.height(height), shape = Radii.tile, color = color) {
-        Box(Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, modifier = modifier.heightIn(min = height).semantics { role = Role.Button }, shape = Radii.tile, color = color) {
+        Box(Modifier.fillMaxWidth().readAs(title)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -194,8 +207,8 @@ private fun CardsPreview() = MusifyTheme {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionHeader("Jump back in", actionLabel = "Show all")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickPickTile("Liked", MusifyColors.Cobalt, {}, Modifier.weight(1f))
-                QuickPickTile("Focus Flow", MusifyColors.Teal, {}, Modifier.weight(1f))
+                QuickPickTile("Liked", MusifyColors.Cobalt, {}, Modifier.weight(1f).height(56.dp))
+                QuickPickTile("Focus Flow", MusifyColors.Teal, {}, Modifier.weight(1f).height(56.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 MediaCard("Neon Tides", "Album", MusifyColors.Ember, {}, size = 120.dp)
