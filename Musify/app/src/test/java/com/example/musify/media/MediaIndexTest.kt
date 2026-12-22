@@ -1,5 +1,7 @@
 package com.example.musify.media
 
+import com.example.musify.data.model.CollectionType
+import com.example.musify.data.model.MediaCollection
 import kotlin.system.measureTimeMillis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,6 +13,29 @@ class MediaIndexTest {
         val i = index(row(id = 1, artist = null), row(id = 2, artist = "<unknown>"))
         assertEquals(listOf("Unknown artist", "Unknown artist"), i.tracks.map { it.artistNames })
         assertEquals("Unknown artist", i.artists.single().name)
+    }
+
+    @Test fun genres_mergeSpellings_andNameThemselvesAfterTheMostCommonOne() {
+        val i = index(
+            row(id = 1, title = "C", genre = "rock; Blues"), row(id = 2, title = "B", genre = "Rock"),
+            row(id = 3, title = "A", genre = "Rock"), row(id = 4, genre = null),
+        )
+        assertEquals(listOf("g:blues", "g:rock"), i.genres.map { it.id })
+        val rock = i.collection("g:rock")!!
+        assertEquals("Rock", rock.title)
+        assertEquals(CollectionType.Genre, rock.type)
+        assertEquals(listOf("t3", "t2", "t1"), i.tracksOf(rock).map { it.id })
+    }
+
+    @Test fun genres_leaveOutHiddenSongs() =
+        assertEquals(emptyList<MediaCollection>(), index(row(durationMs = 5_000, genre = "Rock")).genres)
+
+    @Test fun sidecars_areAttachedToSongsAndVideos() {
+        val files = Sidecars(listOf(SidecarRow("content://l", "file1.lrc", "Music/"), SidecarRow("content://s", "video1.es.srt", "Movies/")))
+        val i = index(row(id = 1), videos = listOf(videoRow(id = 1)), sidecars = files)
+        assertEquals("content://l", i.track("t1")!!.lyricsUri)
+        assertEquals(listOf("content://s"), i.video("v1")!!.subtitles.map { it.uri })
+        assertEquals("a queue item keeps them", listOf("content://s"), i.track("v1")!!.subtitles.map { it.uri })
     }
 
     @Test fun nullAlbum_fallsBack() = assertEquals("Unknown album", index(row(album = null)).albums.single().title)

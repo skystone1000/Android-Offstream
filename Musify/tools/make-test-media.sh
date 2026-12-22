@@ -16,27 +16,41 @@ mkdir -p "$music" "$video"
 
 ff() { ffmpeg -hide_banner -loglevel error -y "$@"; }
 
-ff -f lavfi -i "color=c=0xE2543B:s=500x500" -frames:v 1 "$out/cover.png"
+# A solid cover per album. White and near black are the hard cases for the colors taken from covers.
+cover() { ff -f lavfi -i "color=c=$2:s=500x500" -frames:v 1 "$out/cover-$1.png"; }
+cover orange 0xE2543B; cover white 0xFFFFFF; cover dark 0x101014; cover blue 0x3D6BFF
 
-# song FILE HZ SECONDS TITLE ARTIST ALBUM TRACK [extra ffmpeg options]
+# song FILE HZ SECONDS TITLE ARTIST ALBUM TRACK COVER [extra ffmpeg options]
 song() {
-  local file=$1 hz=$2 seconds=$3 title=$4 artist=$5 album=$6 track=$7
-  shift 7
+  local file=$1 hz=$2 seconds=$3 title=$4 artist=$5 album=$6 track=$7 cover=$8
+  shift 8
   local tags=(-metadata "title=$title" -metadata "artist=$artist")
   [[ -n $album ]] && tags+=(-metadata "album=$album")
   [[ -n $track ]] && tags+=(-metadata "track=$track")
-  ff -f lavfi -i "sine=frequency=$hz:duration=$seconds" -i "$out/cover.png" \
+  ff -f lavfi -i "sine=frequency=$hz:duration=$seconds" -i "$out/cover-$cover.png" \
     -map 0:a -map 1:v -c:a libmp3lame -b:a 96k -c:v mjpeg -disposition:v attached_pic \
     -id3v2_version 3 "${tags[@]}" "$@" "$music/$file"
 }
 
-for n in 1 2 3 4; do song "a-one-$n.mp3" $((220 + n * 20)) 95 "One Song $n" "Test Artist A" "Album One" "$n" & done
-for n in 1 2 3; do song "a-two-$n.mp3" $((320 + n * 20)) 95 "Two Song $n" "Test Artist A" "Album Two" "$n" & done
+plain_lyrics=$'A line without a time\n\nAnother line without a time'
+rock=(-metadata genre=Rock)
+song "a-one-1.mp3" 240 95 "One Song 1" "Test Artist A" "Album One" 1 orange "${rock[@]}" &
+song "a-one-2.mp3" 260 95 "One Song 2" "Test Artist A" "Album One" 2 orange "${rock[@]}" -metadata "lyrics=$plain_lyrics" &
+song "a-one-3.mp3" 280 95 "One Song 3" "Test Artist A" "Album One" 3 orange "${rock[@]}" &
+song "a-one-4.mp3" 300 95 "One Song 4" "Test Artist A" "Album One" 4 orange "${rock[@]}" &
+# The same genre in another spelling, two genres in one tag, and loudness tags.
+song "a-two-1.mp3" 340 95 "Two Song 1" "Test Artist A" "Album Two" 1 white -metadata "genre=rock; Blues" -metadata "REPLAYGAIN_TRACK_GAIN=-12.00 dB" &
+song "a-two-2.mp3" 360 95 "Two Song 2" "Test Artist A" "Album Two" 2 white -metadata "genre=rock; Blues" -metadata "REPLAYGAIN_TRACK_GAIN=+3.00 dB" &
+song "a-two-3.mp3" 380 95 "Two Song 3" "Test Artist A" "Album Two" 3 white -metadata "genre=rock; Blues" &
 # The same album name by another artist: the two must stay separate.
-for n in 1 2 3; do song "b-one-$n.mp3" $((420 + n * 20)) 95 "Other One $n" "Test Artist B" "Album One" "$n" -metadata "album_artist=Test Artist B" & done
-song "c-single.mp3" 520 95 "Lone Single" "Test Artist C" "" "" &
-song "disc-track.mp3" 540 95 "Disc One Track Four" "Test Artist C" "Disc Album" 4 -metadata disc=1 &
+for n in 1 2 3; do song "b-one-$n.mp3" $((420 + n * 20)) 95 "Other One $n" "Test Artist B" "Album One" "$n" dark -metadata genre=Jazz -metadata "album_artist=Test Artist B" & done
+song "c-single.mp3" 520 95 "Lone Single" "Test Artist C" "" "" blue &
+song "disc-track.mp3" 540 95 "Disc One Track Four" "Test Artist C" "Disc Album" 4 blue -metadata disc=1 &
 wait
+
+# Lyrics in files next to the songs, the second one in Windows-1252.
+{ for n in 0 1 2 3 4 5 6 7; do printf '[00:%02d.00]Test line %d of the first song\n' $((n * 6 + 2)) $((n + 1)); done; } > "$music/a-one-1.lrc"
+printf '[00:02.00]Caf\351 on the corner\r\n[00:08.00]Closing time\r\n' > "$music/a-one-3.lrc"
 
 # Edge cases: no tags at all, shorter than the 30 s filter, and not really an MP3.
 ff -f lavfi -i "sine=frequency=600:duration=95" -map_metadata -1 -c:a libmp3lame -b:a 96k "$music/untagged-file.mp3"
@@ -65,7 +79,12 @@ ff -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=60" \
   -metadata:s:a:0 language=eng -metadata:s:a:1 language=spa -metadata:s:s:0 language=eng "$video/two-tracks.mkv"
 head -c 8192 /dev/urandom > "$video/corrupt.mp4"
 
-echo "Made $(find "$music" -type f | wc -l | tr -d ' ') songs and $(find "$video" -type f | wc -l | tr -d ' ') videos in $out"
+# Subtitle files next to a video.
+printf '1\n00:00:01,000 --> 00:00:30,000\nFrom a separate file\n' > "$video/landscape.srt"
+printf '1\n00:00:01,000 --> 00:00:30,000\nDe un archivo aparte\n' > "$video/landscape.es.srt"
+
+count() { find "$1" -type f ! -name '*.lrc' ! -name '*.srt' | wc -l | tr -d ' '; }
+echo "Made $(count "$music") songs and $(count "$video") videos in $out"
 
 if [[ ${1:-} == "--push" ]]; then
   adb shell mkdir -p /sdcard/Music/MusifyTest /sdcard/Movies/MusifyTest

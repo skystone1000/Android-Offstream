@@ -36,6 +36,7 @@ private val BrowseKind.tile
         BrowseKind.Artists -> BrowseTile(Color(0xFF1F6F62), MusifyColors.Mustard)
         BrowseKind.Folders -> BrowseTile(MusifyColors.Indigo, MusifyColors.Teal)
         BrowseKind.Playlists -> BrowseTile(MusifyColors.Mustard, MusifyColors.Orchid, darkText = true)
+        BrowseKind.Genres -> BrowseTile(Color(0xFF2B4AB2), MusifyColors.Blush)
     }
 
 private val VideosTile = BrowseTile(Color(0xFFB23A64), MusifyColors.Ember)

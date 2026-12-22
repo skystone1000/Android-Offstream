@@ -37,7 +37,8 @@ data class FolderSummary(val path: String, val songs: Int, val videos: Int)
 
 /**
  * The device's songs and videos, plus the bundled demo pair, kept up to date while the app runs: it scans again
- * when MediaStore changes, and filters again when the settings do.
+ * when MediaStore changes, and filters again when the settings do. A new lyrics or subtitle file alone doesn't start a
+ * scan (following every file would mean one for each new photo); the next scan finds it.
  */
 @OptIn(FlowPreview::class)
 class LocalMediaLibrary(
@@ -47,7 +48,7 @@ class LocalMediaLibrary(
     settings: Flow<Settings>,
     private val scope: CoroutineScope,
 ) {
-    private class Rows(val audio: List<AudioRow>, val video: List<VideoRow>)
+    private class Rows(val audio: List<AudioRow>, val video: List<VideoRow>, val sidecars: List<SidecarRow> = emptyList())
 
     private val rows = MutableStateFlow<Rows?>(null)
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -68,6 +69,7 @@ class LocalMediaLibrary(
             videoBaseUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI.toString(),
             minTrackDurationMs = minSeconds * 1000L,
             excludedFolders = excluded,
+            sidecars = Sidecars(rows.sidecars),
         )
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -116,7 +118,9 @@ class LocalMediaLibrary(
                 coroutineScope {
                     val audio = async { scanner.audio() }
                     val video = async { scanner.videos() }
-                    Rows(demo.audio + audio.await(), demo.video + video.await())
+                    // On its own, so trouble with these files never costs the songs.
+                    val sidecars = async { scanOr(rows.value?.sidecars.orEmpty()) { scanner.sidecars() } }
+                    Rows(demo.audio + audio.await(), demo.video + video.await(), sidecars.await())
                 }
             }
         } finally {

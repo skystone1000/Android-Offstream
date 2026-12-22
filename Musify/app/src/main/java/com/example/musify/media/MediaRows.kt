@@ -1,7 +1,5 @@
 package com.example.musify.media
 
-
-
 /**
  * One song as MediaStore describes it, before any clean-up. [uri] is null for MediaStore rows, whose uri comes
  * from the id; only the bundled demo rows set it.
@@ -22,6 +20,8 @@ data class AudioRow(
     val mimeType: String?,
     val folder: String,
     val uri: String? = null,
+    /** As the file's tag has it: maybe several genres, see [genresOf]. */
+    val genre: String? = null,
 )
 
 /** One video as MediaStore describes it. */

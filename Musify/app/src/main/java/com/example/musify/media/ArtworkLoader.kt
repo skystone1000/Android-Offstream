@@ -15,11 +15,16 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.palette.graphics.Palette
 import com.example.musify.appContainer
+import com.example.musify.ui.components.ArtworkSize
+import com.example.musify.ui.theme.ArtSwatch
+import com.example.musify.ui.theme.pickArtColor
 import java.io.IOException
 import java.util.Collections
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,6 +42,8 @@ class ArtworkLoader(
     private val cache = object : LruCache<String, ImageBitmap>(maxBytes) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
     }
+
+    private val colors = LruCache<String, Color>(500)
 
     /** Items without artwork, so scrolling past them doesn't open their files again. */
     private val withoutArtwork: MutableSet<String> = Collections.synchronizedSet(HashSet())
@@ -64,6 +71,23 @@ class ArtworkLoader(
             }
         }
     }
+
+    /** The color that stands for the artwork of [uri], or null when it has none. */
+    suspend fun color(uri: String): Color? {
+        colors.get(uri)?.let { return it }
+        val artwork = load(uri, ArtworkSize.ROW) ?: return null
+        val color = withContext(dispatcher) {
+            val original = artwork.asAndroidBitmap()
+            // Palette reads the pixels, which only a bitmap in ordinary memory allows.
+            val bitmap = if (original.config == Bitmap.Config.HARDWARE) original.copy(Bitmap.Config.ARGB_8888, false) else original
+            // Without its filters, because those leave nothing of a black or white cover.
+            val swatches = Palette.from(bitmap).clearFilters().generate().swatches
+            pickArtColor(swatches.map { ArtSwatch(Color(it.rgb), it.population, vibrant = it.hsl[1] >= 0.35f && it.hsl[2] in 0.15f..0.85f) })
+        }
+        return color?.also { colors.put(uri, it) }
+    }
+
+    fun cachedColor(uri: String): Color? = colors.get(uri)
 
     private fun read(uri: Uri, sizePx: Int): Bitmap? = when {
         uri.scheme != "content" -> frameOrCover(uri, sizePx)

@@ -19,6 +19,15 @@ data class ExternalMedia(val uri: String, val mimeType: String?, val displayName
 /** One request to open [media]. A class of its own, so that opening the same file again counts as something new. */
 class OpenRequest(val media: ExternalMedia)
 
+private val MediaStoreUri = Regex("content://media/(?!internal/)[^/]+/(audio|video)/media/(\\d+)")
+private val MediaDocumentUri = Regex("content://com\\.android\\.providers\\.media\\.documents/document/(audio|video)(?:%3A|:)(\\d+)")
+
+/** The library's id for a file that MediaStore knows, or null. File managers often pass on MediaStore's own uris. */
+fun libraryIdOf(uri: String): String? {
+    val (kind, id) = (MediaStoreUri.matchEntire(uri) ?: MediaDocumentUri.matchEntire(uri))?.destructured ?: return null
+    return if (kind == "audio") "t$id" else "v$id"
+}
+
 /** Items opened from another app are left out of history, likes, playlists and the saved queue: they can't be opened later. */
 fun isExternalId(id: String): Boolean = id.startsWith(EXTERNAL_PREFIX)
 

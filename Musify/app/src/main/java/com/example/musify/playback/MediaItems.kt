@@ -14,7 +14,13 @@ import com.example.musify.userdata.StoredSession
 
 fun Track.toStoredItem() = StoredItem(id, uri, title, artistNames, isVideo)
 
-fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle)
+fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle).buildUpon()
+    .setSubtitleConfigurations(
+        subtitles.map {
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(it.uri)).setId(it.uri).setMimeType(it.mimeType).setLanguage(it.language).setLabel(it.label).build()
+        },
+    )
+    .build()
 
 /** The item's own uri is also its artwork uri: [ArtworkBitmapLoader] reads the cover or a frame from the file. */
 fun StoredItem.toMediaItem(albumTitle: String = ""): MediaItem = MediaItem.Builder()
@@ -32,6 +38,9 @@ fun StoredItem.toMediaItem(albumTitle: String = ""): MediaItem = MediaItem.Build
             .build(),
     )
     .build()
+
+/** A stored queue as player items: the library's version of each, which knows its subtitle files, or what was stored. */
+fun List<StoredItem>.toMediaItems(resolve: (String) -> Track?): List<MediaItem> = map { resolve(it.id)?.toMediaItem() ?: it.toMediaItem() }
 
 fun MediaItem.toStoredItem() = StoredItem(
     id = mediaId,

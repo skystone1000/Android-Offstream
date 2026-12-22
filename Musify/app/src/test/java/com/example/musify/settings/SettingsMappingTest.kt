@@ -24,7 +24,7 @@ class SettingsMappingTest {
     @Test fun minDuration_roundTrip() = assertEquals(0, roundTrip(Settings(minTrackDurationSec = 0)).minTrackDurationSec)
 
     @Test fun everythingElse_roundTrip() {
-        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, askedForMedia = true)
+        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, askedForMedia = true, levelVolume = true)
         assertEquals(s, roundTrip(s))
     }
 }

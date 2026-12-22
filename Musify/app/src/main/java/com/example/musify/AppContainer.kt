@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.example.musify.data.LocalMusicRepository
 import com.example.musify.media.ArtworkLoader
 import com.example.musify.media.LocalMediaLibrary
+import com.example.musify.media.LyricsLoader
 import com.example.musify.media.MediaStoreScanner
 import com.example.musify.playback.SessionRepository
 import com.example.musify.settings.SettingsRepository
@@ -55,6 +56,7 @@ class AppContainer(app: Application) {
     )
 
     val artwork = ArtworkLoader(app)
+    val lyrics = LyricsLoader(app)
 
     /** The library combined with what the user did with it, made off the main thread. Null until both have been read. */
     val repository: StateFlow<LocalMusicRepository?> = combine(

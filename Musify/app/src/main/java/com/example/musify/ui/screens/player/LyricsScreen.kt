@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.PreviewData
+import com.example.musify.data.currentLineIndex
 import com.example.musify.data.model.LyricLine
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.MusifyIconButton

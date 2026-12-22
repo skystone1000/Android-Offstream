@@ -18,7 +18,8 @@ fun row(
     dateAddedSec: Long = 1_000,
     folder: String = "Music/",
     uri: String? = null,
-) = AudioRow(id, title, displayName, artist, artistId, album, albumId, durationMs, rawTrack, year, dateAddedSec, 1_000_000, "audio/mpeg", folder, uri)
+    genre: String? = null,
+) = AudioRow(id, title, displayName, artist, artistId, album, albumId, durationMs, rawTrack, year, dateAddedSec, 1_000_000, "audio/mpeg", folder, uri, genre)
 
 /** A [VideoRow] with sensible defaults, for tests. */
 fun videoRow(
@@ -35,4 +36,5 @@ fun index(
     videos: List<VideoRow> = emptyList(),
     excluded: Set<String> = emptySet(),
     minTrackDurationMs: Long = 30_000,
-) = MediaIndex.build(audio.toList(), videos, AUDIO_BASE, VIDEO_BASE, minTrackDurationMs, excluded)
+    sidecars: Sidecars = Sidecars(emptyList()),
+) = MediaIndex.build(audio.toList(), videos, AUDIO_BASE, VIDEO_BASE, minTrackDurationMs, excluded, sidecars)

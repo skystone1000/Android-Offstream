@@ -21,6 +21,20 @@ class ExternalMediaTest {
     private val song = ExternalMedia("content://files/1", "audio/mpeg", "Voice memo.mp3")
     private val video = ExternalMedia("content://files/2", "video/mp4", "holiday.2024.mp4")
 
+    @Test fun libraryId_isReadFromMediaStoreUris() {
+        assertEquals("t42", libraryIdOf("content://media/external/audio/media/42"))
+        assertEquals("v7", libraryIdOf("content://media/external_primary/video/media/7"))
+        assertEquals("t8", libraryIdOf("content://media/0A1B-2C3D/audio/media/8"))
+        assertEquals("t42", libraryIdOf("content://com.android.providers.media.documents/document/audio%3A42"))
+        assertEquals("v3", libraryIdOf("content://com.android.providers.media.documents/document/video%3A3"))
+    }
+
+    @Test fun libraryId_ofAnythingElse_isUnknown() = listOf(
+        "content://media/external/images/media/1", "content://other.app/audio/media/42", "content://other.app/external/audio/media/42",
+        "content://media/external/audio/media/42/albumart", "content://media/internal/audio/media/42",
+        "content://com.android.providers.media.documents/document/image%3A3", "file:///x.mp3", "",
+    ).forEach { assertNull("for $it", libraryIdOf(it)) }
+
     @Test fun mimeType_decidesSongOrVideo() {
         assertFalse(song.toTrack().isVideo)
         assertTrue(video.toTrack().isVideo)

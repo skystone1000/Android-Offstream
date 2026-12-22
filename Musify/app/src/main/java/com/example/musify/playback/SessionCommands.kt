@@ -20,6 +20,13 @@ object MusifyCommands {
     val SHUFFLE_ORDER = SessionCommand("musify.SHUFFLE_ORDER", Bundle.EMPTY)
     const val ORDER = "order"
 
+    /**
+     * App to service: turn the sound off or on, by [MUTED]. The service alone sets the player's volume, because
+     * leveling changes it too.
+     */
+    val MUTE = SessionCommand("musify.MUTE", Bundle.EMPTY)
+    const val MUTED = "muted"
+
     // Session extras. SLEEP_MINUTES is there too, for the option that is on.
     const val SLEEP_ENDS_AT = "sleepEndsAtMs"
     const val AUDIO_SESSION_ID = "audioSessionId"

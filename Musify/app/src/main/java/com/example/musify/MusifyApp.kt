@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -47,9 +48,11 @@ import com.example.musify.media.canReadAudio
 import com.example.musify.media.mediaAccess
 import com.example.musify.media.rememberGrantedMedia
 import com.example.musify.media.rememberMediaRequest
+import com.example.musify.media.libraryIdOf
 import com.example.musify.media.toTrack
 import com.example.musify.media.withDetails
 import com.example.musify.navigation.Navigator
+import com.example.musify.navigation.NavigatorSaver
 import com.example.musify.navigation.Route
 import com.example.musify.navigation.Tab
 import com.example.musify.navigation.playerRouteFor
@@ -152,7 +155,7 @@ private fun MusifyShell(
     onManageAccess: () -> Unit,
     opened: OpenRequest?,
     onOpenedClosed: () -> Unit,
-    navigator: Navigator = remember { Navigator() },
+    navigator: Navigator = rememberSaveable(saver = NavigatorSaver) { Navigator() },
     playerViewModel: PlayerViewModel = viewModel(),
 ) {
     val player by playerViewModel.state.collectAsStateWithLifecycle()
@@ -213,7 +216,8 @@ private fun MusifyShell(
     val resolver = LocalContext.current.contentResolver
     LaunchedEffect(opened) {
         if (opened == null) return@LaunchedEffect
-        val track = opened.media.withDetails(resolver).toTrack()
+        // A file that is in the library anyway plays as that song or video, with everything that goes with it.
+        val track = libraryIdOf(opened.media.uri)?.let(repository::track) ?: opened.media.withDetails(resolver).toTrack()
         while (navigator.top.isFullScreen) navigator.pop()
         playerViewModel.playExternal(track)
         navigator.push(if (track.isVideo) Route.VideoPlayer else Route.NowPlaying)
@@ -230,7 +234,7 @@ private fun MusifyShell(
 
     // Mute is for the video being watched. It lasts while its queue is open, but not into a song.
     val watching = Route.VideoPlayer in navigator.backStack && player.current?.isVideo != false
-    LaunchedEffect(watching) { if (!watching) playerViewModel.unmute() }
+    LaunchedEffect(watching) { if (!watching) playerViewModel.setMuted(false) }
 
     // At a tab's root, back returns to Home before leaving the app.
     BackHandler(enabled = navigator.backStack.size == 1 && navigator.tab != Tab.Home) { navigator.pop() }
@@ -402,6 +406,7 @@ private fun MusifyShell(
                         onOpenQueue = { navigator.push(Route.Queue) },
                         onSkipTo = playerViewModel::skipToIndex,
                         onSpeed = playerViewModel::setSpeed,
+                        onMuted = playerViewModel::setMuted,
                         onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
                         onVideoOptions = videoOptions,
                         onShare = current?.let(deviceActions.share),

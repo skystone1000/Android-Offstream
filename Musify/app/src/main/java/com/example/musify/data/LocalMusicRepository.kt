@@ -39,10 +39,11 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
     override val albums get() = index.albums
     override val artists get() = index.artists
     override val folders get() = index.folders
+    override val genres get() = index.genres
     override val videos get() = index.videos
 
     override val playlists: List<MediaCollection> by lazy {
-        val liked = playlist(LIKED_ID, "Liked Songs", user.likedTrackIds).copy(color = MusifyColors.Cobalt, artworkUri = null)
+        val liked = playlist(LIKED_ID, "Liked", user.likedTrackIds).copy(color = MusifyColors.Cobalt, artworkUri = null)
         listOf(liked) + user.playlists.map { playlist(it.id, it.name, it.trackIds).copy(isUserPlaylist = true) }
     }
 
@@ -66,7 +67,8 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
         val items = playlists.map { LibraryItem.OfCollection(it, it.id in saved) } +
             index.albums.map { LibraryItem.OfCollection(it, it.id in saved) } +
             index.artists.map { LibraryItem.OfArtist(it, it.id in saved) } +
-            index.folders.map { LibraryItem.OfCollection(it, it.id in saved) }
+            index.folders.map { LibraryItem.OfCollection(it, it.id in saved) } +
+            index.genres.filter { it.id in saved }.map { LibraryItem.OfCollection(it, pinned = true) }
         items.sortedWith(
             compareByDescending<LibraryItem> { it.id == LIKED_ID }
                 .thenByDescending { it.pinned }

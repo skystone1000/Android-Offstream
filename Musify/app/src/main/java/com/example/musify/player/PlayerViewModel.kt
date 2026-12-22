@@ -35,6 +35,7 @@ import com.example.musify.playback.context
 import com.example.musify.playback.resolveQueue
 import com.example.musify.playback.sleepOption
 import com.example.musify.playback.toMediaItem
+import com.example.musify.playback.toMediaItems
 import com.example.musify.playback.toMetadata
 import com.example.musify.playback.toMinutes
 import com.example.musify.playback.toPlayContext
@@ -206,13 +207,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val index = library.index.filterNotNull().first()
         if (controller.mediaItemCount > 0) return
         val queue = withContext(Dispatchers.Default) { stored.toRestorable { index.track(it) != null } } ?: return
+        val items = withContext(Dispatchers.Default) { queue.items.toMediaItems(index::track) }
         controller.shuffleModeEnabled = stored.shuffle
         controller.repeatMode = stored.repeat.toPlayer()
         controller.playlistMetadata = stored.context.toMetadata()
         if (stored.shuffle) {
             controller.sendCustomCommand(MusifyCommands.SHUFFLE_ORDER, bundleOf(MusifyCommands.ORDER to queue.shuffleOrder.toIntArray()))
         }
-        controller.setMediaItems(queue.items.map { it.toMediaItem() }, queue.index, queue.positionMs)
+        controller.setMediaItems(items, queue.index, queue.positionMs)
     }
 
     private fun withPlayer(command: suspend (MediaController) -> Unit) { commands.trySend(command) }
@@ -369,8 +371,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         queue = resolveQueue(mediaItems.map { it.toStoredItem() }) { index?.track(it) }
     }
 
-    /** Sound that was turned off for a video comes back when it's over. */
-    fun unmute() = withPlayer { if (it.volume == 0f) it.volume = 1f }
+    /** The service does it, because it also levels the volume. */
+    fun setMuted(muted: Boolean) = withPlayer { it.sendCustomCommand(MusifyCommands.MUTE, bundleOf(MusifyCommands.MUTED to muted)) }
 
     private fun readExtras(extras: Bundle) = _state.update {
         it.copy(

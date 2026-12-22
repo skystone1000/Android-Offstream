@@ -111,6 +111,7 @@ fun VideoPlayerScreen(
     onOpenQueue: () -> Unit,
     onSkipTo: (mediaIndex: Int) -> Unit,
     onSpeed: (Float) -> Unit,
+    onMuted: (Boolean) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onVideoOptions: (Video) -> Unit,
     onShare: (() -> Unit)? = null,
@@ -148,7 +149,7 @@ fun VideoPlayerScreen(
                 }
             }
             VideoArea(
-                player, state, positionMs, playback, actions, controls = !inPip, fullscreen = full, title = track?.title.orEmpty(), onSpeed,
+                player, state, positionMs, playback, actions, controls = !inPip, fullscreen = full, title = track?.title.orEmpty(), onSpeed, onMuted,
                 onToggleFullscreen = {
                     stayUpright = full && sideways && !playback.isTall
                     fullscreen = !full

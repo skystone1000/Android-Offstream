@@ -27,6 +27,8 @@ data class Settings(
     val excludedFolders: Set<String> = emptySet(),
     /** The user has turned the media permission down at least once. */
     val askedForMedia: Boolean = false,
+    /** Plays loud songs quieter, by their ReplayGain tags. */
+    val levelVolume: Boolean = false,
 )
 
 private val BackgroundVideo = stringPreferencesKey("background_video")
@@ -34,6 +36,7 @@ private val ResumeVideos = booleanPreferencesKey("resume_videos")
 private val MinTrackDuration = intPreferencesKey("min_track_duration_sec")
 private val ExcludedFolders = stringSetPreferencesKey("excluded_folders")
 private val AskedForMedia = booleanPreferencesKey("asked_for_media")
+private val LevelVolume = booleanPreferencesKey("level_volume")
 
 fun Preferences.toSettings(): Settings {
     val defaults = Settings()
@@ -43,6 +46,7 @@ fun Preferences.toSettings(): Settings {
         minTrackDurationSec = this[MinTrackDuration] ?: defaults.minTrackDurationSec,
         excludedFolders = this[ExcludedFolders] ?: defaults.excludedFolders,
         askedForMedia = this[AskedForMedia] ?: defaults.askedForMedia,
+        levelVolume = this[LevelVolume] ?: defaults.levelVolume,
     )
 }
 
@@ -52,6 +56,7 @@ fun MutablePreferences.write(settings: Settings) {
     this[MinTrackDuration] = settings.minTrackDurationSec
     this[ExcludedFolders] = settings.excludedFolders
     this[AskedForMedia] = settings.askedForMedia
+    this[LevelVolume] = settings.levelVolume
 }
 
 /** The settings, kept in a Preferences DataStore. [settings] is null until they have been read once. */

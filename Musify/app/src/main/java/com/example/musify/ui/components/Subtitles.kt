@@ -10,7 +10,7 @@ import com.example.musify.data.model.counted
 fun MusicRepository.subtitleOf(c: MediaCollection): String = when (c.type) {
     CollectionType.Album -> "Album · ${c.owner}"
     CollectionType.Playlist -> "Playlist · ${contentsOf(c)}"
-    CollectionType.Folder -> "Folder · ${c.trackIds.size.counted("song")}"
+    CollectionType.Folder, CollectionType.Genre -> "${c.type.label} · ${c.trackIds.size.counted("song")}"
 }
 
 /** "9 songs", "2 videos" or "9 songs, 2 videos". */

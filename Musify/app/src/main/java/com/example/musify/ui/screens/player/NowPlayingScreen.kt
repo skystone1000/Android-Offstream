@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.PreviewData
+import com.example.musify.data.currentLineIndex
 import com.example.musify.data.model.LyricLine
 import com.example.musify.media.isExternalId
 import com.example.musify.player.PlayerState
@@ -198,9 +199,6 @@ internal fun List<LyricLine>.fittedTo(durationMs: Long): List<LyricLine> {
     val scale = durationMs.toDouble() / end
     return map { it.copy(timeMs = (it.timeMs * scale).toLong()) }
 }
-
-/** The index of the line being sung at [positionMs], or -1 before the first line. */
-internal fun currentLineIndex(lyrics: List<LyricLine>, positionMs: Long): Int = lyrics.indexOfLast { it.timeMs <= positionMs }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable

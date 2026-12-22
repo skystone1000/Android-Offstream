@@ -111,7 +111,7 @@ private sealed interface Feedback {
 @Composable
 internal fun VideoArea(
     player: Player?, state: PlayerState, positionMs: () -> Long, playback: VideoPlayback, actions: PlayerActions,
-    controls: Boolean, fullscreen: Boolean, title: String, onSpeed: (Float) -> Unit,
+    controls: Boolean, fullscreen: Boolean, title: String, onSpeed: (Float) -> Unit, onMuted: (Boolean) -> Unit,
     onToggleFullscreen: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
 ) {
     var fit by rememberSaveable { mutableStateOf(Fit.Whole) }
@@ -191,7 +191,7 @@ internal fun VideoArea(
                 Controls(
                     state, positionMs, playback, actions, fullscreen, title, fit,
                     onFit = { fit = fit.next(); feedback = Feedback.Skip(fit.label) }, onSkip = ::skip,
-                    onMute = { player?.volume = if (playback.muted) 1f else 0f },
+                    onMute = { onMuted(!playback.muted) },
                     onSpeedSheet = { sheet = "speed" }, onTracksSheet = { sheet = "tracks" }.takeIf { playback.tracks.hasChoices() },
                     onToggleFullscreen, onBack,
                 )

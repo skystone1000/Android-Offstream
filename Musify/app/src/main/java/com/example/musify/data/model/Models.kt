@@ -2,6 +2,7 @@ package com.example.musify.data.model
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import com.example.musify.media.SubtitleFile
 import com.example.musify.ui.theme.MusifyColors
 
 @Immutable
@@ -33,11 +34,15 @@ data class Track(
     val isVideo: Boolean = false,
     val artworkUri: String? = null,
     val mimeType: String? = null,
+    /** The `.lrc` file next to the song. */
+    val lyricsUri: String? = null,
+    /** The subtitle files next to the video. */
+    val subtitles: List<SubtitleFile> = emptyList(),
 )
 
-enum class CollectionType(val label: String) { Album("Album"), Playlist("Playlist"), Folder("Folder") }
+enum class CollectionType(val label: String) { Album("Album"), Playlist("Playlist"), Folder("Folder"), Genre("Genre") }
 
-/** An album, a playlist or a folder: all are an ordered list of tracks with a cover. */
+/** An album, a playlist, a folder or a genre: all are an ordered list of tracks with a cover. */
 @Immutable
 data class MediaCollection(
     val id: String,
@@ -95,6 +100,7 @@ data class Video(
     val dateAddedSec: Long,
     val color: Color,
     val mimeType: String? = null,
+    val subtitles: List<SubtitleFile> = emptyList(),
 )
 
 /** How much of the video was watched, 0..1, from the saved resume positions. */
@@ -116,6 +122,7 @@ fun Video.asTrack() = Track(
     isVideo = true,
     artworkUri = uri,
     mimeType = mimeType,
+    subtitles = subtitles,
 )
 
 /** The last part of a folder path: "Rock" for "Music/Rock/". */

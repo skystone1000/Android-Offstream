@@ -5,6 +5,7 @@ import com.example.musify.media.MediaIndex
 import com.example.musify.media.index
 import com.example.musify.media.row
 import com.example.musify.media.videoRow
+import com.example.musify.ui.components.contentsOf
 import com.example.musify.userdata.StoredPlaylist
 import com.example.musify.userdata.UserData
 import org.junit.Assert.assertEquals
@@ -36,6 +37,13 @@ class LocalMusicRepositoryTest {
         assertEquals(listOf("t3", "t1"), r.tracksOf(r.collection("liked")!!).map { it.id })
     }
 
+    @Test fun liked_holdsVideos() {
+        val r = repo(UserData(likedTrackIds = listOf("v1", "t1")))
+        val liked = r.collection("liked")!!
+        assertEquals("Liked", liked.title)
+        assertEquals("1 song, 1 video", r.contentsOf(liked))
+    }
+
     @Test fun userPlaylist_resolvesTrackIdsInOrder_skippingMissing() {
         val r = repo(UserData(playlists = listOf(StoredPlaylist("p5", "Road", listOf("t2", "t99", "t1"), 5))))
         val p = r.collection("p5")!!
@@ -48,6 +56,14 @@ class LocalMusicRepositoryTest {
     @Test fun userPlaylist_canMixSongsAndVideos() {
         val r = repo(UserData(playlists = listOf(StoredPlaylist("p5", "Mix", listOf("v1", "t1"), 5))))
         assertEquals(listOf(true, false), r.tracksOf(r.collection("p5")!!).map { it.isVideo })
+    }
+
+    @Test fun library_showsOnlySavedGenres() {
+        val i = index(row(id = 1, genre = "Rock"), row(id = 2, genre = "Jazz"))
+        val r = repo(UserData(savedIds = listOf("g:rock")), i)
+        assertEquals(listOf("g:jazz", "g:rock"), r.genres.map { it.id })
+        assertEquals(listOf("g:rock"), r.library.map { it.id }.filter { it.startsWith("g:") })
+        assertEquals("Rock", r.collection("g:rock")!!.title)
     }
 
     @Test fun recentlyPlayed_ignoresUnknownIds() =

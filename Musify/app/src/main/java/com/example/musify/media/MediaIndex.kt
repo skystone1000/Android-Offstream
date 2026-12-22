@@ -22,12 +22,13 @@ class MediaIndex private constructor(
     val albums: List<MediaCollection>,
     val artists: List<Artist>,
     val folders: List<MediaCollection>,
+    val genres: List<MediaCollection>,
     val videos: List<Video>,
 ) {
     private val tracksById = tracks.associateBy { it.id }
     private val videosById = videos.associateBy { it.id }
     private val artistsById = artists.associateBy { it.id }
-    private val collectionsById = (albums + folders).associateBy { it.id }
+    private val collectionsById = (albums + folders + genres).associateBy { it.id }
     private val tracksByArtist = HashMap<String, MutableList<Track>>().also { map ->
         tracks.forEach { t -> t.artistIds.forEach { map.getOrPut(it) { mutableListOf() } += t } }
     }
@@ -38,7 +39,7 @@ class MediaIndex private constructor(
     fun video(id: String): Video? = videosById[id]
     fun artist(id: String): Artist? = artistsById[id]
 
-    /** An album or a folder. */
+    /** An album, a folder or a genre. */
     fun collection(id: String): MediaCollection? = collectionsById[id]
     fun tracksOf(c: MediaCollection): List<Track> = c.trackIds.mapNotNull(::track)
     fun tracksByArtist(artistId: String): List<Track> = tracksByArtist[artistId].orEmpty()
@@ -58,7 +59,7 @@ class MediaIndex private constructor(
     }
 
     companion object {
-        val Empty = MediaIndex(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val Empty = MediaIndex(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
         fun build(
             audio: List<AudioRow>,
@@ -67,12 +68,14 @@ class MediaIndex private constructor(
             videoBaseUri: String,
             minTrackDurationMs: Long = 30_000,
             excludedFolders: Set<String> = emptySet(),
+            sidecars: Sidecars = Sidecars(emptyList()),
         ): MediaIndex {
             val rows = audio.filter { row ->
                 val longEnough = row.durationMs == 0L || row.durationMs >= minTrackDurationMs || row.uri != null
                 longEnough && !isExcluded(row.folder, excludedFolders)
             }
             val albumOrder = HashMap<String, Int>(rows.size)
+            val genreNames = HashMap<String, List<String>>()
             val tracks = rows.map { row ->
                 val albumId = "al${row.albumId}"
                 val uri = row.uri ?: "$audioBaseUri/${row.id}"
@@ -92,7 +95,11 @@ class MediaIndex private constructor(
                     folder = row.folder,
                     artworkUri = uri,
                     mimeType = row.mimeType,
-                ).also { albumOrder[it.id] = albumPosition(row.rawTrack) }
+                    lyricsUri = sidecars.lyricsUri(row.folder, row.displayName),
+                ).also {
+                    albumOrder[it.id] = albumPosition(row.rawTrack)
+                    genreNames[it.id] = genresOf(row.genre)
+                }
             }.sortedWith(byTitle)
 
             val albums = tracks.groupBy { it.collectionId }.map { (id, songs) ->
@@ -129,6 +136,21 @@ class MediaIndex private constructor(
                 )
             }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
+            // One genre per name, whatever its letter case, shown the way most songs spell it.
+            val genres = tracks.flatMap { t -> genreNames.getValue(t.id).map { it to t } }.groupBy { it.first.lowercase() }.map { (key, songs) ->
+                val id = "g:$key"
+                MediaCollection(
+                    id = id,
+                    type = CollectionType.Genre,
+                    title = songs.groupingBy { it.first }.eachCount().maxBy { it.value }.key,
+                    description = "",
+                    owner = "",
+                    color = paletteColor(id),
+                    trackIds = songs.map { it.second.id },
+                    artworkUri = songs.first().second.uri,
+                )
+            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+
             val videos = video.filterNot { isExcluded(it.folder, excludedFolders) }.map { row ->
                 Video(
                     id = "v${row.id}",
@@ -142,10 +164,11 @@ class MediaIndex private constructor(
                     dateAddedSec = row.dateAddedSec,
                     color = paletteColor("v${row.id}"),
                     mimeType = row.mimeType,
+                    subtitles = sidecars.subtitles(row.folder, row.displayName),
                 )
             }.sortedByDescending { it.dateAddedSec }
 
-            return MediaIndex(tracks, albums, artists, folders, videos)
+            return MediaIndex(tracks, albums, artists, folders, genres, videos)
         }
 
         private val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, Track::title)

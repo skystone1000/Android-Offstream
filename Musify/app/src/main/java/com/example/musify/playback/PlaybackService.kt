@@ -15,6 +15,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CacheBitmapLoader
@@ -26,6 +27,8 @@ import androidx.media3.session.SessionResult
 import com.example.musify.AppContainer
 import com.example.musify.MainActivity
 import com.example.musify.appContainer
+import com.example.musify.media.entries
+import com.example.musify.media.replayGainDb
 import com.example.musify.player.toPlayer
 import com.example.musify.player.toRepeatMode
 import com.example.musify.userdata.StoredItem
@@ -37,6 +40,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -56,6 +60,9 @@ class PlaybackService : MediaSessionService() {
     private var sleepTimer: Job? = null
     private var sleepOption: SleepOption = SleepOption.Off
     private var sleepEndsAtMs: Long? = null
+
+    /** The only thing that decides the player's volume. */
+    private var volume = VolumeControl()
 
     /** The item whose playing time is being counted. */
     private val playTime = PlayTimeTracker(SystemClock::elapsedRealtime)
@@ -96,6 +103,9 @@ class PlaybackService : MediaSessionService() {
             .setSessionExtras(sessionExtras())
             .build()
         sendAudioSession(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+        lifecycleScope.launch {
+            container.settings.settings.filterNotNull().collect { settings -> updateVolume { copy(level = settings.levelVolume) } }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
@@ -121,6 +131,14 @@ class PlaybackService : MediaSessionService() {
             countPlay()
             counted = mediaItem?.toStoredItem()
             countedDurationMs = 0
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            if (tracks.isEmpty) return // Between two items after a jump: the next one's tags aren't known yet.
+            val isVideo = player.currentMediaItem?.toStoredItem()?.isVideo == true
+            val tags = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                .flatMap { group -> List(group.length) { group.getTrackFormat(it).metadata }.flatMap { it.entries() } }
+            updateVolume { copy(gainDb = if (isVideo) null else replayGainDb(tags)) }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -201,7 +219,7 @@ class PlaybackService : MediaSessionService() {
             if (controller.packageName != packageName) return super.onConnect(session, controller)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MusifyCommands.SLEEP).add(MusifyCommands.ERROR).add(MusifyCommands.SHUFFLE_ORDER).build(),
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MusifyCommands.SLEEP).add(MusifyCommands.ERROR).add(MusifyCommands.SHUFFLE_ORDER).add(MusifyCommands.MUTE).build(),
                 )
                 .build()
         }
@@ -211,6 +229,7 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<SessionResult> {
             when (customCommand) {
                 MusifyCommands.SLEEP -> setSleepTimer(sleepOption(args.getInt(MusifyCommands.SLEEP_MINUTES)))
+                MusifyCommands.MUTE -> updateVolume { copy(muted = args.getBoolean(MusifyCommands.MUTED)) }
                 MusifyCommands.SHUFFLE_ORDER -> {
                     savedOrder = args.getIntArray(MusifyCommands.ORDER)?.asList()
                     applySavedOrder()
@@ -236,7 +255,7 @@ class PlaybackService : MediaSessionService() {
                     player.repeatMode = stored.repeat.toPlayer()
                     player.playlistMetadata = stored.context.toMetadata()
                     savedOrder = queue.shuffleOrder.takeIf { stored.shuffle }
-                    future.set(MediaSession.MediaItemsWithStartPosition(queue.items.map { it.toMediaItem() }, queue.index, queue.positionMs))
+                    future.set(MediaSession.MediaItemsWithStartPosition(queue.items.toMediaItems { index?.track(it) }, queue.index, queue.positionMs))
                 }
             }
             return future
@@ -249,6 +268,11 @@ class PlaybackService : MediaSessionService() {
         if (player.mediaItemCount == 0) return
         savedOrder = null
         (player.shuffleOrder as? QueueShuffleOrder)?.withPlayOrder(saved)?.let(player::setShuffleOrder)
+    }
+
+    private fun updateVolume(change: VolumeControl.() -> VolumeControl) {
+        volume = volume.change()
+        player.volume = volume.volume
     }
 
     /** Counts the play of [counted] if enough of it was heard. Videos don't count, so they don't affect top artists. */

@@ -70,6 +70,9 @@ fun BrowseScreen(
             BrowseKind.Playlists -> Items(repository.playlists, { it.id }) { p ->
                 LibraryRow(p.title, repository.contentsOf(p), p.color, { onOpenCollection(p.id) }, artworkUri = p.artworkUri)
             }
+            BrowseKind.Genres -> Items(repository.genres, { it.id }) { g ->
+                LibraryRow(g.title, g.trackIds.size.counted("song"), g.color, { onOpenCollection(g.id) }, artworkUri = g.artworkUri)
+            }
         }
     }
 }

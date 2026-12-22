@@ -17,7 +17,7 @@ interface MusicRepository {
     fun video(id: String): Video?
     fun artist(id: String): Artist?
 
-    /** An album, a folder, Liked Songs or a user playlist. */
+    /** An album, a folder, a genre, Liked Songs or a user playlist. */
     fun collection(id: String): MediaCollection?
     fun tracksOf(collection: MediaCollection): List<Track>
 
@@ -30,6 +30,7 @@ interface MusicRepository {
     val albums: List<MediaCollection>
     val artists: List<Artist>
     val folders: List<MediaCollection>
+    val genres: List<MediaCollection>
 
     /** Liked Songs, then the user's playlists. */
     val playlists: List<MediaCollection>
@@ -40,7 +41,7 @@ interface MusicRepository {
     val recentlyAdded: List<MediaCollection>
     val topArtists: List<Artist>
 
-    /** Everything in Your Library: saved items first, then the most recently played, then by title. */
+    /** Everything in Your Library, genres only when saved: saved items first, then the most recently played, then by title. */
     val library: List<LibraryItem>
 
     /** Newest first. */
