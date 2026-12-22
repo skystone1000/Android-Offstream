@@ -1,10 +1,6 @@
 package com.example.musify.userdata
 
-import androidx.compose.foundation.layout.size
-import androidx.datastore.preferences.core.edit
 import com.example.musify.media.isExternalId
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 private const val MAX_RECENTS = 20
 private const val WATCHED_ENOUGH_MS = 5_000L

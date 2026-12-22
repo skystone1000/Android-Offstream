@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,7 +71,7 @@ fun CollectionScreen(
     repository: MusicRepository,
     player: PlayerState,
     onBack: () -> Unit,
-    onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit,
+    onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean?) -> Unit,
     onTogglePlay: () -> Unit,
     onOpenArtist: (String) -> Unit,
     saved: Boolean = false,
@@ -79,7 +80,8 @@ fun CollectionScreen(
     onTrackOptions: (Track) -> Unit = {},
     onMoveTrack: ((Track, target: Track) -> Unit)? = null,
 ) {
-    val tracks = repository.tracksOf(collection)
+    val tracks = remember(repository, collection) { repository.tracksOf(collection) }
+    val meta = remember(collection, tracks) { meta(collection, tracks) }
     var shuffle by rememberSaveable(collection.id) { mutableStateOf(false) }
     val isThisPlaying = player.contextId == collection.id && player.current != null
     val headerColor = collection.color.tint(0.12f)
@@ -122,7 +124,7 @@ fun CollectionScreen(
                                     Text(artist.name, style = MaterialTheme.typography.titleSmall)
                                 }
                             }
-                            Text(meta(collection, tracks), style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 6.dp))
+                            Text(meta, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 6.dp))
                         }
                         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = Spacing.screen, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             // Liked Songs is always in the library.
@@ -145,7 +147,7 @@ fun CollectionScreen(
             itemsIndexed(reorder.order, key = { _, t -> t.id }) { i, t ->
                 TrackRow(
                     t,
-                    onClick = { onPlay(tracks, tracks.indexOf(t), false) },
+                    onClick = { onPlay(tracks, tracks.indexOf(t), null) },
                     modifier = if (onMoveTrack != null) Modifier.reorderable(reorder, t.id) else Modifier,
                     isCurrent = isThisPlaying && player.current?.id == t.id,
                     isPlaying = player.isPlaying,

@@ -12,7 +12,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -65,6 +64,9 @@ class PlaybackService : MediaSessionService() {
 
     /** The queue as stored items, rebuilt only when the queue changes. */
     private var storedQueue: List<StoredItem> = emptyList()
+
+    /** The play order of a shuffled queue that is being brought back, until that queue is in the player. */
+    private var savedOrder: List<Int>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -135,7 +137,6 @@ class PlaybackService : MediaSessionService() {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) {
                 consecutiveErrors = 0
-                countedDurationMs = player.duration.coerceAtLeast(0)
             }
             if (playbackState == Player.STATE_ENDED) countPlay()
         }
@@ -143,9 +144,10 @@ class PlaybackService : MediaSessionService() {
         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
             // The queue moves on from a video: remember where it was left.
             val left = old.mediaItem?.toStoredItem() ?: return
-            if (left.isVideo && old.mediaItemIndex != new.mediaItemIndex) {
+            if (left.isVideo && old.windowUid != new.windowUid) {
                 val duration = if (left.id == counted?.id) countedDurationMs else 0
-                container.userData.update { saveVideoPosition(left.id, old.positionMs, duration) }
+                val position = positionWhenLeft(old.positionMs, finished = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+                container.userData.update { saveVideoPosition(left.id, position, duration) }
             }
         }
 
@@ -158,6 +160,7 @@ class PlaybackService : MediaSessionService() {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 storedQueue = List(player.mediaItemCount) { player.getMediaItemAt(it).toStoredItem() }
+                applySavedOrder()
             }
         }
 
@@ -183,6 +186,8 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            // Not with STATE_READY: an item the queue moves on to by itself is ready before it is current.
+            if (player.duration > 0) countedDurationMs = player.duration
             if (events.containsAny(
                     Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYLIST_METADATA_CHANGED,
                     Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
@@ -196,7 +201,7 @@ class PlaybackService : MediaSessionService() {
             if (controller.packageName != packageName) return super.onConnect(session, controller)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MusifyCommands.SLEEP).add(MusifyCommands.ERROR).build(),
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MusifyCommands.SLEEP).add(MusifyCommands.ERROR).add(MusifyCommands.SHUFFLE_ORDER).build(),
                 )
                 .build()
         }
@@ -204,8 +209,14 @@ class PlaybackService : MediaSessionService() {
         override fun onCustomCommand(
             session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand != MusifyCommands.SLEEP) return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
-            setSleepTimer(sleepOption(args.getInt(MusifyCommands.SLEEP_MINUTES)))
+            when (customCommand) {
+                MusifyCommands.SLEEP -> setSleepTimer(sleepOption(args.getInt(MusifyCommands.SLEEP_MINUTES)))
+                MusifyCommands.SHUFFLE_ORDER -> {
+                    savedOrder = args.getIntArray(MusifyCommands.ORDER)?.asList()
+                    applySavedOrder()
+                }
+                else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
@@ -215,7 +226,7 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             lifecycleScope.launch {
-                val stored = container.userData.loaded().lastSession
+                val stored = container.session.load()
                 val index = container.library.index.value
                 val queue = stored?.toRestorable { index == null || index.track(it) != null }
                 if (stored == null || queue == null) {
@@ -224,11 +235,20 @@ class PlaybackService : MediaSessionService() {
                     player.shuffleModeEnabled = stored.shuffle
                     player.repeatMode = stored.repeat.toPlayer()
                     player.playlistMetadata = stored.context.toMetadata()
+                    savedOrder = queue.shuffleOrder.takeIf { stored.shuffle }
                     future.set(MediaSession.MediaItemsWithStartPosition(queue.items.map { it.toMediaItem() }, queue.index, queue.positionMs))
                 }
             }
             return future
         }
+    }
+
+    /** The app's command and the queue it belongs to arrive in either order, so this runs after both. */
+    private fun applySavedOrder() {
+        val saved = savedOrder ?: return
+        if (player.mediaItemCount == 0) return
+        savedOrder = null
+        (player.shuffleOrder as? QueueShuffleOrder)?.withPlayOrder(saved)?.let(player::setShuffleOrder)
     }
 
     /** Counts the play of [counted] if enough of it was heard. Videos don't count, so they don't affect top artists. */
@@ -261,12 +281,15 @@ class PlaybackService : MediaSessionService() {
 
     private fun saveSession() {
         val context = player.playlistMetadata.toPlayContext()
-        val stored = if (storedQueue.isEmpty()) null else StoredSession(
-            items = storedQueue, index = player.currentMediaItemIndex, positionMs = player.currentPosition.coerceAtLeast(0),
-            contextLabel = context.label, contextTitle = context.title, contextId = context.id,
-            shuffle = player.shuffleModeEnabled, repeat = player.repeatMode.toRepeatMode(),
+        val shuffle = player.shuffleModeEnabled
+        container.session.save(
+            StoredSession(
+                items = storedQueue, index = player.currentMediaItemIndex, positionMs = player.currentPosition.coerceAtLeast(0),
+                contextLabel = context.label, contextTitle = context.title, contextId = context.id,
+                shuffle = shuffle, repeat = player.repeatMode.toRepeatMode(),
+                shuffleOrder = if (shuffle) (player.shuffleOrder as? QueueShuffleOrder)?.playOrder.orEmpty() else emptyList(),
+            ),
         )
-        container.userData.update { if (lastSession == stored) this else copy(lastSession = stored) }
     }
 
     private fun setSleepTimer(option: SleepOption) {

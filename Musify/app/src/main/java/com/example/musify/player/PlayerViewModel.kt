@@ -4,15 +4,15 @@ import android.app.Application
 import android.content.ComponentName
 import android.media.audiofx.AudioEffect
 import android.os.Bundle
+import android.util.Log
 import androidx.annotation.OptIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -32,6 +32,7 @@ import com.example.musify.playback.PlayerSnapshot
 import com.example.musify.playback.SleepOption
 import com.example.musify.playback.VideoQueueAction
 import com.example.musify.playback.context
+import com.example.musify.playback.resolveQueue
 import com.example.musify.playback.sleepOption
 import com.example.musify.playback.toMediaItem
 import com.example.musify.playback.toMetadata
@@ -41,22 +42,24 @@ import com.example.musify.playback.toRestorable
 import com.example.musify.playback.toState
 import com.example.musify.playback.toStoredItem
 import com.example.musify.playback.videoQueueAction
-import com.example.musify.userdata.StoredItem
 import com.example.musify.userdata.recordCollection
 import com.example.musify.userdata.toggleLike
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.ExecutionException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -81,7 +84,6 @@ data class PlayerState(
     /** What plays after the current item, in play order. */
     val upNext: List<QueuedTrack> = emptyList(),
     val isPlaying: Boolean = false,
-    val positionMs: Long = 0,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.Off,
@@ -100,7 +102,6 @@ data class PlayerState(
     val audioSessionId: Int = AudioEffect.ERROR_BAD_VALUE,
 ) {
     val current: Track? get() = queue.getOrNull(index)
-    val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     fun isLiked(track: Track?) = track != null && track.id in likedTrackIds
 }
 
@@ -117,6 +118,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
+    private val _positionMs = MutableStateFlow(0L)
+
+    /** Apart from [state], because it changes twice a second and few parts of the UI show it. */
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+
     private val _player = MutableStateFlow<Player?>(null)
 
     /** The controller, once connected. The video surface attaches to it. */
@@ -124,15 +130,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var controller: MediaController? = null
 
-    /** What was asked for before the controller was connected. */
-    private val waiting = ArrayDeque<(MediaController) -> Unit>()
+    /** What the user asked for, done one after the other once the controller is connected and the last queue is back. */
+    private val commands = Channel<suspend (MediaController) -> Unit>(Channel.UNLIMITED)
     private val connecting: ListenableFuture<MediaController>
     private var ticker: Job? = null
-    private var queueItems: List<StoredItem> = emptyList()
+    private var mediaItems: List<MediaItem> = emptyList()
+    private var queue: List<Track> = emptyList()
+    private var upNextIndices: List<Int> = emptyList()
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) readQueue()
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) readQueue()
+            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) {
+                upNextIndices = player.upNextIndices()
+            }
             sync()
         }
     }
@@ -153,12 +164,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         connecting = MediaController.Builder(application, SessionToken(application, ComponentName(application, PlaybackService::class.java)))
             .setListener(controllerListener)
             .buildAsync()
-        connecting.addListener({ connecting.takeIf { !it.isCancelled }?.let { onConnected(it.get()) } }, ContextCompat.getMainExecutor(application))
+        connecting.addListener({ if (!connecting.isCancelled) onConnectionResult() }, ContextCompat.getMainExecutor(application))
         viewModelScope.launch {
             userData.data.filterNotNull().collect { data -> _state.update { it.copy(likedTrackIds = data.likedTrackIds.toSet()) } }
         }
         // A new scan can bring back, rename or remove what is queued.
-        viewModelScope.launch { library.index.collect { sync() } }
+        viewModelScope.launch {
+            library.index.collect {
+                resolveQueue()
+                sync()
+            }
+        }
+    }
+
+    private fun onConnectionResult() {
+        try {
+            onConnected(connecting.get())
+        } catch (e: ExecutionException) {
+            Log.e("PlayerViewModel", "No connection to the playback service", e)
+            viewModelScope.launch { for (ignored in commands) _state.update { it.copy(lastError = "Playback isn’t available. Try starting Musify again.") } }
+        }
     }
 
     private fun onConnected(connected: MediaController) {
@@ -166,30 +191,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         connected.addListener(playerListener)
         readExtras(connected.sessionExtras)
         readQueue()
+        upNextIndices = connected.upNextIndices()
         sync()
         viewModelScope.launch {
             restoreLastSession(connected)
             _player.value = connected
-            while (waiting.isNotEmpty()) waiting.removeFirst()(connected)
+            for (command in commands) command(connected)
         }
     }
 
     /** Brings back the queue of last time, paused. It isn't prepared, so no notification appears until play. */
     private suspend fun restoreLastSession(controller: MediaController) {
-        val stored = userData.loaded().lastSession ?: return
+        val stored = container.session.load() ?: return
         val index = library.index.filterNotNull().first()
         if (controller.mediaItemCount > 0) return
-        val queue = stored.toRestorable { index.track(it) != null } ?: return
-        controller.setMediaItems(queue.items.map { it.toMediaItem() }, queue.index, queue.positionMs)
+        val queue = withContext(Dispatchers.Default) { stored.toRestorable { index.track(it) != null } } ?: return
         controller.shuffleModeEnabled = stored.shuffle
         controller.repeatMode = stored.repeat.toPlayer()
         controller.playlistMetadata = stored.context.toMetadata()
+        if (stored.shuffle) {
+            controller.sendCustomCommand(MusifyCommands.SHUFFLE_ORDER, bundleOf(MusifyCommands.ORDER to queue.shuffleOrder.toIntArray()))
+        }
+        controller.setMediaItems(queue.items.map { it.toMediaItem() }, queue.index, queue.positionMs)
     }
 
-    private fun withPlayer(command: (MediaController) -> Unit) {
-        val ready = controller?.takeIf { _player.value != null }
-        if (ready != null) command(ready) else waiting += command
-    }
+    private fun withPlayer(command: suspend (MediaController) -> Unit) { commands.trySend(command) }
 
     private fun MediaController.start() {
         if (playbackState == Player.STATE_IDLE) prepare()
@@ -198,25 +224,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * Replaces the queue with [tracks] and plays from [startIndex]. [contextLabel], [contextTitle] and [contextId]
-     * say where it came from ("Playing from playlist", its name, its id).
+     * say where it came from ("Playing from playlist", its name, its id). Shuffle stays as it is unless [shuffle]
+     * says otherwise; turning it on from the first track starts anywhere.
      */
     fun play(
         tracks: List<Track>, startIndex: Int = 0, contextLabel: String = "", contextTitle: String = "",
-        shuffle: Boolean = false, contextId: String? = null,
+        shuffle: Boolean? = null, contextId: String? = null,
     ) {
         if (tracks.isEmpty()) return
-        val start = if (shuffle && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
-        withPlayer {
-            // Off and on again, so the service makes a new random order for the new queue.
-            it.shuffleModeEnabled = false
-            it.setMediaItems(tracks.map(Track::toMediaItem), start, C.TIME_UNSET)
-            it.shuffleModeEnabled = shuffle
-            it.playlistMetadata = PlayContext(contextLabel, contextTitle, contextId).toMetadata()
-            it.prepare()
-            it.play()
-        }
+        val start = if (shuffle == true && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
+        withPlayer { it.playQueue(tracks, start, PlayContext(contextLabel, contextTitle, contextId), shuffle) }
         if (contextId != null) userData.update { recordCollection(contextId) }
     }
+
+    private suspend fun MediaController.playQueue(tracks: List<Track>, start: Int, context: PlayContext, shuffle: Boolean? = null) {
+        val items = tracks.toMediaItems()
+        val shuffled = shuffle ?: shuffleModeEnabled
+        // Off and on again, so the service makes a new random order for the new queue.
+        shuffleModeEnabled = false
+        setMediaItems(items, start, C.TIME_UNSET)
+        shuffleModeEnabled = shuffled
+        playlistMetadata = context.toMetadata()
+        prepare()
+        play()
+    }
+
+    /** Off the main thread, because "all songs" can be ten thousand. */
+    private suspend fun List<Track>.toMediaItems() = withContext(Dispatchers.Default) { map(Track::toMediaItem) }
 
     /** Plays [video] now without losing the queue: it goes in right after the current item (see [videoQueueAction]). */
     fun playVideo(video: Video, startPositionMs: Long = 0) =
@@ -230,7 +264,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun playVideo(video: Track, context: PlayContext, startPositionMs: Long) = withPlayer { player ->
         val item = video.toMediaItem()
-        val action = videoQueueAction(queueItems.map { it.id }, player.currentMediaItemIndex, player.upNextIndices(), video.id)
+        // Asks the player itself: what [state] knows can be a moment behind, and a wrong answer would replace the queue.
+        val queueIds = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
+        val action = videoQueueAction(queueIds, player.currentMediaItemIndex, player.upNextIndices(), video.id)
         when (action) {
             VideoQueueAction.StartNew -> {
                 player.setMediaItems(listOf(item), 0, startPositionMs)
@@ -254,9 +290,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun enqueue(tracks: List<Track>, position: (Player) -> Int) = withPlayer {
         if (it.mediaItemCount == 0) {
-            play(tracks, contextLabel = "Playing from", contextTitle = "Your queue")
+            it.playQueue(tracks, 0, PlayContext("Playing from", "Your queue"))
         } else {
-            it.addMediaItems(position(it), tracks.map(Track::toMediaItem))
+            val items = tracks.toMediaItems()
+            it.addMediaItems(position(it), items)
         }
     }
 
@@ -321,8 +358,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun readQueue() {
         val player = controller ?: return
-        queueItems = List(player.mediaItemCount) { player.getMediaItemAt(it).toStoredItem() }
+        val items = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        if (items == mediaItems) return // The timeline also changes when a duration becomes known.
+        mediaItems = items
+        resolveQueue()
     }
+
+    private fun resolveQueue() {
+        val index = library.index.value
+        queue = resolveQueue(mediaItems.map { it.toStoredItem() }) { index?.track(it) }
+    }
+
+    /** Sound that was turned off for a video comes back when it's over. */
+    fun unmute() = withPlayer { if (it.volume == 0f) it.volume = 1f }
 
     private fun readExtras(extras: Bundle) = _state.update {
         it.copy(
@@ -336,20 +384,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val player = controller ?: return
         val context = player.playlistMetadata.toPlayContext()
         val snapshot = PlayerSnapshot(
-            items = queueItems,
+            queue = queue,
             currentIndex = player.currentMediaItemIndex,
-            upNextIndices = player.upNextIndices(),
+            upNextIndices = upNextIndices,
             isPlaying = !Util.shouldShowPlayButton(player), // Still true while buffering, so the button doesn't flicker.
-            positionMs = player.currentPosition.coerceAtLeast(0),
             durationMs = player.duration.coerceAtLeast(0),
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode.toRepeatMode(),
             speed = player.playbackParameters.speed,
         )
         _state.update {
-            snapshot.toState(it) { id -> library.index.value?.track(id) }
-                .copy(contextLabel = context.label, contextTitle = context.title, contextId = context.id)
+            snapshot.toState(it).copy(contextLabel = context.label, contextTitle = context.title, contextId = context.id)
         }
+        _positionMs.value = player.currentPosition.coerceAtLeast(0)
         if (player.isPlaying) startTicker() else stopTicker()
     }
 
@@ -366,7 +413,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (ticker?.isActive == true) return
         ticker = viewModelScope.launch {
             while (isActive) {
-                controller?.let { player -> _state.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0)) } }
+                controller?.let { _positionMs.value = it.currentPosition.coerceAtLeast(0) }
                 delay(500)
             }
         }

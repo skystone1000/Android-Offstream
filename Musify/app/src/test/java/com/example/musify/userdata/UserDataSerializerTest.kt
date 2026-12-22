@@ -1,7 +1,6 @@
 package com.example.musify.userdata
 
 import androidx.datastore.core.CorruptionException
-import com.example.musify.player.RepeatMode
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -15,7 +14,6 @@ class UserDataSerializerTest {
         val data = UserData(
             likedTrackIds = listOf("t1"), playlists = listOf(StoredPlaylist("p1", "Zoë’s 🚗", listOf("t1", "v2"), 5)),
             playCounts = mapOf("t1" to 3), recentCollectionIds = listOf("al1"), savedIds = listOf("ar1"), videoPositions = mapOf("v2" to 9_000),
-            lastSession = StoredSession(listOf(StoredItem("t1", "content://1", "T", "A", false)), 0, 5, "l", "t", null, true, RepeatMode.One),
         )
         val out = ByteArrayOutputStream()
         UserDataSerializer.writeTo(data, out)

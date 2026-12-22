@@ -32,6 +32,7 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions { unitTests.isReturnDefaultValues = true } // Lets tests run code that writes to the log.
 }
 
 kotlin { jvmToolchain(17) }

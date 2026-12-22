@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -31,18 +30,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import com.example.musify.data.LocalMusicRepository
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.asTrack
-import com.example.musify.media.ExternalMedia
 import com.example.musify.media.LocalMediaLibrary
 import com.example.musify.media.MediaAccess
+import com.example.musify.media.OpenRequest
 import com.example.musify.media.canReadAudio
 import com.example.musify.media.mediaAccess
 import com.example.musify.media.rememberGrantedMedia
@@ -86,7 +86,6 @@ import com.example.musify.userdata.movePlaylistItem
 import com.example.musify.userdata.toggleSaved
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -96,7 +95,7 @@ import kotlinx.coroutines.launch
  * @param onOpenedClosed the player with that file was closed.
  */
 @Composable
-fun MusifyApp(container: AppContainer, opened: ExternalMedia? = null, onOpenedClosed: () -> Unit = {}) {
+fun MusifyApp(container: AppContainer, opened: OpenRequest? = null, onOpenedClosed: () -> Unit = {}) {
     val settings = container.settings.settings.collectAsStateWithLifecycle().value ?: return Splash()
     val scope = rememberCoroutineScope()
     val granted by rememberGrantedMedia()
@@ -106,16 +105,17 @@ fun MusifyApp(container: AppContainer, opened: ExternalMedia? = null, onOpenedCl
     // Scan at the start, and again whenever the user grants more.
     LaunchedEffect(granted, opened != null) { if (access != MediaAccess.None || opened != null) container.library.start() }
 
+    // Picking other videos in Android's dialog or settings changes no permission, so nothing else would tell.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (access == MediaAccess.PartialVideo) container.library.rescan() }
+
     if (access == MediaAccess.None && opened == null) {
         OnboardingScreen(request.action, onAllow = request.ask, onOpenSettings = request.openSettings)
         return
     }
-    val index = container.library.index.collectAsStateWithLifecycle().value ?: return Splash()
+    val repository = container.repository.collectAsStateWithLifecycle().value ?: return Splash()
     val user = container.userData.data.collectAsStateWithLifecycle().value ?: return Splash()
-    // Playing changes these two every few seconds, and nothing in the repository depends on them.
-    val shown = remember(user) { user.copy(lastSession = null, videoPositions = emptyMap()) }
     MusifyShell(
-        repository = remember(index, shown) { LocalMusicRepository(index, shown) },
+        repository = repository,
         library = container.library,
         user = user,
         userData = container.userData,
@@ -150,13 +150,16 @@ private fun MusifyShell(
     access: MediaAccess,
     canReadAudio: Boolean,
     onManageAccess: () -> Unit,
-    opened: ExternalMedia?,
+    opened: OpenRequest?,
     onOpenedClosed: () -> Unit,
     navigator: Navigator = remember { Navigator() },
     playerViewModel: PlayerViewModel = viewModel(),
 ) {
     val player by playerViewModel.state.collectAsStateWithLifecycle()
     val controller by playerViewModel.player.collectAsStateWithLifecycle()
+    // Passed on as a function, so that only what shows the position is drawn again when it changes.
+    val position = playerViewModel.positionMs.collectAsStateWithLifecycle()
+    val positionMs = remember(position) { { position.value } }
     val inPip = rememberIsInPipMode()
     var sheet by remember { mutableStateOf<AppSheet?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -183,7 +186,7 @@ private fun MusifyShell(
             toggleLike = { playerViewModel.state.value.current?.let(playerViewModel::toggleLike) },
         )
     }
-    fun play(tracks: List<Track>, start: Int, label: String, title: String, id: String? = null, shuffle: Boolean = false) =
+    fun play(tracks: List<Track>, start: Int, label: String, title: String, id: String? = null, shuffle: Boolean? = null) =
         playerViewModel.play(tracks, start, label, title, shuffle, id)
     val openCollection: (String) -> Unit = { navigator.push(Route.Collection(it)) }
     val openArtist: (String) -> Unit = { navigator.push(Route.Artist(it)) }
@@ -198,11 +201,11 @@ private fun MusifyShell(
     }
 
     val deviceActions = rememberDeviceActions(
-        onDeleted = { track ->
-            playerViewModel.removeEverywhere(track.id)
-            userData.update { forget(track.id) }
+        onDeleted = { id, title ->
+            playerViewModel.removeEverywhere(id)
+            userData.update { forget(id) }
             library.rescan()
-            showMessage("Deleted “${track.title}”")
+            showMessage("Deleted “$title”")
         },
         onMessage = showMessage,
     )
@@ -210,7 +213,7 @@ private fun MusifyShell(
     val resolver = LocalContext.current.contentResolver
     LaunchedEffect(opened) {
         if (opened == null) return@LaunchedEffect
-        val track = opened.withDetails(resolver).toTrack()
+        val track = opened.media.withDetails(resolver).toTrack()
         while (navigator.top.isFullScreen) navigator.pop()
         playerViewModel.playExternal(track)
         navigator.push(if (track.isVideo) Route.VideoPlayer else Route.NowPlaying)
@@ -224,6 +227,10 @@ private fun MusifyShell(
         playerRouteFor(navigator.top, player.current, inPip)?.let(navigator::replace)
     }
     LaunchedEffect(inPip) { if (inPip) sheet = null }
+
+    // Mute is for the video being watched. It lasts while its queue is open, but not into a song.
+    val watching = Route.VideoPlayer in navigator.backStack && player.current?.isVideo != false
+    LaunchedEffect(watching) { if (!watching) playerViewModel.unmute() }
 
     // At a tab's root, back returns to Home before leaving the app.
     BackHandler(enabled = navigator.backStack.size == 1 && navigator.tab != Tab.Home) { navigator.pop() }
@@ -358,7 +365,7 @@ private fun MusifyShell(
                 }
                 entry<Route.NowPlaying> {
                     NowPlayingScreen(
-                        player, repository.lyrics(player.current?.id.orEmpty()), actions,
+                        player, positionMs, repository.lyrics(player.current?.id.orEmpty()), actions,
                         onClose = { navigator.pop() },
                         onOpenArtist = { id -> navigator.pop(); openArtist(id) },
                         onOpenQueue = { navigator.push(Route.Queue) },
@@ -378,13 +385,13 @@ private fun MusifyShell(
                     )
                 }
                 entry<Route.Lyrics> {
-                    LyricsScreen(player, repository.lyrics(player.current?.id.orEmpty()), actions, onClose = { navigator.pop() })
+                    LyricsScreen(player, positionMs, repository.lyrics(player.current?.id.orEmpty()), actions, onClose = { navigator.pop() })
                 }
                 entry<Route.VideoPlayer> {
                     val current = player.current
                     val video = current?.let { repository.video(it.id) }
                     VideoPlayerScreen(
-                        controller, player, video,
+                        controller, player, positionMs, video,
                         moreFromFolder = remember(repository.videos, video) { repository.videos.filter { it.folder == video?.folder && it.id != video.id } },
                         settings = settings,
                         actions = actions,
@@ -414,7 +421,7 @@ private fun MusifyShell(
                     MiniPlayer(
                         track = current,
                         isPlaying = player.isPlaying,
-                        progress = player.progress,
+                        progress = { if (player.durationMs > 0) (position.value.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f },
                         onClick = { navigator.push(if (current.isVideo) Route.VideoPlayer else Route.NowPlaying) },
                         onTogglePlay = playerViewModel::togglePlay,
                         modifier = Modifier.padding(horizontal = 8.dp),

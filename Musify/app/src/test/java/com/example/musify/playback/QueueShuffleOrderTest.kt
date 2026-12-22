@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.source.ShuffleOrder
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class QueueShuffleOrderTest {
@@ -60,5 +61,15 @@ class QueueShuffleOrderTest {
         val playedNames = before.play().map { names[it] }
         val moved = "bcdae".toList()
         assertEquals(playedNames, before.cloneAndMove(0, 1, 3).play().map { moved[it] })
+    }
+
+    @Test fun savedOrder_comesBack() {
+        val order = QueueShuffleOrder({ 0 }).cloneAndInsert(0, 4).let { it as QueueShuffleOrder }
+        assertEquals(listOf(2, 0, 3, 1), order.withPlayOrder(listOf(2, 0, 3, 1))!!.playOrder)
+    }
+
+    @Test fun savedOrderThatDoesNotFit_isIgnored() {
+        val order = QueueShuffleOrder({ 0 }).cloneAndInsert(0, 3).let { it as QueueShuffleOrder }
+        for (bad in listOf(listOf(0, 1), listOf(0, 1, 1), listOf(0, 1, 3), emptyList())) assertNull(order.withPlayOrder(bad))
     }
 }

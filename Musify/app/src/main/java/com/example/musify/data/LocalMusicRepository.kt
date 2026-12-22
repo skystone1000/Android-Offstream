@@ -16,6 +16,11 @@ import com.example.musify.userdata.UserData
  * can't be found are skipped, not removed, so they come back when their file does.
  */
 class LocalMusicRepository(private val index: MediaIndex, private val user: UserData) : MusicRepository {
+    /** Works out the lists the screens open with, so the main thread doesn't have to. */
+    fun prepare() {
+        quickPicks; topArtists; library; hasDeviceMedia
+    }
+
     override fun track(id: String) = index.track(id)
     override fun video(id: String) = index.video(id)
     override fun artist(id: String) = index.artist(id)

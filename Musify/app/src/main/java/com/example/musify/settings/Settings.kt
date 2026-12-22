@@ -4,10 +4,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.example.musify.userdata.dataOr
+import com.example.musify.userdata.tryUpdate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,9 +56,9 @@ fun MutablePreferences.write(settings: Settings) {
 
 /** The settings, kept in a Preferences DataStore. [settings] is null until they have been read once. */
 class SettingsRepository(private val store: DataStore<Preferences>, scope: CoroutineScope) {
-    val settings: StateFlow<Settings?> = store.data.map { it.toSettings() }.stateIn(scope, SharingStarted.Eagerly, null)
+    val settings: StateFlow<Settings?> = store.dataOr(emptyPreferences()).map { it.toSettings() }.stateIn(scope, SharingStarted.Eagerly, null)
 
     suspend fun update(transform: (Settings) -> Settings) {
-        store.edit { it.write(transform(it.toSettings())) }
+        store.tryUpdate { old -> old.toMutablePreferences().apply { write(transform(old.toSettings())) } }
     }
 }

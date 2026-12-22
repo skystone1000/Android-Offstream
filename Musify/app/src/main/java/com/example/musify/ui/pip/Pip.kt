@@ -23,6 +23,9 @@ interface PipHost {
      * and [sourceRect] is where the picture is on screen, for a smooth transition.
      */
     fun update(enabled: Boolean, aspect: Pair<Int, Int>, sourceRect: Rect?)
+
+    /** Call before the app opens a system screen, such as the share sheet. Android 8 to 11 can't tell that from leaving. */
+    fun beforeOwnScreen()
 }
 
 val LocalPipHost = staticCompositionLocalOf<PipHost?> { null }

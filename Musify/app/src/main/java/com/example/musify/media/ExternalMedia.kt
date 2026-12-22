@@ -16,6 +16,9 @@ private val VideoExtensions = setOf("mp4", "m4v", "mkv", "webm", "3gp", "3g2", "
 /** A song or video another app asked Musify to open. It isn't in the library, and Musify may only read it for now. */
 data class ExternalMedia(val uri: String, val mimeType: String?, val displayName: String?)
 
+/** One request to open [media]. A class of its own, so that opening the same file again counts as something new. */
+class OpenRequest(val media: ExternalMedia)
+
 /** Items opened from another app are left out of history, likes, playlists and the saved queue: they can't be opened later. */
 fun isExternalId(id: String): Boolean = id.startsWith(EXTERNAL_PREFIX)
 

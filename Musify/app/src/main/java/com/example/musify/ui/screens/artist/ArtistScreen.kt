@@ -57,7 +57,6 @@ import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
-import kotlinx.coroutines.flow.map
 
 /** 07 Artist: hero art, follow, play, popular tracks, albums and every song. */
 @Composable
@@ -66,7 +65,7 @@ fun ArtistScreen(
     repository: MusicRepository,
     player: PlayerState,
     onBack: () -> Unit,
-    onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit,
+    onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean?) -> Unit,
     onTogglePlay: () -> Unit,
     onOpenCollection: (String) -> Unit,
     following: Boolean = false,
@@ -74,9 +73,9 @@ fun ArtistScreen(
     onOptions: () -> Unit = {},
     onTrackOptions: (Track) -> Unit = {},
 ) {
-    val popular = repository.popularTracks(artist.id)
+    val popular = remember(repository, artist.id) { repository.popularTracks(artist.id) }
     val allTracks = remember(repository, artist.id) { repository.tracksByArtist(artist.id) }
-    val discography = repository.discography(artist.id)
+    val discography = remember(repository, artist.id) { repository.discography(artist.id) }
     var shuffle by rememberSaveable(artist.id) { mutableStateOf(false) }
     val isThisPlaying = player.contextId == artist.id && player.current != null
 
@@ -132,7 +131,7 @@ fun ArtistScreen(
         itemsIndexed(popular, key = { _, t -> t.id }) { i, t ->
             TrackRow(
                 t,
-                onClick = { onPlay(popular, i, false) },
+                onClick = { onPlay(popular, i, null) },
                 subtitle = if (t.plays > 0) t.plays.toInt().counted("play") else t.albumTitle,
                 isCurrent = player.current?.id == t.id,
                 isPlaying = player.isPlaying,
@@ -155,7 +154,7 @@ fun ArtistScreen(
             item { SectionHeader("All songs", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 24.dp, bottom = 4.dp)) }
             itemsIndexed(allTracks, key = { _, t -> "all-" + t.id }) { i, t ->
                 TrackRow(
-                    t, onClick = { onPlay(allTracks, i, false) }, subtitle = t.albumTitle,
+                    t, onClick = { onPlay(allTracks, i, null) }, subtitle = t.albumTitle,
                     isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
                     onMore = { onTrackOptions(t) },
                 )

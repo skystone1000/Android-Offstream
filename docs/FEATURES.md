@@ -11,8 +11,8 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 
 ## Access to your media (onboarding)
 - **What it does:** on the first start, asks for access to the music and videos on the phone. After access was turned
-  down for good, the button opens the system settings instead. With only some videos allowed (Android 14+) the app
-  opens, and banners on Home and Videos offer to allow more.
+  down for good, the button opens the system settings instead. With only part of the access the app opens
+  too: a banner on Home offers to allow music, and one on Videos to allow videos or, when only some were picked (Android 14+), to pick more.
 - **How it works:** `mediaAccess()` turns the granted permissions into `Full`, `AudioOnly`, `VideoOnly`,
   `PartialVideo` or `None`. `MusifyApp` shows `OnboardingScreen` for `None`. Access is checked again each time the app comes to the front.
 - **Files:** `media/MediaAccess.kt`, `ui/screens/onboarding/OnboardingScreen.kt`, `ui/components/Banner.kt`.
@@ -64,14 +64,14 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 ## Playback in the background
 - **What it does:** music keeps playing with the app closed, with a media notification, lock-screen controls and
   headset buttons. It pauses for calls and when headphones are unplugged. A file that can't be played is skipped with
-  a message. Opening the app again brings back the last queue, paused where it was; a headset's play button resumes it
+  a message. Opening the app again brings back the last queue, paused where it was and in the same shuffled order; a headset's play button resumes it
   without opening the app.
 - **How it works:** `PlaybackService` owns the player. The mini player and player screens are driven by `PlayerViewModel` through a `MediaController`.
 - **Files:** `playback/`, `player/PlayerViewModel.kt`, `ui/components/Shell.kt` (`MiniPlayer`).
 
 ## Now Playing
 - **What it does:** artwork, title, artist (tap to open), like, seek bar, shuffle, previous, play, next, repeat, and
-  the queue. `…` has the sleep timer (15 to 60 minutes, or end of track), the speed (0.5× to 2×), the phone's
+  the queue. Shuffle stays on when you play something else. `…` has the sleep timer (15 to 60 minutes, or end of track), the speed (0.5× to 2×), the phone's
   equalizer if it has one, and the song options.
 - **Files:** `ui/screens/player/NowPlayingScreen.kt`, `ui/components/Sheets.kt` (`PlayerSheet`).
 

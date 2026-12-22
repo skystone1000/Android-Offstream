@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -23,14 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.PreviewData
 import com.example.musify.data.model.Video
-import com.example.musify.data.model.watched
 import com.example.musify.data.model.folderName
+import com.example.musify.data.model.watched
 import com.example.musify.media.MediaAccess
 import com.example.musify.ui.components.Banner
 import com.example.musify.ui.components.FilterChipRow
@@ -44,7 +42,6 @@ import com.example.musify.ui.components.next
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
-import kotlinx.coroutines.flow.map
 
 private enum class VideoSort(val label: String) { DateAdded("Date added"), Name("Name"), Duration("Duration"), Size("Size") }
 

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -50,11 +49,11 @@ import com.example.musify.ui.theme.shade
 
 /**
  * SeekBar: a thin track whose thumb grows while dragged, with elapsed and remaining time under it.
- * Tap or drag to seek; TalkBack users can set the position with the volume keys / swipe.
+ * [positionMs] is read in here only, so playing doesn't redraw the screen around it. Tap or drag to seek; TalkBack users can set the position with the volume keys / swipe.
  */
 @Composable
 fun MusifySeekBar(
-    positionMs: Long,
+    positionMs: () -> Long,
     durationMs: Long,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -66,7 +65,7 @@ fun MusifySeekBar(
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val duration by rememberUpdatedState(durationMs)
     val seek by rememberUpdatedState(onSeek)
-    val fraction = dragFraction ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val fraction = dragFraction ?: if (durationMs > 0) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val shownPosition = (fraction * durationMs).toLong()
 
     Column(modifier) {
@@ -153,7 +152,7 @@ fun TransportControls(
 private fun PlayerControlsPreview() = MusifyTheme {
     Surface(color = MusifyColors.Ember.shade(0.55f)) {
         Column(Modifier.padding(16.dp)) {
-            MusifySeekBar(86_000, 227_000, {})
+            MusifySeekBar({ 86_000 }, 227_000, {})
             TransportControls(true, true, RepeatMode.Off, {}, {}, {}, {}, {})
         }
     }

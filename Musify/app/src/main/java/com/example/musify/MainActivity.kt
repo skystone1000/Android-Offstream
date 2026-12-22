@@ -15,20 +15,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.musify.media.ExternalMedia
+import com.example.musify.media.OpenRequest
 import com.example.musify.media.externalMedia
 import com.example.musify.ui.pip.LocalPipHost
 import com.example.musify.ui.pip.PipHost
 import com.example.musify.ui.theme.MusifyTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 
 /** The single activity: edge-to-edge, everything else is Compose. It is also the picture-in-picture window. */
 class MainActivity : ComponentActivity(), PipHost {
     private var pipOnLeave = false
+    private var openingOwnScreen = false
 
     /** The file another app asked to play, until its player is closed. */
-    private val opened = MutableStateFlow<ExternalMedia?>(null)
+    private val opened = MutableStateFlow<OpenRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Musify is dark-only: light status and navigation bar icons on every screen.
@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity(), PipHost {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) opened.value = intent.externalMedia()
+        if (savedInstanceState == null) opened.value = intent.externalMedia()?.let(::OpenRequest)
         setContent {
             CompositionLocalProvider(LocalPipHost provides this) {
                 MusifyTheme { MusifyApp((application as MusifyApplication).container, opened.collectAsStateWithLifecycle().value, onOpenedClosed = { opened.value = null }) }
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity(), PipHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.externalMedia()?.let { opened.value = it }
+        intent.externalMedia()?.let { opened.value = OpenRequest(it) }
     }
 
     override val supported by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
@@ -69,9 +69,17 @@ class MainActivity : ComponentActivity(), PipHost {
         )
     }
 
+    override fun beforeOwnScreen() { openingOwnScreen = true }
+
+    override fun onResume() {
+        super.onResume()
+        openingOwnScreen = false
+    }
+
     /** Android 12 and up enter by themselves (setAutoEnterEnabled). */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        if (openingOwnScreen) return
         if (pipOnLeave && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enterPictureInPictureMode()
     }
 }

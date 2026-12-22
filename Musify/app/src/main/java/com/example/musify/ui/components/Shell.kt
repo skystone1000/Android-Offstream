@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -61,7 +60,7 @@ val ShellBottomClearance = 168.dp
 fun MiniPlayer(
     track: Track,
     isPlaying: Boolean,
-    progress: Float,
+    progress: () -> Float,
     onClick: () -> Unit,
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
@@ -96,7 +95,7 @@ fun MiniPlayer(
             Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).padding(horizontal = 8.dp)) {
                 val y = size.height / 2
                 drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
-                drawLine(MusifyColors.Text, Offset(0f, y), Offset(size.width * progress, y), size.height, StrokeCap.Round)
+                drawLine(MusifyColors.Text, Offset(0f, y), Offset(size.width * progress(), y), size.height, StrokeCap.Round)
             }
         }
     }
@@ -151,7 +150,7 @@ private fun ShellPreview() = MusifyTheme {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MiniPlayer(
                 Track("t", "Neon Tides", listOf("a"), "Halcyon Drive", "c", MusifyColors.Ember, 227_000),
-                isPlaying = true, progress = 0.38f, onClick = {}, onTogglePlay = {},
+                isPlaying = true, progress = { 0.38f }, onClick = {}, onTogglePlay = {},
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
             MusifyBottomBar(Tab.Home, {})

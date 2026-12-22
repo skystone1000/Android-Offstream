@@ -1,8 +1,5 @@
 package com.example.musify.media
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.getValue
 import com.example.musify.data.SearchResults
 import com.example.musify.data.model.Artist
 import com.example.musify.data.model.CollectionType
@@ -12,7 +9,6 @@ import com.example.musify.data.model.Video
 import com.example.musify.data.model.asTrack
 import com.example.musify.data.model.folderName
 import com.example.musify.data.model.paletteColor
-import kotlinx.coroutines.flow.map
 
 const val UNKNOWN_ARTIST = "Unknown artist"
 const val UNKNOWN_ALBUM = "Unknown album"

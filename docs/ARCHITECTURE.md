@@ -31,13 +31,16 @@ flowchart TD
     subgraph Data["AppContainer"]
         Lib["LocalMediaLibrary"] --> MS["MediaStoreScanner"]
         UD["UserDataRepository<br/>userdata.json"]
+        SR["SessionRepository<br/>queue.json, place.json"]
+        Repo["LocalMusicRepository<br/>(MediaIndex + UserData)"]
         Set["SettingsRepository"]
         Art["ArtworkLoader"]
     end
-    App --> Repo["LocalMusicRepository<br/>(MediaIndex + UserData)"]
+    App --> Repo
     Repo --> Lib
     Repo --> UD
     PS --> UD
+    PS --> SR
     PVM --> UD
     MS --> Media[("Android MediaStore")]
 ```
@@ -56,8 +59,8 @@ without Android types, and have unit tests. The Android classes around them are 
 ## 2. Major components
 
 ### AppContainer (`AppContainer.kt`)
-Made once by `MusifyApplication` and shared by the UI and the service: `settings`, `userData`, `library` and
-`artwork`, plus the coroutine scope they run in. There is no dependency injection framework.
+Made once by `MusifyApplication` and shared by the UI and the service: `settings`, `userData`, `session` (the last
+queue), `library`, `artwork` and `repository`, plus the coroutine scope they run in. There is no dependency injection framework.
 
 ### Media on the phone (`media/`)
 - `MediaAccess.kt` has the permission rules per Android version (`requiredPermissions`, `mediaAccess`,
@@ -68,6 +71,7 @@ Made once by `MusifyApplication` and shared by the UI and the service: `settings
   files without tags readable names.
 - `LocalMediaLibrary` runs the scans one at a time, scans again when MediaStore changes (debounced by 1 s), rebuilds
   the index when the settings change, and exposes `index` (null until the first scan is done), `scanning` and `allFolders`.
+  When a scan fails, it keeps the rows from the one before.
 - `ArtworkLoader` loads cover art and video frames off the main thread, with a memory cache and at most a few loads at once.
 - `ExternalMedia.kt` describes a file another app asked Musify to open.
 
@@ -76,14 +80,18 @@ Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar�
 
 ### The repository (`data/`)
 `MusicRepository` is the read interface the screens use. `LocalMusicRepository(index, userData)` implements it, is
-immutable, and is made anew when either part changes. Ids in playlists and likes that aren't in the index are
+immutable, and `AppContainer.repository` makes a new one off the main thread when either part changes. Ids in playlists and likes that aren't in the index are
 skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 
 ### User data (`userdata/`) and settings (`settings/`)
-- `UserData` holds likes, saved albums and artists, playlists, play counts, recent collections, video positions and
-  the last queue. `UserDataOps.kt` has one pure function per change (`toggleLike`, `addToPlaylist`, `forget`, …).
+- `UserData` holds likes, saved albums and artists, playlists, play counts, recent collections and video positions.
+  `UserDataOps.kt` has one pure function per change (`toggleLike`, `addToPlaylist`, `forget`, …).
   `UserDataRepository` keeps it in a typed DataStore as JSON (`files/datastore/userdata.json`). A file that can't be
-  read is replaced with an empty one.
+  parsed is replaced with an empty one.
+- The last queue is kept by `playback/SessionRepository.kt` in `queue.json`, which is written only when the queue changes, and
+  `place.json`, which holds the position in it.
+- `Stores.kt` has the shared JSON serializer and error handling. Failed reads are tried again, and a failed save is
+  reported instead of crashing: creating a playlist then shows a message.
 - `Settings` is kept in a Preferences DataStore: background video mode, resume videos, hide short audio, hidden
   folders, and whether the media permission was ever denied.
 - Backup and device transfer are off (`res/xml/data_extraction_rules.xml`), because media ids mean other files on another phone.
@@ -96,7 +104,7 @@ A Media3 `MediaSessionService` that owns the app's **one** `ExoPlayer`, for song
 - **The video track is off by default.** Only the video screen turns it on, so a video in the background plays its sound without decoding pictures.
 - **Errors:** an unplayable item is skipped and a message is sent to the UI as a custom session command. After 3 failures in a row it stops (`ErrorPolicy`).
 - **History:** counts a play once 30 s or half of a song was heard (`PlayTimeTracker`, `countsAsPlay`), and saves a video's position every 5 s.
-- **Last queue:** saved when the queue changes, on pause, and every 30 s. `onPlaybackResumption` uses it, so a headset's play button works after the app was closed.
+- **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button works after the app was closed.
 - **Sleep timer** (minutes or end of track), and the broadcasts that let the system equalizer find the player.
 
 Other files: `MediaItems.kt` maps between `Track`, `StoredItem` and `MediaItem` and turns a `PlayerSnapshot` into
@@ -105,9 +113,9 @@ Other files: `MediaItems.kt` maps between `Track`, `StoredItem` and `MediaItem` 
 
 ### PlayerViewModel (`player/PlayerViewModel.kt`)
 The UI's side of the player: a `MediaController` for the service, exposed as `StateFlow<PlayerState>` (queue, up next
-in play order, position, shuffle, repeat, speed, where playback started from, sleep timer, likes, last error). Every
-player event rebuilds the state, and a ticker updates the position every 500 ms while playing. Commands sent before
-the controller has connected wait until it has. On the first connection it restores the last queue, paused.
+in play order, shuffle, repeat, speed, where playback started from, sleep timer, likes, last error). Every player event
+rebuilds the state. The position is a flow of its own (`positionMs`), updated every 500 ms while playing, so that only the seek bar,
+the mini player's progress line and similar pieces redraw. Commands run in order, and wait until the controller has connected. On the first connection it restores the last queue, paused.
 
 ### MusifyApp (`MusifyApp.kt`)
 - **Gate:** `OnboardingScreen` until Musify may read audio or video, unless a file from another app is open.
@@ -134,7 +142,7 @@ State flows down and events flow up. `MusifyApp` and `MusifySheets` turn events 
 ### From the phone to the screen
 1. `LocalMediaLibrary.start()` runs once access is granted. The scanner reads MediaStore into rows.
 2. `MediaIndex.build` makes the index on a background thread, and `index` emits it.
-3. `MusifyApp` combines it with `UserData` in a `LocalMusicRepository`, and the screens recompose.
+3. `AppContainer.repository` combines it with `UserData` in a `LocalMusicRepository`, and the screens recompose.
 
 ### Playing a song
 1. A screen calls `onPlayTracks(tracks, i)`, and `MusifyApp` calls `playerViewModel.play(...)` with a label, a title and the collection's id.
@@ -169,7 +177,7 @@ Versions come from `Musify/gradle/libs.versions.toml`.
 | Lifecycle | 2.11.0 | `viewModel()`, lifecycle-aware state |
 | Media3 (`exoplayer`, `session`, `ui`) | 1.11.1 | Playback, the media session and notification, `PlayerView` |
 | DataStore (typed and preferences) | 1.3.0 | User data and settings |
-| kotlinx-serialization-json | 1.9.0 | The user data file |
+| kotlinx-serialization-json | 1.9.0 | The user data and last queue files |
 | kotlinx-coroutines | 1.10.2 | Scans, tickers, flows |
 | JUnit 4, coroutines-test | 4.13.2, 1.10.2 | Unit tests |
 

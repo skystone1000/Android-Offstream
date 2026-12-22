@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,8 +59,16 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.Spacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private enum class ResultFilter(val label: String) { Top("Top"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Playlists("Playlists"), Videos("Videos") }
+
+private const val SEARCH_PAUSE_MS = 150L
+
+/** How many of each kind the Top filter shows. */
+private const val TOP_LIMIT = 5
 
 /** 04 Search results: live query, filter chips, top result and lists. */
 @Composable
@@ -78,7 +87,10 @@ fun SearchResultsScreen(
     val input = rememberTextFieldState(initialQuery)
     val query = input.text.toString()
     var filter by rememberSaveable { mutableStateOf(ResultFilter.Top) }
-    val results = remember(repository, query) { repository.search(query) }
+    val results by produceState(remember { repository.search(initialQuery) }, repository, query) {
+        if (query.trim() != value.query) delay(SEARCH_PAUSE_MS) // Wait for a pause in typing.
+        value = withContext(Dispatchers.Default) { repository.search(query) }
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (initialQuery.isEmpty()) focus.requestFocus() }
 
@@ -105,10 +117,12 @@ fun SearchResultsScreen(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) {
             when {
                 query.isBlank() -> item { EmptyHint("Find it on your phone", "Search for songs, artists, albums and videos.") }
+                results.query.isEmpty() -> Unit // The first search is still on its way.
                 results.isEmpty -> item { EmptyHint("No results for “${results.query}”", "Check the spelling, or try fewer words.") }
                 else -> {
                     val top = results.topArtist
                     val showAll = filter == ResultFilter.Top
+                    val shown = if (showAll) results.top(TOP_LIMIT) else results
                     if (showAll && top != null) {
                         item { SectionHeader("Top result", Modifier.padding(horizontal = Spacing.screen), large = false) }
                         item {
@@ -117,7 +131,7 @@ fun SearchResultsScreen(
                     }
                     if ((showAll || filter == ResultFilter.Songs) && results.tracks.isNotEmpty()) {
                         if (showAll) item { SectionHeader("Songs", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 8.dp, bottom = 4.dp), large = false) }
-                        val tracks = if (showAll) results.tracks.take(5) else results.tracks
+                        val tracks = shown.tracks
                         items(tracks.size, key = { "t" + tracks[it].id }) { i ->
                             val t = tracks[i]
                             TrackRow(
@@ -130,12 +144,12 @@ fun SearchResultsScreen(
                     }
                     if ((showAll || filter == ResultFilter.Artists) && results.artists.isNotEmpty()) {
                         if (showAll) item { SectionHeader("Artists", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
-                        items(results.artists, key = { "a" + it.id }) { a ->
+                        items(shown.artists, key = { "a" + it.id }) { a ->
                             LibraryRow(a.name, "Artist", a.color, { onOpenArtist(a.id) }, circle = true, artworkUri = a.artworkUri)
                         }
                     }
                     val collections = when (filter) {
-                        ResultFilter.Top -> results.albums + results.playlists
+                        ResultFilter.Top -> shown.albums + shown.playlists
                         ResultFilter.Albums -> results.albums
                         ResultFilter.Playlists -> results.playlists
                         else -> emptyList()
@@ -148,8 +162,7 @@ fun SearchResultsScreen(
                     }
                     if ((showAll || filter == ResultFilter.Videos) && results.videos.isNotEmpty()) {
                         if (showAll) item { SectionHeader("Videos", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp), large = false) }
-                        val videos = if (showAll) results.videos.take(5) else results.videos
-                        items(videos, key = { "v" + it.id }) { v ->
+                        items(shown.videos, key = { "v" + it.id }) { v ->
                             VideoRow(v, { onPlayVideo(v) }, onMore = onTrackOptions?.let { { it(v.asTrack()) } })
                         }
                     }

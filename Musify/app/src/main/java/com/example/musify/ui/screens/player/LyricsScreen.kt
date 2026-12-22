@@ -42,7 +42,6 @@ import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.shade
-import kotlinx.coroutines.flow.first
 
 private val Upcoming = Color(0xFF2A0D05)
 
@@ -50,6 +49,7 @@ private val Upcoming = Color(0xFF2A0D05)
 @Composable
 fun LyricsScreen(
     state: PlayerState,
+    positionMs: () -> Long,
     lyrics: List<LyricLine>,
     actions: PlayerActions,
     onClose: () -> Unit,
@@ -57,7 +57,7 @@ fun LyricsScreen(
     val track = state.current
     val background = (track?.color ?: MusifyColors.Ember).shade(0.18f)
     val timed = lyrics.fittedTo(state.durationMs)
-    val current = currentLineIndex(timed, state.positionMs)
+    val current = currentLineIndex(timed, positionMs())
     val listState = rememberLazyListState()
     LaunchedEffect(current) { if (current > 1) listState.animateScrollToItem(current - 1) }
 
@@ -99,7 +99,7 @@ fun LyricsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             MusifySeekBar(
-                state.positionMs, state.durationMs, actions.seekTo, Modifier.fillMaxWidth(),
+                positionMs, state.durationMs, actions.seekTo, Modifier.fillMaxWidth(),
                 activeColor = Color.White, inactiveColor = Color.White.copy(alpha = 0.3f), timeColor = Color(0xFFFBE3DA),
             )
             PlayButton(state.isPlaying, actions.togglePlay, size = 56.dp, containerColor = Color.White, contentColor = MusifyColors.Background)
@@ -111,5 +111,5 @@ fun LyricsScreen(
 @Composable
 private fun LyricsPreview() = MusifyTheme {
     val t = PreviewData.repository.allTracks.first()
-    LyricsScreen(PlayerState(queue = listOf(t), index = 0, positionMs = 26_000, durationMs = 227_000), PreviewData.lyrics, PlayerActions(), {})
+    LyricsScreen(PlayerState(queue = listOf(t), index = 0, durationMs = 227_000), { 26_000 }, PreviewData.lyrics, PlayerActions(), {})
 }

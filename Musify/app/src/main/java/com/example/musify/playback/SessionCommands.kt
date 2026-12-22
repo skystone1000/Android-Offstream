@@ -16,6 +16,10 @@ object MusifyCommands {
     val ERROR = SessionCommand("musify.ERROR", Bundle.EMPTY)
     const val ERROR_TITLE = "title"
 
+    /** App to service: play the queue it is bringing back in this [ORDER], the one it was shuffled in last time. */
+    val SHUFFLE_ORDER = SessionCommand("musify.SHUFFLE_ORDER", Bundle.EMPTY)
+    const val ORDER = "order"
+
     // Session extras. SLEEP_MINUTES is there too, for the option that is on.
     const val SLEEP_ENDS_AT = "sleepEndsAtMs"
     const val AUDIO_SESSION_ID = "audioSessionId"

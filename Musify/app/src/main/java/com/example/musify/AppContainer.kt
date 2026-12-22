@@ -1,23 +1,35 @@
 package com.example.musify
 
 import android.app.Application
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.example.musify.data.LocalMusicRepository
 import com.example.musify.media.ArtworkLoader
 import com.example.musify.media.LocalMediaLibrary
 import com.example.musify.media.MediaStoreScanner
+import com.example.musify.playback.SessionRepository
 import com.example.musify.settings.SettingsRepository
-import com.example.musify.userdata.UserData
+import com.example.musify.userdata.JsonSerializer
+import com.example.musify.userdata.StoredPlace
+import com.example.musify.userdata.StoredQueue
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.UserDataSerializer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** The app's long-lived objects, made once per process and shared by the UI and the playback service. */
 class AppContainer(app: Application) {
@@ -30,8 +42,11 @@ class AppContainer(app: Application) {
         scope,
     )
 
-    val userData = UserDataRepository(
-        DataStoreFactory.create(UserDataSerializer, ReplaceFileCorruptionHandler { UserData() }) { app.dataStoreFile("userdata.json") },
+    val userData = UserDataRepository(app.jsonStore("userdata.json", UserDataSerializer), scope)
+
+    val session = SessionRepository(
+        app.jsonStore("queue.json", JsonSerializer(StoredQueue.serializer(), StoredQueue())),
+        app.jsonStore("place.json", JsonSerializer(StoredPlace.serializer(), StoredPlace())),
         scope,
     )
 
@@ -40,4 +55,16 @@ class AppContainer(app: Application) {
     )
 
     val artwork = ArtworkLoader(app)
+
+    /** The library combined with what the user did with it, made off the main thread. Null until both have been read. */
+    val repository: StateFlow<LocalMusicRepository?> = combine(
+        library.index.filterNotNull(),
+        // These change every few seconds during a video, and nothing in the repository depends on them.
+        userData.data.filterNotNull().map { it.copy(videoPositions = emptyMap()) }.distinctUntilChanged(),
+    ) { index, user -> LocalMusicRepository(index, user).apply { prepare() } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 }
+
+private fun <T> Application.jsonStore(name: String, serializer: JsonSerializer<T>): DataStore<T> =
+    DataStoreFactory.create(serializer, ReplaceFileCorruptionHandler { serializer.defaultValue }) { dataStoreFile(name) }

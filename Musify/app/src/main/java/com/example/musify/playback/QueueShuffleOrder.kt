@@ -37,6 +37,12 @@ class QueueShuffleOrder private constructor(
         return with((if (index in order.indices) listOf(index) + (shuffled - index) else shuffled).toIntArray())
     }
 
+    /** Item indices in play order, to save with the queue. */
+    val playOrder: List<Int> get() = order.asList()
+
+    /** This queue in a saved play order, or null when [saved] belongs to another queue. */
+    fun withPlayOrder(saved: List<Int>): QueueShuffleOrder? = if (saved.sorted() == order.indices.toList()) with(saved.toIntArray()) else null
+
     override fun getLength() = order.size
     override fun getNextIndex(index: Int) = order.getOrElse(positions[index] + 1) { C.INDEX_UNSET }
     override fun getPreviousIndex(index: Int) = order.getOrElse(positions[index] - 1) { C.INDEX_UNSET }

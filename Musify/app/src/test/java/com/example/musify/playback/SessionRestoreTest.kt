@@ -28,6 +28,18 @@ class SessionRestoreTest {
 
     @Test fun currentAndAfterRemoved_movesToPreviousSurvivor() = assertEquals(listOf("a", "b") to 1, session("a", "b", "c", "d", index = 2).restore("a", "b"))
 
+    @Test fun shuffledOrder_survivesMissingItems() {
+        val shuffled = session("a", "b", "c", "d", index = 2).copy(shuffle = true, shuffleOrder = listOf(2, 0, 3, 1))
+        assertEquals(listOf(2, 0, 3, 1), shuffled.toRestorable { true }!!.shuffleOrder)
+        assertEquals(listOf(1, 2, 0), shuffled.toRestorable { it != "a" }!!.shuffleOrder)
+    }
+
+    @Test fun currentRemovedWhileShuffled_movesToWhatWouldHavePlayedNext() {
+        val shuffled = session("a", "b", "c", "d", index = 0).copy(shuffle = true, shuffleOrder = listOf(0, 3, 1, 2))
+        assertEquals("d", shuffled.toRestorable { it != "a" }!!.let { it.items[it.index].id })
+        assertEquals("c", shuffled.copy(index = 2).toRestorable { it == "c" || it == "b" }!!.let { it.items[it.index].id })
+    }
+
     @Test fun noneExist_returnsNull() = assertNull(session("a", "b", index = 0).restore())
 
     @Test fun indexOutOfRange_isPulledIn() = assertEquals(listOf("a", "b") to 1, session("a", "b", index = 9).restore("a", "b"))

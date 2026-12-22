@@ -5,9 +5,11 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import androidx.annotation.OptIn
 import com.example.musify.data.DemoMedia
 import com.example.musify.settings.Settings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -89,12 +91,17 @@ class LocalMediaLibrary(
     /** Scans, and from now on follows changes. Call again when the user grants more access. */
     fun start() {
         if (!observing) {
-            observing = true
             val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) { changes.tryEmit(Unit) }
             }
-            resolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer)
-            resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
+            try {
+                resolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer)
+                resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
+                observing = true
+            } catch (e: SecurityException) {
+                // Old Android versions may refuse this without the media permission. The next start tries again.
+                Log.w(TAG, "Can't follow changes yet", e)
+            }
         }
         rescan()
     }
@@ -104,13 +111,28 @@ class LocalMediaLibrary(
     private suspend fun scan() {
         _scanning.value = true
         try {
-            rows.value = coroutineScope {
-                val audio = async { scanner.audio() }
-                val video = async { scanner.videos() }
-                Rows(listOf(DemoMedia.audio(packageName)) + audio.await(), listOf(DemoMedia.video(packageName)) + video.await())
+            val demo = Rows(listOf(DemoMedia.audio(packageName)), listOf(DemoMedia.video(packageName)))
+            rows.value = scanOr(rows.value ?: demo) {
+                coroutineScope {
+                    val audio = async { scanner.audio() }
+                    val video = async { scanner.videos() }
+                    Rows(demo.audio + audio.await(), demo.video + video.await())
+                }
             }
         } finally {
             _scanning.value = false
         }
     }
+}
+
+private const val TAG = "LocalMediaLibrary"
+
+/** What [scan] finds, or [previous] when it fails: MediaStore can throw while a memory card is being taken out. */
+internal suspend fun <T> scanOr(previous: T, scan: suspend () -> T): T = try {
+    scan()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Log.w(TAG, "The scan failed", e)
+    previous
 }

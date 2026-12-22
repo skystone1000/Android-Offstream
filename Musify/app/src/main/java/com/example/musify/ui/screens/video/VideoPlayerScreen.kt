@@ -2,6 +2,7 @@ package com.example.musify.ui.screens.video
 
 import android.content.pm.ActivityInfo
 import android.graphics.Rect
+import android.view.OrientationEventListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -88,7 +89,6 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.Spacing
 import com.example.musify.ui.theme.shade
-import kotlinx.coroutines.flow.update
 
 /**
  * 11 Video: the video that is current in the shared queue, with its own controls and gestures, what comes next,
@@ -101,6 +101,7 @@ import kotlinx.coroutines.flow.update
 fun VideoPlayerScreen(
     player: Player?,
     state: PlayerState,
+    positionMs: () -> Long,
     video: Video?,
     moreFromFolder: List<Video>,
     settings: Settings,
@@ -117,6 +118,9 @@ fun VideoPlayerScreen(
     val track = state.current
     val inPip = rememberIsInPipMode()
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    // Full screen was left while the phone was still sideways: stay upright until the phone is, too.
+    var stayUpright by remember { mutableStateOf(false) }
+    if (stayUpright) WhenHeldUpright { stayUpright = false }
     val playback = rememberVideoPlayback(player, state.isPlaying, settings.backgroundVideo)
 
     val leave = {
@@ -128,7 +132,11 @@ fun VideoPlayerScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Background)) {
         val sideways = maxWidth > maxHeight && maxHeight < 480.dp
         val full = fullscreen || sideways
-        FullscreenEffect(full && !inPip, orientation = if (!fullscreen) null else if (playback.isTall) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        FullscreenEffect(full && !inPip, orientation = when {
+            fullscreen -> if (playback.isTall) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            stayUpright -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> null
+        })
         if (!full && !inPip) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to (track?.color ?: MusifyColors.Surface).shade(0.6f), 0.7f to MusifyColors.Background)))
         }
@@ -140,8 +148,12 @@ fun VideoPlayerScreen(
                 }
             }
             VideoArea(
-                player, state, playback, actions, controls = !inPip, fullscreen = full, title = track?.title.orEmpty(), onSpeed,
-                onToggleFullscreen = { if (sideways && !fullscreen) leave() else fullscreen = !fullscreen }, onBack = { if (fullscreen) fullscreen = false else leave() },
+                player, state, positionMs, playback, actions, controls = !inPip, fullscreen = full, title = track?.title.orEmpty(), onSpeed,
+                onToggleFullscreen = {
+                    stayUpright = full && sideways && !playback.isTall
+                    fullscreen = !full
+                },
+                onBack = { if (fullscreen) fullscreen = false else leave() },
                 if (full || inPip) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
             if (!full && !inPip && track != null) {
@@ -253,6 +265,7 @@ private fun rememberVideoPlayback(player: Player?, isPlaying: Boolean, mode: Bac
         }
         playback.tracks = player.currentTracks
         playback.size = player.videoSize
+        playback.muted = player.volume == 0f
         player.addListener(listener)
         lifecycle.addObserver(observer)
         activity?.addOnPictureInPictureModeChangedListener(pipListener)
@@ -260,7 +273,6 @@ private fun rememberVideoPlayback(player: Player?, isPlaying: Boolean, mode: Bac
             player.removeListener(listener)
             lifecycle.removeObserver(observer)
             activity?.removeOnPictureInPictureModeChangedListener(pipListener)
-            if (playback.muted) player.volume = 1f // Muting is for this screen, not for the songs after it.
             showPicture(false)
         }
     }
@@ -277,6 +289,22 @@ private fun rememberVideoPlayback(player: Player?, isPlaying: Boolean, mode: Bac
         onDispose { view.keepScreenOn = false }
     }
     return playback
+}
+
+/** Calls [onUpright] once the phone is held upright. */
+@Composable
+private fun WhenHeldUpright(onUpright: () -> Unit) {
+    val context = LocalContext.current
+    val upright by rememberUpdatedState(onUpright)
+    DisposableEffect(context) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees != ORIENTATION_UNKNOWN && (degrees <= 20 || degrees >= 340)) upright()
+            }
+        }
+        listener.enable()
+        onDispose { listener.disable() }
+    }
 }
 
 /** Hides the system bars while [on], and turns the screen to [orientation] if given. Puts both back afterwards. */

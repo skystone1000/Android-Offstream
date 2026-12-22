@@ -18,7 +18,6 @@ data class UserData(
     /** Saved albums and playlists and followed artists, newest first. */
     val savedIds: List<String> = emptyList(),
     val videoPositions: Map<String, Long> = emptyMap(),
-    val lastSession: StoredSession? = null,
 )
 
 /** [trackIds] may hold video ids, and never holds an id twice. */
@@ -28,8 +27,27 @@ data class StoredPlaylist(val id: String, val name: String, val trackIds: List<S
 @Serializable
 data class StoredItem(val id: String, val uri: String, val title: String, val artist: String, val isVideo: Boolean)
 
-/** The queue as it was when playback last changed, so it can be brought back after the app was closed. */
+/** The last queue. [shuffleOrder]: indices into [items] in play order, or empty while not shuffled. */
 @Serializable
+data class StoredQueue(
+    val items: List<StoredItem> = emptyList(),
+    val contextLabel: String = "",
+    val contextTitle: String = "",
+    val contextId: String? = null,
+    val shuffleOrder: List<Int> = emptyList(),
+)
+
+/** Where in the last queue the player was. */
+@Serializable
+data class StoredPlace(
+    val itemId: String = "",
+    val index: Int = 0,
+    val positionMs: Long = 0,
+    val shuffle: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.Off,
+)
+
+/** [StoredQueue] and [StoredPlace] together: everything it takes to bring the last queue back. */
 data class StoredSession(
     val items: List<StoredItem>,
     val index: Int,
@@ -39,4 +57,5 @@ data class StoredSession(
     val contextId: String?,
     val shuffle: Boolean,
     val repeat: RepeatMode,
+    val shuffleOrder: List<Int> = emptyList(),
 )

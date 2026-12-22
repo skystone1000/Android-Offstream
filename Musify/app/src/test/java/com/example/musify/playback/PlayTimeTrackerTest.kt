@@ -43,4 +43,8 @@ class PlayTimeTrackerTest {
         assertFalse(countsAsPlay(100, 0))
         assertTrue(countsAsPlay(30_000, 0))
     }
+
+    @Test fun videoThatPlayedToItsEnd_startsOver() = assertEquals(0, positionWhenLeft(248_000, finished = true))
+
+    @Test fun videoThatWasSkipped_resumesThere() = assertEquals(48_000, positionWhenLeft(48_000, finished = false))
 }

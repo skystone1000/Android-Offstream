@@ -3,7 +3,6 @@ package com.example.musify.playback
 import com.example.musify.media.isExternalId
 import com.example.musify.userdata.StoredItem
 import com.example.musify.userdata.StoredSession
-import kotlinx.coroutines.flow.map
 
 sealed interface ErrorAction {
     data object SkipToNext : ErrorAction
@@ -43,6 +42,9 @@ class PlayTimeTracker(private val clock: () -> Long) {
 fun countsAsPlay(playedMs: Long, durationMs: Long): Boolean =
     playedMs >= if (durationMs > 0) minOf(30_000, durationMs / 2) else 30_000
 
+/** Where to resume a video the queue moved on from. One that played to its end starts over. */
+fun positionWhenLeft(positionMs: Long, finished: Boolean): Long = if (finished) 0 else positionMs
+
 sealed interface SleepOption {
     data class Minutes(val value: Int) : SleepOption
     data object EndOfTrack : SleepOption
@@ -66,18 +68,24 @@ fun sleepLabel(endsAtMs: Long?, nowMs: Long): String? = when (endsAtMs) {
 }
 
 /** The part of a [StoredSession] that can still be played. */
-data class RestorableQueue(val items: List<StoredItem>, val index: Int, val positionMs: Long)
+data class RestorableQueue(val items: List<StoredItem>, val index: Int, val positionMs: Long, val shuffleOrder: List<Int>)
 
 /**
- * Drops items that no longer exist, or that another app opened. If the current one is gone, the next survivor takes its place (or the last
- * one before it) and starts from the beginning. Null when nothing is left.
+ * Drops items that no longer exist, or that another app opened. If the current one is gone, the next survivor in
+ * play order takes its place (or the last one before it) and starts from the beginning. Null when nothing is left.
  */
 fun StoredSession.toRestorable(exists: (String) -> Boolean): RestorableQueue? {
     if (items.isEmpty()) return null
     val current = index.coerceIn(items.indices)
     val kept = items.map { !isExternalId(it.id) && exists(it.id) }
+    if (kept.all { it }) return RestorableQueue(items, current, positionMs, shuffleOrder)
     val survivors = items.filterIndexed { i, _ -> kept[i] }
     if (survivors.isEmpty()) return null
-    val newIndex = kept.take(current).count { it }.coerceAtMost(survivors.lastIndex)
-    return RestorableQueue(survivors, newIndex, if (kept[current]) positionMs else 0)
+    var next = 0
+    val newIndices = kept.map { if (it) next++ else -1 }
+    val nextShuffled = shuffleOrder.drop(shuffleOrder.indexOf(current).coerceAtLeast(0)).firstOrNull { kept.getOrElse(it) { false } }
+    val newIndex = nextShuffled?.let { newIndices[it] } ?: kept.take(current).count { it }.coerceAtMost(survivors.lastIndex)
+    return RestorableQueue(
+        survivors, newIndex, if (kept[current]) positionMs else 0, shuffleOrder.mapNotNull { i -> newIndices.getOrNull(i)?.takeIf { it >= 0 } },
+    )
 }

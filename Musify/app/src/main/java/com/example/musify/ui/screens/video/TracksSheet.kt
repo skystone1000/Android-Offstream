@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -27,7 +26,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.example.musify.ui.components.MusifySheet
 import com.example.musify.ui.theme.MusifyColors
-import kotlinx.coroutines.flow.map
 
 private class TrackChoice(val group: Tracks.Group, val index: Int, val label: String) {
     val selected get() = group.isTrackSelected(index)

@@ -63,6 +63,12 @@ data class SearchResults(
 ) {
     val isEmpty get() = artists.isEmpty() && tracks.isEmpty() && albums.isEmpty() && playlists.isEmpty() && videos.isEmpty()
 
+    /** The first [limit] of each kind, for the page that shows them all: a long list must not push the others out of sight. */
+    fun top(limit: Int) = copy(
+        artists = artists.take(limit), tracks = tracks.take(limit), albums = albums.take(limit),
+        playlists = playlists.take(limit), videos = videos.take(limit),
+    )
+
     /** The best single match: an artist whose name starts with the query, else the first artist. */
     val topArtist: Artist? get() = artists.firstOrNull { it.name.startsWith(query, ignoreCase = true) } ?: artists.firstOrNull()
 }

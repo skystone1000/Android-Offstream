@@ -6,16 +6,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Artist
-import com.example.musify.data.model.counted
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
+import com.example.musify.data.model.counted
 import com.example.musify.media.isExternalId
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
@@ -31,6 +33,7 @@ import com.example.musify.ui.components.PlaylistNameDialog
 import com.example.musify.ui.components.TrackOptionsSheet
 import com.example.musify.ui.components.contentsOf
 import com.example.musify.ui.components.subtitleOf
+import com.example.musify.ui.pip.LocalPipHost
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.addToPlaylist
 import com.example.musify.userdata.createPlaylist
@@ -38,8 +41,6 @@ import com.example.musify.userdata.deletePlaylist
 import com.example.musify.userdata.removeFromPlaylist
 import com.example.musify.userdata.renamePlaylist
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The sheet or dialog that is open over the current screen. */
@@ -57,6 +58,8 @@ sealed interface AppSheet {
     data class DeletePlaylist(val playlist: MediaCollection) : AppSheet
 }
 
+private const val COULD_NOT_SAVE = "Couldn’t save. Is the phone’s storage full?"
+
 /** Draws [sheet] and wires what the user picks in it to the player, the user's data and the navigator. */
 @Composable
 fun MusifySheets(
@@ -73,6 +76,7 @@ fun MusifySheets(
 ) {
     val scope = rememberCoroutineScope()
     val dismiss = { onSheet(null) }
+    val latest by rememberUpdatedState(repository)
     fun open(route: Route) {
         while (navigator.top.isFullScreen) navigator.pop()
         navigator.push(route)
@@ -90,7 +94,13 @@ fun MusifySheets(
     )
     fun addTo(playlistId: String, name: String, tracks: List<Track>) = scope.launch {
         val added = userData.updateAndGet { addToPlaylist(playlistId, tracks.map { it.id }) }
-        onMessage(if (added == 0) "Already in $name" else "Added to $name")
+        onMessage(
+            when (added) {
+                null -> COULD_NOT_SAVE
+                0 -> "Already in $name"
+                else -> "Added to $name"
+            },
+        )
     }
 
     when (sheet) {
@@ -140,10 +150,11 @@ fun MusifySheets(
         is AppSheet.NewPlaylist -> PlaylistNameDialog("New playlist", "Create", sheet.name, onDismiss = dismiss, onConfirm = { name ->
             scope.launch {
                 val id = userData.updateAndGet { createPlaylist(name, System.currentTimeMillis()) }
-                if (sheet.tracks.isEmpty()) {
+                if (id == null) {
+                    onMessage(COULD_NOT_SAVE)
+                } else if (sheet.tracks.isEmpty()) {
                     // The repository learns of the playlist a moment later, and the page can't open before that.
-                    userData.data.first { data -> data?.playlists.orEmpty().any { it.id == id } }
-                    withFrameNanos {}
+                    snapshotFlow { latest }.first { it.collection(id) != null }
                     open(Route.Collection(id))
                 } else {
                     addTo(id, name.trim().ifEmpty { "the new playlist" }, sheet.tracks)
@@ -168,6 +179,7 @@ fun MusifySheets(
 @Composable
 internal fun rememberEqualizer(audioSessionId: Int): (() -> Unit)? {
     val context = LocalContext.current
+    val pip = LocalPipHost.current
     // The panel only accepts callers that ask for a result.
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val intent = remember(audioSessionId) {
@@ -177,5 +189,5 @@ internal fun rememberEqualizer(audioSessionId: Int): (() -> Unit)? {
             .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
     }
     val available = remember(intent) { audioSessionId > 0 && context.packageManager.queryIntentActivities(intent, 0).isNotEmpty() }
-    return if (available) { { launcher.launch(intent) } } else null
+    return if (available) { { pip?.beforeOwnScreen(); launcher.launch(intent) } } else null
 }

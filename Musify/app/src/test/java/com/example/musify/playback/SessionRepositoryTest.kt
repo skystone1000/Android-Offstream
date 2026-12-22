@@ -1,0 +1,91 @@
+package com.example.musify.playback
+
+import androidx.datastore.core.DataStore
+import com.example.musify.player.RepeatMode
+import com.example.musify.userdata.StoredItem
+import com.example.musify.userdata.StoredPlace
+import com.example.musify.userdata.StoredQueue
+import com.example.musify.userdata.StoredSession
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SessionRepositoryTest {
+    private class MemoryStore<T>(initial: T) : DataStore<T> {
+        var writes = 0
+        var broken = false
+        override val data = MutableStateFlow(initial)
+        override suspend fun updateData(transform: suspend (t: T) -> T): T {
+            if (broken) throw IOException("No space left on device")
+            writes++
+            return transform(data.value).also { data.value = it }
+        }
+    }
+
+    private val queue = MemoryStore(StoredQueue())
+    private val place = MemoryStore(StoredPlace())
+
+    /** A new one stands for the app being started again. */
+    private fun TestScope.repository() = SessionRepository(queue, place, TestScope(UnconfinedTestDispatcher(testScheduler)))
+
+    private fun session(vararg ids: String, index: Int = 0, positionMs: Long = 0, order: List<Int> = emptyList()) = StoredSession(
+        ids.map { StoredItem(it, "content://$it", it, "", false) }, index, positionMs, "Playing from album", "Blue Hour", "al1",
+        shuffle = order.isNotEmpty(), repeat = RepeatMode.All, shuffleOrder = order,
+    )
+
+    @Test fun savedQueue_comesBackTheSame() = runTest {
+        val saved = session("a", "b", "c", index = 1, positionMs = 9_000, order = listOf(2, 1, 0))
+        repository().save(saved)
+        assertEquals(saved, repository().load())
+    }
+
+    @Test fun nothingSaved_loadsNull() = runTest { assertNull(repository().load()) }
+
+    @Test fun closingWithoutHavingLoadedAnything_keepsTheSavedQueue() = runTest {
+        repository().save(session("a", "b"))
+        repository().save(session())
+        assertEquals(listOf("a", "b"), repository().load()!!.items.map { it.id })
+    }
+
+    @Test fun emptyingTheQueue_forgetsIt() = runTest {
+        repository().apply { save(session("a")); save(session()) }
+        assertNull(repository().load())
+    }
+
+    @Test fun songFromAnotherApp_leavesTheSavedQueueAlone() = runTest {
+        repository().apply { save(session("a", "b", index = 1)); save(session("ext:1")); save(session()) }
+        assertEquals(session("a", "b", index = 1), repository().load())
+    }
+
+    @Test fun videoFromAnotherApp_isLeftOut() = runTest {
+        repository().save(session("a", "ext:1", "b", index = 2, positionMs = 5))
+        assertEquals(session("a", "b", index = 1, positionMs = 5), repository().load())
+    }
+
+    @Test fun queueIsWrittenOnlyWhenItChanges() = runTest {
+        repository().apply { repeat(5) { save(session("a", "b", index = 1, positionMs = it * 1_000L)) } }
+        assertEquals(1, queue.writes)
+        assertEquals(4_000, repository().load()!!.positionMs)
+    }
+
+    /** The two files are written one after the other, and the app can be closed in between. */
+    @Test fun placeOfAnotherQueue_findsTheSongOrStartsOver() = runTest {
+        queue.data.value = StoredQueue(session("a", "b", "c").items)
+        place.data.value = StoredPlace("c", index = 0, positionMs = 7)
+        assertEquals(2 to 7L, repository().load()!!.let { it.index to it.positionMs })
+        place.data.value = StoredPlace("gone", index = 1, positionMs = 7)
+        assertEquals(0 to 0L, repository().load()!!.let { it.index to it.positionMs })
+    }
+
+    @Test fun fullStorage_doesNotCrash() = runTest {
+        queue.broken = true
+        place.broken = true
+        repository().save(session("a"))
+        assertNull(repository().load())
+    }
+}

@@ -44,7 +44,6 @@ import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
-import kotlinx.coroutines.flow.first
 
 /** What the Settings screen knows about the library. */
 data class LibrarySummary(val songs: Int, val videos: Int, val folders: List<FolderSummary>, val scanning: Boolean)

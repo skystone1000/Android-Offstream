@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toAndroidRectF
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -109,7 +110,7 @@ private sealed interface Feedback {
 @OptIn(UnstableApi::class)
 @Composable
 internal fun VideoArea(
-    player: Player?, state: PlayerState, playback: VideoPlayback, actions: PlayerActions,
+    player: Player?, state: PlayerState, positionMs: () -> Long, playback: VideoPlayback, actions: PlayerActions,
     controls: Boolean, fullscreen: Boolean, title: String, onSpeed: (Float) -> Unit,
     onToggleFullscreen: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
 ) {
@@ -117,12 +118,15 @@ internal fun VideoArea(
     var visible by remember { mutableStateOf(true) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var sheet by remember { mutableStateOf<String?>(null) }
+    /** A finger is on the picture or its controls, for example dragging the seek bar. */
+    var touching by remember { mutableStateOf(false) }
     val current by rememberUpdatedState(state)
+    val position by rememberUpdatedState(positionMs)
 
     val timeout = LocalAccessibilityManager.current
         ?.calculateRecommendedTimeoutMillis(HIDE_CONTROLS_MS, containsIcons = true, containsText = true, containsControls = true) ?: HIDE_CONTROLS_MS
-    LaunchedEffect(state.isPlaying, visible, sheet, state.positionMs / 1000 == 0L) {
-        if (state.isPlaying && visible && sheet == null) {
+    LaunchedEffect(state.isPlaying, visible, sheet, touching, state.current?.id) {
+        if (state.isPlaying && visible && sheet == null && !touching) {
             delay(timeout)
             visible = false
         }
@@ -135,11 +139,15 @@ internal fun VideoArea(
     }
     fun skip(by: Long) {
         val end = current.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
-        actions.seekTo((current.positionMs + by).coerceIn(0, end))
+        actions.seekTo((position() + by).coerceIn(0, end))
     }
 
     val levels = rememberLevels()
     val gestures = if (!controls) Modifier else Modifier
+        .pointerInput(Unit) {
+            // Only watches, before anyone handles the touch, so the controls stay for as long as they are used.
+            awaitPointerEventScope { while (true) touching = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } }
+        }
         .pointerInput(Unit) {
             detectTapGestures(
                 onTap = { visible = !visible },
@@ -181,7 +189,7 @@ internal fun VideoArea(
         if (controls) {
             AnimatedVisibility(visible || !state.isPlaying, enter = fadeIn(), exit = fadeOut()) {
                 Controls(
-                    state, playback, actions, fullscreen, title, fit,
+                    state, positionMs, playback, actions, fullscreen, title, fit,
                     onFit = { fit = fit.next(); feedback = Feedback.Skip(fit.label) }, onSkip = ::skip,
                     onMute = { player?.volume = if (playback.muted) 1f else 0f },
                     onSpeedSheet = { sheet = "speed" }, onTracksSheet = { sheet = "tracks" }.takeIf { playback.tracks.hasChoices() },
@@ -206,7 +214,7 @@ internal fun VideoArea(
 
 @Composable
 private fun Controls(
-    state: PlayerState, playback: VideoPlayback, actions: PlayerActions, fullscreen: Boolean, title: String, fit: Fit,
+    state: PlayerState, positionMs: () -> Long, playback: VideoPlayback, actions: PlayerActions, fullscreen: Boolean, title: String, fit: Fit,
     onFit: () -> Unit, onSkip: (Long) -> Unit, onMute: () -> Unit, onSpeedSheet: () -> Unit, onTracksSheet: (() -> Unit)?,
     onToggleFullscreen: () -> Unit, onBack: () -> Unit,
 ) = Box(
@@ -231,9 +239,9 @@ private fun Controls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("${state.positionMs.formatDuration()} / ${state.durationMs.formatDuration()}", style = MaterialTheme.typography.labelSmall, color = Color.White)
+        Elapsed(positionMs, state.durationMs)
         MusifySeekBar(
-            state.positionMs, state.durationMs, actions.seekTo, Modifier.weight(1f),
+            positionMs, state.durationMs, actions.seekTo, Modifier.weight(1f),
             activeColor = MusifyColors.Accent, inactiveColor = Color.White.copy(alpha = 0.35f), showTimes = false,
         )
         Row {
@@ -248,6 +256,11 @@ private fun Controls(
         }
     }
 }
+
+/** Reads the position in here, so only this text follows it. */
+@Composable
+private fun Elapsed(positionMs: () -> Long, durationMs: Long) =
+    Text("${positionMs().formatDuration()} / ${durationMs.formatDuration()}", style = MaterialTheme.typography.labelSmall, color = Color.White)
 
 @Composable
 private fun LevelBar(level: Feedback.Level, modifier: Modifier = Modifier) = Column(

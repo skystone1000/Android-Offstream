@@ -29,7 +29,8 @@ Android-Spotify-Clone/                 repository root
     ├── gradle/libs.versions.toml      version catalog: every library and plugin version
     ├── gradle/wrapper/                Gradle 9.5.0 wrapper
     ├── gradlew, gradlew.bat
-    ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the bundled demo song and video
+    ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the bundled demo song and video;
+    │                                  make-test-media.sh: songs and videos for testing, into tools/out (not in git)
     └── app/
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
@@ -51,7 +52,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 
 | Path | Responsibility |
 |---|---|
-| `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, library, artwork. |
+| `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, last queue, library, artwork, and the repository made from them. |
 | `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
 | `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, mini player, bottom bar, snackbar. **The only place screens are wired to the player, user data and navigator.** |
 | `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
@@ -67,10 +68,11 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `data/MusicRepository.kt`, `LocalMusicRepository.kt` | The read interface for the screens, and its implementation. |
 | `data/DemoMedia.kt` | The bundled demo song and video. |
 | `data/PreviewData.kt` | Invented content for `@Preview`s only. |
-| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore). |
+| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
 | `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
 | `playback/PlaybackService.kt` | The service that owns the player and the media session. |
 | `playback/PlaybackPolicies.kt` | Rules for errors, counting plays, the sleep timer and restoring the queue. |
+| `playback/SessionRepository.kt` | Saving and loading the last queue. |
 | `playback/VideoQueue.kt`, `QueueShuffleOrder.kt` | Where a tapped video goes in the queue; shuffle that respects "play next". |
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |

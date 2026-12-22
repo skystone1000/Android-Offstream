@@ -58,28 +58,27 @@ val StoredSession.context get() = PlayContext(contextLabel, contextTitle, contex
 
 /** What the player says about itself, without Media3 types, so [toState] can be tested on its own. */
 data class PlayerSnapshot(
-    val items: List<StoredItem> = emptyList(),
+    val queue: List<Track> = emptyList(),
     val currentIndex: Int = -1,
     /** What plays after the current item, in play order. */
     val upNextIndices: List<Int> = emptyList(),
     val isPlaying: Boolean = false,
-    val positionMs: Long = 0,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.Off,
     val speed: Float = 1f,
 )
 
-/** The snapshot as UI state. [resolve] finds a track in the library; the rest falls back to what the item itself says. */
-fun PlayerSnapshot.toState(previous: PlayerState, resolve: (String) -> Track?): PlayerState {
-    val queue = items.map { resolve(it.id) ?: it.toTrack() }
+/** The queue as tracks. [resolve] finds them in the library; the rest falls back to what the item itself says. */
+fun resolveQueue(items: List<StoredItem>, resolve: (String) -> Track?): List<Track> = items.map { resolve(it.id) ?: it.toTrack() }
+
+fun PlayerSnapshot.toState(previous: PlayerState): PlayerState {
     val current = queue.getOrNull(currentIndex)
     return previous.copy(
         queue = queue,
         index = if (current == null) -1 else currentIndex,
         upNext = upNextIndices.mapNotNull { i -> queue.getOrNull(i)?.let { QueuedTrack(i, it) } },
         isPlaying = isPlaying,
-        positionMs = positionMs,
         durationMs = if (durationMs > 0) durationMs else current?.durationMs ?: 0,
         shuffle = shuffle,
         repeat = repeat,

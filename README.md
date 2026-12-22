@@ -9,7 +9,7 @@ It is not affiliated with Spotify and uses none of Spotify's names, logos or art
 
 ## Screenshots
 
-| Welcome | Home | Search | Your Library |
+| Media access | Home | Search | Your Library |
 |:-:|:-:|:-:|:-:|
 | <img src="docs/screenshots/onboarding.png" width="200" alt="Asking for media access"> | <img src="docs/screenshots/home.png" width="200" alt="Home"> | <img src="docs/screenshots/search.png" width="200" alt="Search and browse tiles"> | <img src="docs/screenshots/library.png" width="200" alt="Your Library"> |
 

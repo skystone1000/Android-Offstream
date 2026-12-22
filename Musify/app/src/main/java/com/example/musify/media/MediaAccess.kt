@@ -21,7 +21,6 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import kotlinx.coroutines.launch
 
 // Written out so the rules below are plain Kotlin and run in JVM tests on any SDK.
 const val READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"

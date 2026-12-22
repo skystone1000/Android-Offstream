@@ -54,8 +54,6 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.shade
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /** The callbacks every player screen shares. */
 data class PlayerActions(
@@ -75,6 +73,7 @@ internal val PlayerSecondary = Color(0xFFE9DCD5)
 @Composable
 fun NowPlayingScreen(
     state: PlayerState,
+    positionMs: () -> Long,
     lyrics: List<LyricLine>,
     actions: PlayerActions,
     onClose: () -> Unit,
@@ -133,7 +132,7 @@ fun NowPlayingScreen(
                         activeIcon = Icons.Rounded.Favorite, inactiveTint = MusifyColors.Text, iconSize = 26.dp,
                     )
                 }
-                MusifySeekBar(state.positionMs, state.durationMs, actions.seekTo, Modifier.padding(top = 14.dp), timeColor = PlayerSecondary)
+                MusifySeekBar(positionMs, state.durationMs, actions.seekTo, Modifier.padding(top = 14.dp), timeColor = PlayerSecondary)
                 TransportControls(
                     isPlaying = state.isPlaying, shuffle = state.shuffle, repeat = state.repeat,
                     onTogglePlay = actions.togglePlay, onPrevious = actions.previous, onNext = actions.next,
@@ -147,7 +146,7 @@ fun NowPlayingScreen(
             }
             if (lyrics.isNotEmpty()) LyricsCard(
                 lyrics = lyrics.fittedTo(state.durationMs),
-                positionMs = state.positionMs,
+                positionMs = positionMs,
                 color = track.color.shade(0.18f),
                 onOpen = onOpenLyrics,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
@@ -170,8 +169,8 @@ internal fun PlayerTopBar(label: String, title: String, closeLabel: String, onCl
 }
 
 @Composable
-private fun LyricsCard(lyrics: List<LyricLine>, positionMs: Long, color: Color, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val current = currentLineIndex(lyrics, positionMs).coerceAtLeast(0)
+private fun LyricsCard(lyrics: List<LyricLine>, positionMs: () -> Long, color: Color, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val current = currentLineIndex(lyrics, positionMs()).coerceAtLeast(0)
     Surface(onClick = onOpen, modifier = modifier.fillMaxWidth(), shape = Radii.panel, color = color, contentColor = Color.White) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,8 +190,7 @@ private fun LyricsCard(lyrics: List<LyricLine>, positionMs: Long, color: Color, 
 }
 
 /**
- * Lyric timestamps squeezed to fit a track shorter than the lyrics (the bundled demo audio is a few seconds
- * long); unchanged for a track long enough to hold them.
+ * Lyric timestamps squeezed to fit a track shorter than the lyrics; unchanged for a track long enough to hold them.
  */
 internal fun List<LyricLine>.fittedTo(durationMs: Long): List<LyricLine> {
     val end = (lastOrNull()?.timeMs ?: return this) + 7_000
@@ -209,7 +207,7 @@ internal fun currentLineIndex(lyrics: List<LyricLine>, positionMs: Long): Int = 
 private fun NowPlayingPreview() = MusifyTheme {
     val t = PreviewData.repository.allTracks.first()
     NowPlayingScreen(
-        PlayerState(queue = listOf(t), index = 0, isPlaying = true, positionMs = 86_000, durationMs = 227_000, contextLabel = "Playing from playlist", contextTitle = "Late Night Drive", likedTrackIds = setOf(t.id)),
-        PreviewData.lyrics, PlayerActions(), {}, {}, {}, {}, {},
+        PlayerState(queue = listOf(t), index = 0, isPlaying = true, durationMs = 227_000, contextLabel = "Playing from playlist", contextTitle = "Late Night Drive", likedTrackIds = setOf(t.id)),
+        { 86_000 }, PreviewData.lyrics, PlayerActions(), {}, {}, {}, {}, {},
     )
 }

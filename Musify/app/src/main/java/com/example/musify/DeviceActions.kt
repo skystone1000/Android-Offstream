@@ -16,12 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.example.musify.data.DemoMedia
 import com.example.musify.data.model.Track
 import com.example.musify.media.isExternalId
-import kotlinx.coroutines.launch
+import com.example.musify.ui.pip.LocalPipHost
 
 /** What can be done with a file on the phone outside the app. Each is null when it isn't possible for that item. */
 class DeviceActions(val share: (Track) -> (() -> Unit)?, val delete: (Track) -> (() -> Unit)?)
@@ -29,25 +30,27 @@ class DeviceActions(val share: (Track) -> (() -> Unit)?, val delete: (Track) -> 
 /** Deleting needs Android's own confirmation, which exists from Android 11. */
 private val canDelete = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
-/** @param onDeleted called once the user confirmed and the file is gone. */
+/** @param onDeleted called with the id and title once the user confirmed and the file is gone. */
 @Composable
-fun rememberDeviceActions(onDeleted: (Track) -> Unit, onMessage: (String) -> Unit): DeviceActions {
+fun rememberDeviceActions(onDeleted: (id: String, title: String) -> Unit, onMessage: (String) -> Unit): DeviceActions {
     val context = LocalContext.current
     val deleted by rememberUpdatedState(onDeleted)
     val message by rememberUpdatedState(onMessage)
-    // Only the id outlives the activity if Android ends it behind the dialog; the title is just for the message.
-    var pending by remember { mutableStateOf<Track?>(null) }
+    val pip = LocalPipHost.current
+    // The id and title. Saved, because Android may end the activity behind its dialog.
+    var pending by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        pending?.takeIf { result.resultCode == Activity.RESULT_OK }?.let { deleted(it) }
+        pending?.takeIf { result.resultCode == Activity.RESULT_OK }?.let { (id, title) -> deleted(id, title) }
         pending = null
     }
-    return remember(launcher) {
+    return remember(launcher, pip) {
         DeviceActions(
-            share = { track -> { context.share(track, message) }.takeIf { isOnPhone(track) } },
+            share = { track -> { pip?.beforeOwnScreen(); context.share(track, message) }.takeIf { isOnPhone(track) } },
             delete = { track ->
                 if (!canDelete || !isOnPhone(track)) null else {
                     {
-                        pending = track
+                        pending = track.id to track.title
+                        pip?.beforeOwnScreen()
                         val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(Uri.parse(track.uri)))
                         launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
                     }
