@@ -22,11 +22,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +63,7 @@ fun ArtistScreen(
     onBack: () -> Unit,
     onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean?) -> Unit,
     onTogglePlay: () -> Unit,
+    onToggleShuffle: () -> Unit,
     onOpenCollection: (String) -> Unit,
     following: Boolean = false,
     onToggleFollow: () -> Unit = {},
@@ -76,7 +73,6 @@ fun ArtistScreen(
     val popular = remember(repository, artist.id) { repository.popularTracks(artist.id) }
     val allTracks = remember(repository, artist.id) { repository.tracksByArtist(artist.id) }
     val discography = remember(repository, artist.id) { repository.discography(artist.id) }
-    var shuffle by rememberSaveable(artist.id) { mutableStateOf(false) }
     val isThisPlaying = player.contextId == artist.id && player.current != null
 
     LazyColumn(Modifier.fillMaxSize().background(MusifyColors.Background)) {
@@ -118,11 +114,11 @@ fun ArtistScreen(
                 )
                 MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions, Modifier.padding(start = 4.dp))
                 Spacer(Modifier.weight(1f))
-                IconToggle(Icons.Rounded.Shuffle, "Shuffle play", shuffle, { shuffle = !shuffle }, iconSize = 26.dp)
+                IconToggle(Icons.Rounded.Shuffle, "Shuffle", player.shuffle, onToggleShuffle, iconSize = 26.dp)
                 Spacer(Modifier.size(8.dp))
                 PlayButton(
                     isPlaying = isThisPlaying && player.isPlaying,
-                    onClick = { if (isThisPlaying) onTogglePlay() else onPlay(allTracks, 0, shuffle) },
+                    onClick = { if (isThisPlaying) onTogglePlay() else onPlay(allTracks, 0, player.shuffle) },
                     label = artist.name,
                 )
             }
@@ -168,5 +164,5 @@ fun ArtistScreen(
 @Composable
 private fun ArtistPreview() = MusifyTheme {
     val repo = PreviewData.repository
-    ArtistScreen(repo.artist("ar1")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {})
+    ArtistScreen(repo.artist("ar1")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {}, {})
 }

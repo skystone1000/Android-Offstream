@@ -51,7 +51,7 @@ the doc's front matter to the date of the change.
   ---
   ```
 
-Current files: `docs/plans/plan_1_compose-revamp.md` and `docs/plans/plan_2_local-media-player.md`, so the next plan is `plan_3_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
+Current files: `docs/plans/plan_1_compose-revamp.md`, `docs/plans/plan_2_local-media-player.md` and `docs/plans/plan_3_richer-local-library.md`, so the next plan is `plan_4_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
 
 ## 5. The docs are the source of truth
 

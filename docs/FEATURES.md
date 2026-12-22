@@ -71,7 +71,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 
 ## Now Playing
 - **What it does:** artwork, title, artist (tap to open), like, seek bar, shuffle, previous, play, next, repeat, and
-  the queue. Shuffle stays on when you play something else. `…` has the sleep timer (15 to 60 minutes, or end of track), the speed (0.5× to 2×), the phone's
+  the queue. There is one shuffle setting: it stays on when you play something else, and the shuffle button on album, playlist, folder and artist pages is the same one. `…` has the sleep timer (15 to 60 minutes, or end of track), the speed (0.5× to 2×), the phone's
   equalizer if it has one, and the song options.
 - **Files:** `ui/screens/player/NowPlayingScreen.kt`, `ui/components/Sheets.kt` (`PlayerSheet`).
 

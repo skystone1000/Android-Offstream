@@ -25,11 +25,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -73,6 +69,7 @@ fun CollectionScreen(
     onBack: () -> Unit,
     onPlay: (tracks: List<Track>, startIndex: Int, shuffle: Boolean?) -> Unit,
     onTogglePlay: () -> Unit,
+    onToggleShuffle: () -> Unit,
     onOpenArtist: (String) -> Unit,
     saved: Boolean = false,
     onToggleSaved: () -> Unit = {},
@@ -82,7 +79,6 @@ fun CollectionScreen(
 ) {
     val tracks = remember(repository, collection) { repository.tracksOf(collection) }
     val meta = remember(collection, tracks) { meta(collection, tracks) }
-    var shuffle by rememberSaveable(collection.id) { mutableStateOf(false) }
     val isThisPlaying = player.contextId == collection.id && player.current != null
     val headerColor = collection.color.tint(0.12f)
 
@@ -133,11 +129,11 @@ fun CollectionScreen(
                             }
                             if (tracks.isNotEmpty() || collection.isUserPlaylist) MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions)
                             Spacer(Modifier.weight(1f))
-                            IconToggle(Icons.Rounded.Shuffle, "Shuffle play", shuffle, { shuffle = !shuffle }, iconSize = 26.dp)
+                            IconToggle(Icons.Rounded.Shuffle, "Shuffle", player.shuffle, onToggleShuffle, iconSize = 26.dp)
                             Spacer(Modifier.size(8.dp))
                             PlayButton(
                                 isPlaying = isThisPlaying && player.isPlaying,
-                                onClick = { if (isThisPlaying) onTogglePlay() else onPlay(tracks, 0, shuffle) },
+                                onClick = { if (isThisPlaying) onTogglePlay() else onPlay(tracks, 0, player.shuffle) },
                                 label = collection.title,
                             )
                         }
@@ -183,5 +179,5 @@ private fun meta(c: MediaCollection, tracks: List<Track>): String {
 @Composable
 private fun CollectionPreview() = MusifyTheme {
     val repo = PreviewData.repository
-    CollectionScreen(repo.collection("al1")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {})
+    CollectionScreen(repo.collection("al1")!!, repo, PlayerState(), {}, { _, _, _ -> }, {}, {}, {})
 }

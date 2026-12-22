@@ -6,7 +6,8 @@ scope: Every feature, screen and control that is missing from the app today. Che
 
 # Musify backlog
 
-Nothing covers these yet; each still needs a plan. The items that
+[plan_3_richer-local-library](plans/plan_3_richer-local-library.md) covers **B-06, B-13 to B-17, B-22, B-25 and B-58**; none of
+it is built yet. The other rows still need a plan. The items that
 [plan_2_local-media-player](plans/plan_2_local-media-player.md) finished (B-31 to B-52 and B-56) are gone from this
 list and described in [FEATURES.md](FEATURES.md).
 
@@ -52,6 +53,7 @@ These need an online music source.
 | B-19 | **Android Auto** and Android's "resume playback" card | None. Needs a `MediaLibraryService`. |
 | B-20 | **Home-screen widget** | None |
 | B-21 | **Edit a song's tags** (title, artist, cover) | None |
+| B-58 | **Recognise a library file opened from another app** | It plays as an unknown file: it can't be liked, and deleting it from the phone doesn't stop it. |
 
 ### Look and feel
 

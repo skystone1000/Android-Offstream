@@ -86,7 +86,7 @@ Read these in order to go from an overview to the details:
 | [docs/CODEBASE.md](docs/CODEBASE.md) | What every folder and file is responsible for, entry points, build commands, conventions, and where to make common changes. |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every user-facing feature, end to end, with the files that implement it. |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Everything still missing. |
-| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Musify into an on-device music and video player with background video playback. |
+| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Musify into an on-device music and video player with background video playback. [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md) is next: lyrics, subtitle files, genres, cover colors and volume leveling. |
 | [docs/audits/](docs/audits/) | Numbered audits (`audit_<N>_<feature-slug>.md`). None yet. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, coding guidelines, and how to open a pull request. |
 | [CLAUDE.md](CLAUDE.md) | The standing protocol for Claude sessions working in this repo, including how docs are kept in sync. |
@@ -113,6 +113,7 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] **Phase 0:** modern build (Gradle 9, AGP 9, Kotlin, version catalog).
 - [x] **Phase 1:** Compose UI for every screen, a component library, Navigation 3, a Media3 player and video.
 - [x] **Phases 2 and 3**, replaced by [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md): play the music and videos on your phone, in the background too, with a mixed queue, playlists, a Videos tab and picture-in-picture.
+- [ ] **Next**, [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
 - [ ] **Phase 4:** artwork-based colors, shared-element player transition, tablet layouts, an accessibility pass, Android Auto.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.

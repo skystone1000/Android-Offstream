@@ -10,6 +10,12 @@ supersedes_sections: plan_1_compose-revamp.md §5 Phase 2 (real player behaviour
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status note (2026-12-22):** everything here is built, but the step checkboxes were never ticked while
+> working. The front matter is what counts. A later check of the code and the running app found one mistake, since
+> fixed: the shuffle button on album and artist pages had its own state and could switch the player's shuffle off.
+> Small differences: Search's Videos tile opens the Videos tab, some tests have slightly different names, and the
+> `SmokeTest` was removed.
+
 **Goal:** Musify finds every song and video on the device and plays them. Music, and optionally video,
 keeps playing when the app is in the background, with a media notification. Video can also play in
 picture-in-picture. Songs and videos can sit in the same queue.
