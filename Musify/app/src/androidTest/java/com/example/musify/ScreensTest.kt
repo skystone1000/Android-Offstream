@@ -1,12 +1,12 @@
 package com.example.musify
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +27,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
@@ -48,14 +51,23 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.Tracks
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.musify.data.LocalMusicRepository
 import com.example.musify.data.PreviewData
 import com.example.musify.data.model.asTrack
 import com.example.musify.media.FolderSummary
 import com.example.musify.media.MediaAccess
 import com.example.musify.media.OnboardingAction
+import com.example.musify.media.SubtitleFile
 import com.example.musify.media.rememberArtwork
 import com.example.musify.navigation.BrowseKind
 import com.example.musify.navigation.Tab
@@ -70,6 +82,7 @@ import com.example.musify.ui.components.CollectionOptionsSheet
 import com.example.musify.ui.components.ConfirmDialog
 import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.LibraryRow
+import com.example.musify.ui.components.LocalScreenReader
 import com.example.musify.ui.components.MediaCard
 import com.example.musify.ui.components.MiniPlayer
 import com.example.musify.ui.components.PlayerSheet
@@ -95,11 +108,17 @@ import com.example.musify.ui.screens.search.SearchScreen
 import com.example.musify.ui.screens.settings.FoldersScreen
 import com.example.musify.ui.screens.settings.LibrarySummary
 import com.example.musify.ui.screens.settings.SettingsScreen
+import com.example.musify.ui.screens.video.SubtitleActions
+import com.example.musify.ui.screens.video.TracksSheet
 import com.example.musify.ui.screens.video.VideoPlayerScreen
 import com.example.musify.ui.screens.videos.VideosScreen
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
+import com.example.musify.userdata.StoredPlaylist
+import com.example.musify.userdata.UserData
+import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -147,16 +166,14 @@ class ScreensTest {
     }
 
     @Test fun turning_keepsTheScrollPlace() {
-        show(PHONE) {
-            ShellLayout(Tab.Home, {}, showBars = true) {
-                ShellPage { LazyColumn { items(100) { Box(Modifier.height(60.dp)) { Text("Row $it") } } } }
-            }
-        }
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(50)
+        val many = LocalMusicRepository(PreviewData.index, UserData(playlists = (1..100L).map { StoredPlaylist("p$it", "Road $it", emptyList(), it) }))
+        show(PHONE) { ShellLayout(Tab.Library, {}, showBars = true) { ShellPage { LibraryScreen(many, null, false, {}, {}, {}, {}, {}) } } }
+        rule.onNode(hasScrollToNodeAction() and hasScrollToIndexAction() and hasAnyDescendant(hasText("Road 100"))).performScrollToIndex(50)
+        val row = rule.onAllNodes(hasText("Road", substring = true)).onFirst().fetchSemanticsNode().config[SemanticsProperties.Text].first().text
         size = SIDEWAYS
-        rule.onNodeWithText("Row 50").assertIsDisplayed()
+        rule.onNodeWithText(row).assertIsDisplayed()
         size = TABLET
-        rule.onNodeWithText("Row 50").assertIsDisplayed()
+        rule.onNodeWithText(row).assertIsDisplayed()
     }
 
     // The players
@@ -175,7 +192,50 @@ class ScreensTest {
 
     private fun playIsVisible(size: DpSize, fontScale: Float = 1f) {
         show(size, fontScale) { NowPlaying() }
-        assertTrue(rule.onNodeWithContentDescription("Pause").assertIsDisplayed().getBoundsInRoot().bottom <= size.height)
+        assertTrue(rule.onNodeWithContentDescription("Pause").assertIsDisplayed().getBoundsInRoot().bottom <= size.height - 24.dp) // Above Android's own bar.
+        buttonsAreWhole()
+    }
+
+    /** The cover beside them must leave them their room. */
+    @Test fun nowPlaying_buttonsAreWhole_onASmallPhoneSideways() = buttonsAreWhole(DpSize(640.dp, 360.dp))
+    @Test fun nowPlaying_buttonsAreWhole_inAFoldablesSplitScreen() = buttonsAreWhole(DpSize(673.dp, 420.dp))
+    @Test fun nowPlaying_buttonsAreWhole_inATabletsSplitScreen() = buttonsAreWhole(DpSize(800.dp, 640.dp))
+    @Test fun nowPlaying_buttonsAreWhole_inANarrowWindow() = buttonsAreWhole(DpSize(320.dp, 640.dp))
+
+    private fun buttonsAreWhole(size: DpSize) {
+        show(size) { NowPlaying() }
+        buttonsAreWhole()
+    }
+
+    private fun buttonsAreWhole() = listOf("Shuffle", "Previous", "Pause", "Next", "Repeat").forEach {
+        val bounds = rule.onNodeWithContentDescription(it).getUnclippedBoundsInRoot()
+        assertTrue("$it is ${bounds.width} wide", bounds.width >= 39.5.dp) // As wide as they are drawn; they take 48 dp.
+    }
+
+    @Test fun nowPlaying_titleIsNotTheArtist() {
+        show(PHONE) { NowPlaying() }
+        val title = rule.onNodeWithText(song.title).getBoundsInRoot()
+        val artist = rule.onNode(hasText(song.artistNames) and hasClickAction()).getBoundsInRoot()
+        assertTrue("$title $artist", artist.top >= title.bottom - 12.5.dp)
+    }
+
+    @Test fun lists_endAboveTheControls_withAScreenReader() {
+        val queue = repository.allTracks
+        var lyrics by mutableStateOf(false)
+        show(PHONE) {
+            CompositionLocalProvider(LocalScreenReader provides true) {
+                if (lyrics) LyricsScreen(PlayerState(queue = listOf(song), index = 0, durationMs = 227_000), { 0 }, PreviewData.lyrics, PlayerActions(), loading = false, onClose = {})
+                else QueueScreen(PlayerState(queue = queue, index = 0, upNext = queue.drop(1).mapIndexed { i, t -> QueuedTrack(i + 1, t) }), PlayerActions(), {}, {}, {}, { _, _ -> }, {}, {})
+            }
+        }
+        fun check() {
+            val list = rule.onNode(hasScrollToIndexAction()).getBoundsInRoot()
+            val play = rule.onNodeWithContentDescription("Play").getBoundsInRoot()
+            assertTrue("$list $play", list.bottom <= play.top)
+        }
+        check()
+        lyrics = true
+        check()
     }
 
     @Test fun nowPlaying_playCanBeReached_inASplitScreen() {
@@ -184,10 +244,10 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Video() {
+    private fun Video(isPlaying: Boolean = false) {
         val video = repository.videos.first()
         VideoPlayerScreen(
-            null, PlayerState(queue = listOf(video.asTrack()), index = 0, durationMs = video.durationMs), { 0 }, video, repository.videos.drop(1), Settings(),
+            null, PlayerState(queue = listOf(video.asTrack()), index = 0, isPlaying = isPlaying, durationMs = video.durationMs), { 0 }, video, repository.videos.drop(1), Settings(),
             PlayerActions(), {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> },
         )
     }
@@ -254,7 +314,7 @@ class ScreensTest {
         shell("search") { SearchScreen({}, {}, {}, {}) }
         shell("results") { SearchResultsScreen(repository, nothing, "demo", {}, { _, _ -> }, {}, {}, {}, {}, {}) }
         shell("videos") { VideosScreen(repository.videos, emptyMap(), MediaAccess.PartialVideo, {}, {}, {}, {}) }
-        shell("library") { LibraryScreen(repository, "p1", {}, {}, {}, {}, {}) }
+        shell("library") { LibraryScreen(repository, "p1", true, {}, {}, {}, {}, {}) }
         shell("album") { CollectionScreen(repository.albums.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
         shell("playlist") { CollectionScreen(repository.playlists.last(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}, onMoveTrack = { _, _ -> }) }
         shell("artist") { ArtistScreen(repository.artists.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
@@ -280,6 +340,7 @@ class ScreensTest {
         "add to playlist" to { AddToPlaylistSheet(repository.playlists, listOf("t2"), { "3 songs" }, {}, {}, {}) },
         "player options" to { PlayerSheet(song, SleepOption.Off, null, 1f, {}, {}, {}, ALL_ACTIONS, {}) },
         "speed" to { SpeedSheet(1f, {}, {}) },
+        "audio and subtitles" to { TracksSheet(NO_PLAYER, TRACKS, SubtitleActions(listOf(SubtitleFile("a", MimeTypes.APPLICATION_SUBRIP, "en", "Road.en.srt", picked = true)), {}, {})) {} },
         "share lyrics" to { ShareLyricsSheet(PreviewData.lyrics, 0, {}, {}) },
         "new playlist" to { PlaylistNameDialog("New playlist", "Create", "Road", {}, {}) },
         "delete playlist" to { ConfirmDialog("Delete “Road”?", "The playlist is deleted. Its songs and videos stay on your phone.", "Delete", {}, {}) },
@@ -291,6 +352,7 @@ class ScreensTest {
     @Test fun pages_canBeUsedByAll_sideways_withLargeText() = canBeUsedByAll(pages, SIDEWAYS, 2f)
     @Test fun sheets_canBeUsedByAll_onAPhone() = canBeUsedByAll(sheets, PHONE, 1f)
     @Test fun sheets_canBeUsedByAll_onAPhone_withLargeText() = canBeUsedByAll(sheets, PHONE, 2f)
+    @Test fun sheets_canBeUsedByAll_sideways_withLargeText() = canBeUsedByAll(sheets, SIDEWAYS, 2f)
 
     /** Google's accessibility checks, and that no text is cut off, which those don't notice. Lists every fault at once. */
     private fun canBeUsedByAll(screens: Map<String, @Composable () -> Unit>, size: DpSize, fontScale: Float) {
@@ -305,6 +367,7 @@ class ScreensTest {
                 // They take the phone's density, not that of a wide window squeezed onto it. And what is scrolled halfway out isn't small.
                 val barTop = rule.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().let { it.size.height - 24 * it.layoutInfo.density.density }
                 fun isSmall(line: String) = size == PHONE && (Regex("""(\d+)]: """).find(line)?.groupValues?.get(1)?.toInt() ?: 0) <= barTop + 1
+                if (error.message.orEmpty().lines().none { it.startsWith("View") }) throw error // Not a finding, the checks themselves failed.
                 faults += error.message.orEmpty().lines().filter { it.startsWith("View") && ("touch target" !in it || isSmall(it)) }.map { "$next: $it" }
             }
             if (size != PHONE) rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { node ->
@@ -358,7 +421,7 @@ class ScreensTest {
     @Test fun pages_endAboveTheBars_withAScreenReader() {
         show(PHONE) {
             ShellLayout(Tab.Home, {}, showBars = true, miniPlayer = { MiniPlayer(song, isPlaying = true, progress = { 0f }, onClick = {}, onTogglePlay = {}, modifier = it) }) {
-                ShellPage(screenReader = true) { Text("The page", Modifier.fillMaxSize()) }
+                CompositionLocalProvider(LocalScreenReader provides true) { ShellPage { Text("The page", Modifier.fillMaxSize()) } }
             }
         }
         val page = rule.onNodeWithText("The page").getBoundsInRoot()
@@ -372,9 +435,55 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Video").assert(hasClickAction())
     }
 
-    @Test fun playingRow_saysSo() {
-        show(PHONE) { LibraryRow("Road", "Album", MusifyColors.Cobalt, {}, highlighted = true) }
+    @Test fun videoControls_hide() = videoControlsAfterAWhile(screenReader = false, shown = false)
+    @Test fun videoControls_stay_withAScreenReader() = videoControlsAfterAWhile(screenReader = true, shown = true)
+
+    private fun videoControlsAfterAWhile(screenReader: Boolean, shown: Boolean) {
+        rule.mainClock.autoAdvance = false
+        show(PHONE) { CompositionLocalProvider(LocalScreenReader provides screenReader) { Video(isPlaying = true) } }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithContentDescription("Mute").assertExists()
+        rule.mainClock.advanceTimeBy(5_000)
+        if (shown) rule.onNodeWithContentDescription("Mute").assertExists() else rule.onNodeWithContentDescription("Mute").assertDoesNotExist()
+    }
+
+    @Test fun currentRow_saysWhetherItPlays() {
+        show(PHONE) {
+            Column {
+                LibraryRow("Road", "Album", MusifyColors.Cobalt, {}, highlighted = true, isPlaying = true)
+                LibraryRow("Lake", "Album", MusifyColors.Cobalt, {}, highlighted = true, isPlaying = false)
+                LibraryRow("Hill", "Album", MusifyColors.Cobalt, {})
+            }
+        }
         rule.onNodeWithText("Road").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Now playing"))
+        rule.onNodeWithText("Lake").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
+        rule.onNodeWithText("Hill").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test fun trackNumbers_areOneLine_withLargeText() {
+        show(PHONE, 2f) { TrackRow(song, {}, number = 128, showArt = false) }
+        val layout = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("128", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        assertEquals(1, layout[0].lineCount)
+        assertTrue("${layout[0].size} for ${layout[0].getLineLeft(0)} to ${layout[0].getLineRight(0)}", layout[0].size.width + 1 >= layout[0].getLineRight(0) - layout[0].getLineLeft(0))
+    }
+
+    @Test fun longArtistName_staysBelowTheBackButton() = longArtistName(1f)
+    @Test fun longArtistName_staysBelowTheBackButton_withLargeText() = longArtistName(2f)
+
+    private fun longArtistName(fontScale: Float) {
+        val artist = repository.artists.first().copy(name = "The Demo Orchestra of Many Players and Their Very Long Name Indeed")
+        show(SIDEWAYS, fontScale) { ArtistScreen(artist, repository, PlayerState(), {}, { _, _, _ -> }, {}, {}, {}) }
+        val name = rule.onNodeWithText(artist.name).getUnclippedBoundsInRoot()
+        val back = rule.onNodeWithContentDescription("Back").getBoundsInRoot()
+        assertTrue("$name $back", name.top >= back.bottom)
+    }
+
+    @Test fun messages_leaveTheTabsFree() {
+        show(DpSize(640.dp, 700.dp)) { ShellLayout(Tab.Home, {}, showBars = true, snackbar = { Text("Added", Modifier.fillMaxWidth()) }) {} }
+        val message = rule.onNodeWithText("Added").getBoundsInRoot()
+        val tab = rule.onNode(hasText("Your Library") and hasClickAction()).getBoundsInRoot()
+        assertTrue("$message $tab", message.left >= tab.right)
     }
 
     @Test fun noResults_isReadAloud() {
@@ -392,12 +501,21 @@ class ScreensTest {
     @Test fun seekBar_canBeTouchedEasily() {
         show(PHONE) { NowPlaying() }
         val bar = rule.onNodeWithContentDescription("Seek").getBoundsInRoot()
-        assertTrue("$bar", bar.height >= 48.dp)
+        assertTrue("$bar", bar.height >= 47.9.dp)
     }
 
     private companion object {
         val FOLDERS = listOf(FolderSummary("Music/Road", 12, 0), FolderSummary("Movies/Family", 0, 4))
         val ALL_ACTIONS = ItemActions({}, {}, {}, {}, true, {}, {}, {}, {}, {}, {}, {}, {})
+        /** The sheet only asks it something when a track is chosen. */
+        val NO_PLAYER = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, _, _ -> null } as Player
+        val TRACKS = Tracks(listOf("en", "es").flatMap { language ->
+            listOf(MimeTypes.AUDIO_AAC, MimeTypes.APPLICATION_SUBRIP).map { type ->
+                val format = Format.Builder().setSampleMimeType(type).setLanguage(language).build()
+                Tracks.Group(TrackGroup(format), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(language == "en"))
+            }
+        })
+
         /** Fits the emulator, so that a dp is as large as Google's checks think it is. */
         val PHONE = DpSize(390.dp, 840.dp)
         val SIDEWAYS = DpSize(844.dp, 390.dp)

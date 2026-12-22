@@ -21,6 +21,10 @@ It is not affiliated with Spotify and uses none of Spotify's names, logos or art
 |:-:|:-:|:-:|:-:|
 | <img src="docs/screenshots/videos.png" width="200" alt="Videos tab"> | <img src="docs/screenshots/video-player.png" width="200" alt="Video player"> | <img src="docs/screenshots/picture-in-picture.png" width="200" alt="A video in a small window over another app"> | <img src="docs/screenshots/settings.png" width="200" alt="Settings"> |
 
+| Sideways | Tablet |
+|:-:|:-:|
+| <img src="docs/screenshots/now-playing-sideways.png" width="400" alt="Now Playing on a sideways phone, the cover beside the controls"> | <img src="docs/screenshots/tablet.png" width="400" alt="Home on a tablet, with the tabs at the left"> |
+
 | Home-screen widget |
 |:-:|
 | <img src="docs/screenshots/widget.png" width="400" alt="The widget with a song's cover, title and buttons"> |
@@ -38,6 +42,8 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 - **Video player:** full screen, gestures for skipping, brightness and volume, speed, audio tracks, subtitles (also from files you pick), and resume.
 - **Lyrics:** from `.lrc` files or the song's tags. They follow the song, and you can share lines.
 - **Colors from the cover** on album pages and in the players.
+- **Every size:** phones upright and sideways, foldables, tablets and split screen.
+- **For everyone:** works with TalkBack and with Android's largest text.
 - **Extras:** sleep timer, playback speed, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".
 
 [docs/FEATURES.md](docs/FEATURES.md) describes how each feature works, and [docs/BACKLOG.md](docs/BACKLOG.md) lists what isn't built yet.
@@ -122,14 +128,14 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] **Phases 2 and 3**, replaced by [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md): play the music and videos on your phone, in the background too, with a mixed queue, playlists, a Videos tab and picture-in-picture.
 - [x] [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
 - [x] [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md): Android Auto, Android's resume card, a home-screen widget and picking subtitle files, all offline.
-- [ ] **Next**, [plan_5_adaptive-and-accessible](docs/plans/plan_5_adaptive-and-accessible.md): layouts for tablets, foldables and sideways phones, large text and TalkBack, and a mini player that grows into the player.
+- [x] [plan_5_adaptive-and-accessible](docs/plans/plan_5_adaptive-and-accessible.md): layouts for tablets, foldables and sideways phones, large text and TalkBack, and a mini player that grows into the player.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 
 ### Known limitations
 
 - Tested on Android 16 only so far. It should run on Android 8.0 and newer, but the older versions haven't been tried.
-- There are unit tests, but no UI tests.
+- The tests on an emulator check what screens show, not how they look: there are no screenshot tests.
 
 ## Contributing
 

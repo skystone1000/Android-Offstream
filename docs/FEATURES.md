@@ -28,7 +28,8 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **What it does:** the tabs are Home, Search, Videos and Your Library, at the bottom, or at the left in a wide window. Each tab remembers where you were.
   Tapping the active tab returns it to its root. Back pops the current tab, then goes to Home, then leaves the app.
   After Android closed the app in the background, it opens again on the same tab and page, with the player in the mini player.
-  The mini player and the tabs sit over every screen except the player screens.
+  The mini player and the tabs sit over every screen except the player screens. Tapping the mini player makes it grow into Now
+  Playing, its cover with it, and closing Now Playing shrinks it back. During a back gesture both follow the finger.
 - **Files:** `navigation/Navigator.kt`, `NavigatorState.kt`, `MusifyApp.kt`, `ui/components/Shell.kt`.
 
 ## Tablets, foldables and sideways phones
@@ -38,6 +39,16 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   Queue, Lyrics and Settings stay one centered column. Turning the phone or resizing the window doesn't interrupt a song or video.
 - **How it works:** the rules look at the window, so split screen follows them too.
 - **Files:** `ui/layout/WindowLayout.kt`, `ui/components/Shell.kt` (`MusifySideBar`, `ShellLayout`), and the screens themselves.
+
+## Large text and TalkBack
+- **What it does:** every page and sheet stays usable with Android's largest text, 200 %: rows and buttons grow, titles wrap, and pages
+  scroll. The names of the tabs grow by at most 30 %, so that all four fit. Everything that can be tapped takes at least 48 dp.
+- **With TalkBack:** everything has a name, a role and its state (playing, liked, shuffle, repeat, selected). Cards are read as a whole.
+  Queue and playlist rows can be moved with "Move up" and "Move down" from TalkBack's actions. Pages, Queue and Lyrics end above the bars and controls instead of running
+  on behind them, so nothing is skipped. The controls of a video stay instead of hiding after 3 s. The seek bar is read every
+  10 s, not every second, and "No results" is read when it appears.
+- **Known limit:** when a page closes, TalkBack goes on at the start of the page below, not at the item that opened it.
+- **Files:** `ui/components/ScreenReader.kt`, `Shell.kt` (`ShellPage`), `PlayerControls.kt` (`spokenPosition`), `Cards.kt` (`readAs`), `ui/screens/video/VideoArea.kt`.
 
 ## Home
 - **What it does:** a greeting by time of day, quick picks (Liked, then recently played and added), and the

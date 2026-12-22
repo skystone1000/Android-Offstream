@@ -35,6 +35,12 @@ fun stackedCoverSize(widthDp: Float, heightDp: Float, fontScale: Float): Float {
     return minOf(widthDp - 48f, heightDp - controls, 560f).coerceAtLeast(160f)
 }
 
+/**
+ * The width of a cover beside the controls, which need room for their five buttons. [roomDp] is what a window of
+ * [widthDp] has left for both.
+ */
+fun sideCoverSize(widthDp: Float, roomDp: Float): Float = minOf(widthDp * 0.45f, roomDp - 288f).coerceAtLeast(96f)
+
 /** As many columns of [cellDp] as fit into [widthDp], but at least [atLeast]. */
 fun columns(widthDp: Float, cellDp: Float, atLeast: Int): Int = max(atLeast, floor(widthDp / cellDp).toInt())
 

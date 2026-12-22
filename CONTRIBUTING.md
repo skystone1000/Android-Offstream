@@ -42,7 +42,8 @@ organised, and how to get a change merged.
    Lint currently reports some warnings, mostly false "typo" hits in `res/values/font_certs.xml`.
    Don't add new ones in the code you touch.
 4. Put anything that decides something (what plays next, what to store) in a plain function with a unit test. Tests are in
-   `app/src/test` and run without an emulator.
+   `app/src/test` and run without an emulator. `ScreensTest` in `app/src/androidTest` checks every page and sheet on one:
+   labels, touch areas, contrast and large text.
 5. Run the app and try the screens you changed, including system back and switching tabs.
 6. If you change the UI, add before-and-after screenshots to the pull request. If a screen in the README
    changes, update its image in `docs/screenshots/` (540 × 1200 PNG).
@@ -65,7 +66,7 @@ organised, and how to get a change merged.
 - Give every component in `ui/components` a `modifier: Modifier = Modifier` parameter and apply it to the root element.
 - Add a `@Preview` for new components and screens, wrapped in `MusifyTheme` (screens that need a real
   player, such as Video, are the exception).
-- Use `LazyColumn` or `LazyVerticalGrid` for lists. Leave room at the bottom with `ShellBottomClearance`
+- Use `LazyColumn` or `LazyVerticalGrid` for lists. End them with `Spacer(Modifier.height(LocalShellClearance.current))`,
   so content isn't hidden behind the mini player and bottom bar.
 - Write user-facing text that a screen reader can announce well: set a `contentDescription` on icon
   buttons, and keep touch targets at least 48 dp.
@@ -83,7 +84,7 @@ organised, and how to get a change merged.
 
 | What | Where |
 |---|---|
-| A new screen | `ui/screens/<feature>/<Name>Screen.kt`, plus a `Route` in `navigation/Navigator.kt` and an `entry<Route.X>` in `MusifyApp.kt` |
+| A new screen | `ui/screens/<feature>/<Name>Screen.kt`, plus a `Route` in `navigation/Navigator.kt` and a `page<Route.X>` in `MusifyApp.kt` (`entry<Route.X>` for a full-screen one). Add it to `pages` in `ScreensTest` too |
 | A reusable UI piece | `ui/components/` |
 | Data models | `data/model/Models.kt` |
 | Content for previews | `data/PreviewData.kt` |

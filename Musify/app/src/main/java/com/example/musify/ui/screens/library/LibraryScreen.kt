@@ -57,6 +57,7 @@ private enum class LibrarySort(val label: String) { Recents("Recents"), Alphabet
 fun LibraryScreen(
     repository: MusicRepository,
     currentCollectionId: String?,
+    isPlaying: Boolean,
     onOpenCollection: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -114,7 +115,7 @@ fun LibraryScreen(
                     LibraryRow(
                         item.title, subtitle, item.color, open,
                         circle = item is LibraryItem.OfArtist, pinned = item.pinned, artworkUri = item.artworkUri,
-                        highlighted = item.id == currentCollectionId,
+                        highlighted = item.id == currentCollectionId, isPlaying = isPlaying,
                     )
                 }
             }
@@ -141,4 +142,4 @@ private fun LibraryItem.subtitle(repository: MusicRepository): String = when (th
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun LibraryPreview() = MusifyTheme { LibraryScreen(PreviewData.repository, "p1", {}, {}, {}, {}, {}) }
+private fun LibraryPreview() = MusifyTheme { LibraryScreen(PreviewData.repository, "p1", true, {}, {}, {}, {}, {}) }

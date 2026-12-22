@@ -266,7 +266,8 @@ fun ShellLayout(
             }
         }
     }
-    Box(Modifier.align(Alignment.BottomCenter).then(if (showBars) Modifier.padding(bottom = (clearance - CLEARANCE_AIR).coerceAtLeast(0.dp)) else Modifier.navigationBarsPadding().padding(bottom = 16.dp))) { snackbar() }
+    val besideBar = if (showBars && sideBar) Modifier.besideSideBar() else Modifier
+    Box(Modifier.align(Alignment.BottomCenter).then(besideBar).sideInsets().then(if (showBars) Modifier.padding(bottom = (clearance - CLEARANCE_AIR).coerceAtLeast(0.dp)) else Modifier.navigationBarsPadding().padding(bottom = 16.dp))) { snackbar() }
 }
 
 /** Shows and hides the bars, or goes along with the finger while a back gesture is [revealed] by that much. */
@@ -275,12 +276,15 @@ private fun barsTransition(show: Boolean, revealed: () -> Float?): Transition<Bo
     val state = remember { SeekableTransitionState(show) }
     val progress by rememberUpdatedState(revealed)
     val revealing by remember { derivedStateOf { progress() != null } }
+    val followed = remember { booleanArrayOf(false) } // The finger moved the bars last, and not animateTo.
     LaunchedEffect(show, revealing) {
+        val cancelled = !show && !revealing && followed[0]
+        followed[0] = revealing && !show
         when {
             show -> state.animateTo(true)
             revealing -> snapshotFlow { progress() }.collect { if (it != null) state.seekTo(it.coerceIn(0f, 1f), true) }
-            // Cancelled: all the way back.
-            state.targetState && !state.currentState -> {
+            // All the way back.
+            cancelled && state.targetState && !state.currentState -> {
                 animate(state.fraction, 0f) { fraction, _ -> launch { state.seekTo(fraction, true) } }
                 state.snapTo(false)
             }
@@ -292,10 +296,11 @@ private fun barsTransition(show: Boolean, revealed: () -> Float?): Transition<Bo
 
 /**
  * A page of [ShellLayout] that leaves the side bar free. It runs on behind the bars at the bottom, but not with a
- * [screenReader]: TalkBack takes a covered row for visible, so it would skip it instead of scrolling to it.
+ * screen reader: TalkBack takes a covered row for visible, so it would skip it instead of scrolling to it.
  */
 @Composable
-fun ShellPage(screenReader: Boolean = rememberScreenReader(), content: @Composable () -> Unit) {
+fun ShellPage(content: @Composable () -> Unit) {
+    val screenReader = rememberScreenReader()
     val clearance = LocalShellClearance.current
     val beside = if (LocalSideBar.current) Modifier.besideSideBar() else Modifier
     // The same boxes either way, so that turning TalkBack on keeps the page as it is.

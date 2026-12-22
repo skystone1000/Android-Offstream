@@ -1,7 +1,7 @@
 ---
 title: Musify backlog
 last_updated: 2026-12-23
-scope: Every feature, screen and control that is missing from the app today. Checked against the code on 2026-12-22.
+scope: Every feature, screen and control that is missing from the app today. Checked against the code on 2026-12-23.
 ---
 
 # Musify backlog
@@ -45,11 +45,6 @@ These need an online music source.
 | B-12 | **Connect to a device / cast**: mini player, Now Playing, Video, and the Devices row in Profile | All removed. Bluetooth and wired output work through Android itself. Casting needs a cast library and network access. |
 | B-18 | **Crossfade** between songs | None. Media3 has none built in. Handing the running song to a second player repeats about 0.17 s of it (tested), so it needs two complete players that take turns. |
 | B-21 | **Edit a song's tags** (title, artist, cover) | None |
-
-### Look and feel
-
-| Id | Feature | Today |
-|---|---|---|
 
 ### Project and release
 

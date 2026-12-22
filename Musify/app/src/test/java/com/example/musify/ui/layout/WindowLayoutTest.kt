@@ -25,6 +25,15 @@ class WindowLayoutTest {
         assertEquals(160f, stackedCoverSize(411f, 400f, 1f))
     }
 
+    @Test fun coverBesideTheControls_leavesRoomForFiveButtons() {
+        // The width of the window, what is left of it for both, and the cover.
+        assertEquals(576f, sideCoverSize(1280f, 1096f)) // Any more would dwarf the controls.
+        assertEquals(224f, sideCoverSize(640f, 512f))
+        assertEquals(176f, sideCoverSize(640f, 464f)) // Android's buttons at the side.
+        assertEquals(328f, sideCoverSize(800f, 616f))
+        assertEquals(96f, sideCoverSize(600f, 300f))
+    }
+
     @Test fun columns_areAsManyAsFit_butAtLeastTheUsualNumber() {
         assertEquals(3, columns(390f, 130f, 3))
         assertEquals(3, columns(320f, 130f, 3))

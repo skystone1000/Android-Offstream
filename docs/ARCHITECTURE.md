@@ -136,6 +136,8 @@ the mini player's progress line and similar pieces redraw. Commands run in order
 ### MusifyApp (`MusifyApp.kt`)
 - **Gate:** `OnboardingScreen` until Musify may read audio or video, unless a file from another app is open.
 - **Shell:** `ShellLayout` around a `NavDisplay`. Pages are `page<Route.X>` entries, which leave room for the side bar, and the player screens are plain `entry<Route.X>`. `MiniPlayer` and the tabs lie over every route that isn't full screen: `MusifyBottomBar`, or `MusifySideBar` in a window of 600 dp or more. The `NavDisplay` is the same one in both, so nothing restarts when the window changes. Then a snackbar and the open `AppSheet`.
+- **Growing player:** a `SharedTransitionLayout` around the shell. The mini player and Now Playing share their bounds and their cover (`playerBounds`, `playerCover`). `NavDisplay` drives the movement on a back gesture, and the bars follow the same progress (`rememberBackProgress`, `barsTransition`), because they aren't part of the page.
+- **Screen readers:** `ShellPage` ends above the bars while TalkBack is on (`rememberScreenReader`). Otherwise pages run on behind them.
 - **Player screens:** Now Playing shows songs and the video player shows videos. `playerRouteFor` swaps the open one when the queue moves from one kind to the other.
 - **Open with:** `MainActivity` passes on a `VIEW` intent as `ExternalMedia`; the shell plays it and opens the matching player.
 
@@ -192,6 +194,7 @@ Versions come from `Musify/gradle/libs.versions.toml`.
 | Compose BOM | 2026.02.01 | UI, Material 3, downloadable fonts |
 | `material-icons-extended` | 1.7.8 | Icons |
 | Navigation 3 | 1.2.1 | `NavDisplay`, `entryProvider` |
+| Navigation Event | 1.1.1 | How far a back gesture has come, for the bars |
 | Lifecycle | 2.11.0 | `viewModel()`, lifecycle-aware state |
 | Media3 (`exoplayer`, `session`, `ui`, `inspector`) | 1.11.1 | Playback, the media session and notification, `PlayerView`, reading lyrics from tags |
 | Palette | 1.1.0 | The main colors of a cover |
@@ -199,6 +202,7 @@ Versions come from `Musify/gradle/libs.versions.toml`.
 | kotlinx-serialization-json | 1.9.0 | The user data and last queue files |
 | kotlinx-coroutines | 1.10.2 | Scans, tickers, flows |
 | JUnit 4, coroutines-test | 4.13.2, 1.10.2 | Unit tests |
+| Compose UI tests with accessibility checks, Espresso | BOM, 3.7.0 | `ScreensTest`. Compose's own Espresso doesn't run on Android 16. |
 
 At runtime:
 
@@ -221,6 +225,7 @@ At runtime:
 | Navigation 3 with a back stack per tab | The stacks are plain lists the app owns. |
 | Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |
 | Layouts depend on the window's size, not the device | The same rules then cover split screen, foldables, tablets and a turned phone. No library is needed for four functions. |
+| The mini player grows with Compose's own spring, not a fixed 300 ms | With a fixed time the player jumped to its end when closing. |
 | Dark-only theme with an original brand | Matches the design, and screenshots can be shared. |
 | `singleTask` and `configChanges` on the activity | "Open with" and the notification return to the running app, and rotation and picture-in-picture don't recreate it. |
 
@@ -228,10 +233,12 @@ At runtime:
 
 - Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
 - MediaStore may give files new ids, for example on a new phone. Playlists and likes then lose those files. On Android 16 the ids survived every test (B-57).
-- `ScreensTest` draws the real screens in five window shapes and checks what must be visible. There are no screenshot tests (B-28).
-- Android Auto was only checked with that test, not in a car (B-61).
+- `ScreensTest` draws the real screens in five window shapes and checks what must be visible, and on a phone, upright and sideways and with normal and 200 % text, labels, roles, touch areas, contrast and cut-off text. There are no screenshot tests (B-28).
+- The growing player was smooth in the app's own work (1 to 6 ms a frame) but slower than the old slide on the emulator, which draws without a graphics chip. It wasn't tried on a real phone.
+- Android Auto was only checked with `BrowseServiceTest`, not in a car (B-61).
 
 ### Where the code differs from the plan
 
 - [plan_1_compose-revamp](plans/plan_1_compose-revamp.md) §2 describes a view model per screen, Coil and a remote catalog. The code has none of them.
 - [plan_2_local-media-player](plans/plan_2_local-media-player.md): the queue carries its context as playlist metadata, error messages travel as a session command, and drag handles drag at once instead of after a long press.
+- [plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md): the mini player grows with a spring instead of 300 ms, pages end above the bars for TalkBack, the filter chips in Library and Videos have 8 dp more room above and below (their touch areas need it), and the test of the growing cover checks its first picture, not one halfway.

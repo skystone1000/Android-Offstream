@@ -1,6 +1,6 @@
 ---
 title: Adaptive and accessible - tablets, sideways phones, large text and a mini player that grows
-status: active
+status: completed
 last_updated: 2026-12-23
 scope: The next set of backlog features, all of them working without internet. Makes every screen fit tablets, foldables and sideways phones, makes the app usable with large text and TalkBack, lets the mini player grow into Now Playing, and adds screen tests that keep it so. Covers B-23, B-24, B-26 and the screen tests of B-28. Everything else stays in docs/BACKLOG.md.
 ---
@@ -100,9 +100,9 @@ Checked on 2026-12-23 on the Android 16 emulator, with the current app at other 
 
 ### Task 1: Designs
 
-- [ ] **Step 1:** Update the existing canvas. Add frames for: Home, Library, an album and Now Playing **sideways** (844×390) and on a **tablet** (1280×800); the video player on a tablet; the side bar; an album and Library at **200% text**; three moments of the mini player growing.
-- [ ] **Step 2:** Update the `Components` sheet: side bar, the new outline color `#666471`, chip and small button touch areas.
-- [ ] **Step 3:** Show it to the user and wait for their OK.
+- [x] **Step 1:** Update the existing canvas. Add frames for: Home, Library, an album and Now Playing **sideways** (844×390) and on a **tablet** (1280×800); the video player on a tablet; the side bar; an album and Library at **200% text**; three moments of the mini player growing.
+- [x] **Step 2:** Update the `Components` sheet: side bar, the new outline color `#666471`, chip and small button touch areas.
+- [x] **Step 3:** Show it to the user and wait for their OK.
 
 ### Task 2: Side bar and room for it
 
@@ -114,7 +114,7 @@ Checked on 2026-12-23 on the Android 16 emulator, with the current app at other 
 - `val LocalShellClearance: ProvidableCompositionLocal<Dp>`: what the mini player and bottom bar cover, measured. Replaces `ShellBottomClearance`.
 - In `ScreensTest`: `fun show(size: DpSize, fontScale: Float = 1f, content: @Composable () -> Unit)`; sizes `PHONE` 390×844, `SIDEWAYS` 844×390, `UNFOLDED` 673×841, `TABLET` 1280×800, `SPLIT` 411×400
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 listOf(320f, 411f, 599f).forEach { assertFalse(usesSideBar(it)) }
@@ -123,12 +123,12 @@ listOf(600f, 673f, 844f, 1280f).forEach { assertTrue(usesSideBar(it)) }
 //   and the selected one is announced as selected
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*WindowLayoutTest'`. Expected: compilation fails on `usesSideBar`. Implement it.
-- [ ] **Step 3:** `MusifySideBar`: 80 dp wide, the same icons, labels and colors as `MusifyBottomBar`, `Role.Tab` in a `selectableGroup`. It scrolls if the window is too low.
-- [ ] **Step 4:** In `MusifyShell`, decide by the window's own width (`BoxWithConstraints`), not the screen's. A small `page<Route.X> { }` around `entry` gives every screen that isn't full-screen the side bar's width as start padding, so `NavDisplay` stays the same one in both layouts. The mini player starts beside the side bar. The snackbar uses `LocalShellClearance`.
-- [ ] **Step 5:** ScreensTest `turning_keepsTheScrollPlace`: a scrolled Library, the size changes from `PHONE` to `SIDEWAYS`. Expected: the first visible row is still visible.
-- [ ] **Step 6:** Add `WindowInsets.safeDrawing` at the sides to pages, side bar, mini player and the full-screen players. The background still reaches the edges, and so does the video.
-- [ ] **Step 7:** Run unit and screen tests. Expected: PASS. On the emulator: turn it on every tab with something playing, an open sheet and an open keyboard, with gestures and with three buttons, in both directions. Expected: nothing is covered and nothing restarts.
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*WindowLayoutTest'`. Expected: compilation fails on `usesSideBar`. Implement it.
+- [x] **Step 3:** `MusifySideBar`: 80 dp wide, the same icons, labels and colors as `MusifyBottomBar`, `Role.Tab` in a `selectableGroup`. It scrolls if the window is too low.
+- [x] **Step 4:** In `MusifyShell`, decide by the window's own width (`BoxWithConstraints`), not the screen's. A small `page<Route.X> { }` around `entry` gives every screen that isn't full-screen the side bar's width as start padding, so `NavDisplay` stays the same one in both layouts. The mini player starts beside the side bar. The snackbar uses `LocalShellClearance`.
+- [x] **Step 5:** ScreensTest `turning_keepsTheScrollPlace`: a scrolled Library, the size changes from `PHONE` to `SIDEWAYS`. Expected: the first visible row is still visible.
+- [x] **Step 6:** Add `WindowInsets.safeDrawing` at the sides to pages, side bar, mini player and the full-screen players. The background still reaches the edges, and so does the video.
+- [x] **Step 7:** Run unit and screen tests. Expected: PASS. On the emulator: turn it on every tab with something playing, an open sheet and an open keyboard, with gestures and with three buttons, in both directions. Expected: nothing is covered and nothing restarts.
 
 ### Task 3: Players in a wide window
 
@@ -138,7 +138,7 @@ listOf(600f, 673f, 844f, 1280f).forEach { assertTrue(usesSideBar(it)) }
 - `fun isSideBySide(widthDp: Float, heightDp: Float): Boolean`: at least 600 wide, and wider than high
 - `fun stackedCoverSize(widthDp: Float, heightDp: Float, fontScale: Float): Float`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 assertTrue(isSideBySide(844f, 390f)); assertTrue(isSideBySide(1280f, 800f))
@@ -150,12 +150,12 @@ assertEquals(560f, stackedCoverSize(800f, 1280f, 1f)); assertEquals(160f, stacke
 // ScreensTest: nowPlaying_playIsVisible at PHONE, SIDEWAYS, UNFOLDED and TABLET without scrolling; at SPLIT after scrolling
 ```
 
-- [ ] **Step 2:** Run both. Expected: compilation fails, then `nowPlaying_playIsVisible` fails at `SIDEWAYS` with "is not displayed". Implement.
-- [ ] **Step 3:** Now Playing side by side: the cover is as high as the window allows and at most 45% of its width. The right half scrolls by itself. The lyrics card comes below the controls.
-- [ ] **Step 4:** Queue and Lyrics stay one column, at most 720 dp wide and centered. Their controls at the bottom follow the same width. In a window under 480 dp high the lyrics keep at least half the height.
-- [ ] **Step 5:** Video in a window that is side by side **and** at least 480 dp high: the picture takes 62% of the width at the left, the details the rest. Lower windows stay full screen, as today. `VideoArea` must stay the same composable in both layouts, or the picture goes black: give `VideoArea` and `Details` to one custom `Layout` instead of switching between a `Row` and a `Column`.
-- [ ] **Step 6:** Onboarding side by side: collage on the left, text and button on the right, and the button visible without scrolling at `SIDEWAYS`.
-- [ ] **Step 7:** Run unit and screen tests. Expected: PASS. On the emulator as a tablet (`wm size 1600x2560`, `wm density 320`) and as a foldable (`wm size 1768x2208`): turn it during a song, a video, full screen and picture-in-picture. Expected: the video never goes black or restarts.
+- [x] **Step 2:** Run both. Expected: compilation fails, then `nowPlaying_playIsVisible` fails at `SIDEWAYS` with "is not displayed". Implement.
+- [x] **Step 3:** Now Playing side by side: the cover is as high as the window allows and at most 45% of its width. The right half scrolls by itself. The lyrics card comes below the controls.
+- [x] **Step 4:** Queue and Lyrics stay one column, at most 720 dp wide and centered. Their controls at the bottom follow the same width. In a window under 480 dp high the lyrics keep at least half the height.
+- [x] **Step 5:** Video in a window that is side by side **and** at least 480 dp high: the picture takes 62% of the width at the left, the details the rest. Lower windows stay full screen, as today. `VideoArea` must stay the same composable in both layouts, or the picture goes black: give `VideoArea` and `Details` to one custom `Layout` instead of switching between a `Row` and a `Column`.
+- [x] **Step 6:** Onboarding side by side: collage on the left, text and button on the right, and the button visible without scrolling at `SIDEWAYS`.
+- [x] **Step 7:** Run unit and screen tests. Expected: PASS. On the emulator as a tablet (`wm size 1600x2560`, `wm density 320`) and as a foldable (`wm size 1768x2208`): turn it during a song, a video, full screen and picture-in-picture. Expected: the video never goes black or restarts.
 
 ### Task 4: Lists and pages in a wide window
 
@@ -163,7 +163,7 @@ assertEquals(560f, stackedCoverSize(800f, 1280f, 1f)); assertEquals(160f, stacke
 
 **Interfaces — Produces:** `fun columns(widthDp: Float, cellDp: Float, atLeast: Int): Int`: as many cells as fit, but at least `atLeast`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 assertEquals(3, columns(390f, 130f, 3)); assertEquals(3, columns(320f, 130f, 3)); assertEquals(9, columns(1200f, 130f, 3))
@@ -171,8 +171,8 @@ assertEquals(2, columns(390f, 240f, 2)); assertEquals(5, columns(1200f, 240f, 2)
 // ScreensTest: album_showsItsFirstSong at SIDEWAYS and TABLET without scrolling
 ```
 
-- [ ] **Step 2:** Run them. Expected: compilation fails on `columns`, then `album_showsItsFirstSong` fails at `SIDEWAYS`. Implement.
-- [ ] **Step 3:** Columns by the width that is left beside the side bar:
+- [x] **Step 2:** Run them. Expected: compilation fails on `columns`, then `album_showsItsFirstSong` fails at `SIDEWAYS`. Implement.
+- [x] **Step 3:** Columns by the width that is left beside the side bar:
 
 | Where | Cell | At least |
 |---|---|---|
@@ -183,8 +183,8 @@ assertEquals(2, columns(390f, 240f, 2)); assertEquals(5, columns(1200f, 240f, 2)
 | Home quick picks | 300 | 2 |
 
   Cards in a grid fill their cell instead of having a fixed width. Today's order of the items stays, row by row.
-- [ ] **Step 4:** Playlist, album and folder page from 600 dp: cover (160 dp, 208 from 480 dp height) on the left, title, artist, facts and buttons on its right. The artist's picture is at most 45% of the window's height. Settings and its folder list are at most 640 dp wide and centered.
-- [ ] **Step 5:** Run unit and screen tests. Expected: PASS. Compare each screen with its frame at 844×390 and 1280×800, and an upright phone with the screenshots in `docs/screenshots`. Drag a song to another place in a playlist sideways. Expected: it lands where it was dropped.
+- [x] **Step 4:** Playlist, album and folder page from 600 dp: cover (160 dp, 208 from 480 dp height) on the left, title, artist, facts and buttons on its right. The artist's picture is at most 45% of the window's height. Settings and its folder list are at most 640 dp wide and centered.
+- [x] **Step 5:** Run unit and screen tests. Expected: PASS. Compare each screen with its frame at 844×390 and 1280×800, and an upright phone with the screenshots in `docs/screenshots`. Drag a song to another place in a playlist sideways. Expected: it lands where it was dropped.
 
 **Commit:** `feat: layouts for tablets, foldables and sideways phones` (deletes B-24, updates B-28 to "screenshot tests only")
 
@@ -198,17 +198,17 @@ assertEquals(2, columns(390f, 240f, 2)); assertEquals(5, columns(1200f, 240f, 2)
 
 **Interfaces — Produces:** `MiniPlayer(..., coverModifier: Modifier = Modifier)`, `NowPlayingScreen(..., modifier: Modifier = Modifier, coverModifier: Modifier = Modifier)`
 
-- [ ] **Step 1:** `SharedTransitionLayout` around the shell. Background: `sharedBounds` with `RemeasureToBounds`. Cover: `sharedElement`. The mini player's side is the shell's `AnimatedVisibility`, Now Playing's is `LocalNavAnimatedContentScope`. For a video, neither modifier is set.
-- [ ] **Step 2:** Transitions of `NavDisplay`: between a page and Now Playing, `EnterTransition.None` when opening and `ExitTransition.KeepUntilTransitionsFinished` when closing, 300 ms. All other pairs stay as they are.
-- [ ] **Step 3:** `rememberArtwork` starts with the small cover if only that one is in memory, so the big one doesn't flash its generated cover first.
-- [ ] **Step 4:** ScreensTest `growingCover_neverShowsTheGeneratedCover` with a paused clock (`mainClock.autoAdvance = false`): the cover's color halfway is the artwork's.
-- [ ] **Step 5:** Run unit and screen tests. Expected: PASS. On the emulator with animations ten times slower and at normal speed, upright, sideways and with the side bar: open, close with the arrow, with back and with the gesture, cancel the gesture, tap twice quickly, press Next halfway, open from Queue and "open with", and with animations turned off. Expected: as in the frames, and one Now Playing on the stack. Check with `dumpsys gfxinfo` in the release build that opening isn't slower than today's slide.
+- [x] **Step 1:** `SharedTransitionLayout` around the shell. Background: `sharedBounds` with `RemeasureToBounds`. Cover: `sharedElement`. The mini player's side is the shell's `AnimatedVisibility`, Now Playing's is `LocalNavAnimatedContentScope`. For a video, neither modifier is set.
+- [x] **Step 2:** Transitions of `NavDisplay`: between a page and Now Playing, `EnterTransition.None` when opening and `ExitTransition.KeepUntilTransitionsFinished` when closing, 300 ms. All other pairs stay as they are.
+- [x] **Step 3:** `rememberArtwork` starts with the small cover if only that one is in memory, so the big one doesn't flash its generated cover first.
+- [x] **Step 4:** ScreensTest `growingCover_neverShowsTheGeneratedCover` with a paused clock (`mainClock.autoAdvance = false`): the cover's color halfway is the artwork's.
+- [x] **Step 5:** Run unit and screen tests. Expected: PASS. On the emulator with animations ten times slower and at normal speed, upright, sideways and with the side bar: open, close with the arrow, with back and with the gesture, cancel the gesture, tap twice quickly, press Next halfway, open from Queue and "open with", and with animations turned off. Expected: as in the frames, and one Now Playing on the stack. Check with `dumpsys gfxinfo` in the release build that opening isn't slower than today's slide.
 
 ### Task 6: Large text and touch targets (B-26)
 
 **Files:** Modify `ui/components/{Rows,Cards,Chips,TopBars,SearchField,Buttons,PlayerControls,Shell,Settings,Sheets,PlaylistDialogs}.kt`, `ui/theme/Color.kt`, `NowPlayingScreen.kt`. Test: `ScreensTest.kt`, `ui/theme/`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // ScreensTest, every screen and sheet from PreviewData, at PHONE and SIDEWAYS, 100% and 200%:
@@ -219,24 +219,24 @@ assertEquals(2, columns(390f, 240f, 2)); assertEquals(5, columns(1200f, 240f, 2)
 // Unit test: outline_isVisible: contrast(Outline, Background) >= 3 and contrast(Outline, Surface) >= 3
 ```
 
-- [ ] **Step 2:** Run them. Expected: they fail on the elements listed under [what was seen](#what-was-seen-and-tested-before-writing-this).
-- [ ] **Step 3:** Fixed heights around text become `heightIn(min = …)` with the same value, plus vertical padding: rows, quick picks, mini player, headers, search field, buttons, chips. Text that must stay on one line ends in "…". Tab labels stop growing at 130%.
-- [ ] **Step 4:** 48 dp touch areas that don't overlap for chips, small buttons, the artist's name and the seek bar. What is drawn keeps its size. `Outline` becomes `#666471` (3.4:1 on the background, 3.1:1 on surfaces).
-- [ ] **Step 5:** Run unit and screen tests. Expected: PASS. On the emulator, compare an upright phone at 100% with today's screenshots. Expected: no visible change but the outline; the emulator is tall enough for today's cover size.
+- [x] **Step 2:** Run them. Expected: they fail on the elements listed under [what was seen](#what-was-seen-and-tested-before-writing-this).
+- [x] **Step 3:** Fixed heights around text become `heightIn(min = …)` with the same value, plus vertical padding: rows, quick picks, mini player, headers, search field, buttons, chips. Text that must stay on one line ends in "…". Tab labels stop growing at 130%.
+- [x] **Step 4:** 48 dp touch areas that don't overlap for chips, small buttons, the artist's name and the seek bar. What is drawn keeps its size. `Outline` becomes `#666471` (3.4:1 on the background, 3.1:1 on surfaces).
+- [x] **Step 5:** Run unit and screen tests. Expected: PASS. On the emulator, compare an upright phone at 100% with today's screenshots. Expected: no visible change but the outline; the emulator is tall enough for today's cover size.
 
 ### Task 7: TalkBack by hand
 
-- [ ] **Step 1:** Turn TalkBack on on the emulator, with its spoken text shown on the screen. Go through: allow access, find a song, play it, open and close Now Playing, seek, like, change the queue's order, make a playlist, play a video, change its subtitles, change a setting.
-- [ ] **Step 2:** For each screen check: the order makes sense, state is spoken (playing, liked, shuffle, repeat, selected tab), headings can be jumped to, nothing drawn behind the mini player or the player is read, focus isn't lost when a page opens or closes, and video controls don't disappear while they are being read.
-- [ ] **Step 3:** Fix what is found, each with a screen test where it can be tested. Turn TalkBack off again.
+- [x] **Step 1:** Turn TalkBack on on the emulator, with its spoken text shown on the screen. Go through: allow access, find a song, play it, open and close Now Playing, seek, like, change the queue's order, make a playlist, play a video, change its subtitles, change a setting.
+- [x] **Step 2:** For each screen check: the order makes sense, state is spoken (playing, liked, shuffle, repeat, selected tab), headings can be jumped to, nothing drawn behind the mini player or the player is read, focus isn't lost when a page opens or closes, and video controls don't disappear while they are being read.
+- [x] **Step 3:** Fix what is found, each with a screen test where it can be tested. Turn TalkBack off again.
 
 **Commit:** `feat: mini player that grows, large text and TalkBack` (deletes B-23 and B-26)
 
 ### Task 8: Finish
 
-- [ ] **Step 1:** Go through [FEATURES.md](../FEATURES.md) on the emulator with the release build, upright and sideways, old features included.
-- [ ] **Step 2:** Check that the BACKLOG rows are right, and ARCHITECTURE (shell, shared elements), CODEBASE (`ui/layout/`, screen tests, how to run them), FEATURES, README and CLAUDE.md. Retake changed screenshots, and add one sideways and one tablet. Set this plan's `status` to `completed`.
-- [ ] **Step 3:** Have a subagent review the whole branch in detail, then fix everything it finds.
+- [x] **Step 1:** Go through [FEATURES.md](../FEATURES.md) on the emulator with the release build, upright and sideways, old features included.
+- [x] **Step 2:** Check that the BACKLOG rows are right, and ARCHITECTURE (shell, shared elements), CODEBASE (`ui/layout/`, screen tests, how to run them), FEATURES, README and CLAUDE.md. Retake changed screenshots, and add one sideways and one tablet. Set this plan's `status` to `completed`.
+- [x] **Step 3:** Have a subagent review the whole branch in detail, then fix everything it finds.
 
 **Commit:** `docs: finish plan 5` together with the review fixes.
 

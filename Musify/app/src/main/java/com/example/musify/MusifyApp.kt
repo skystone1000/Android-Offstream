@@ -3,7 +3,6 @@ package com.example.musify
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -288,8 +287,8 @@ private fun MusifyShell(
                     val from = initialState.topKey()
                     val to = targetState.topKey()
                     when {
-                        // It grows out of the mini player by itself (playerBounds).
-                        to == Route.NowPlaying.toString() && !from.isPlayerKey() -> EnterTransition.None togetherWith fadeOut(tween(PLAYER_GROWS_MS))
+                        // It grows out of the mini player by itself (playerBounds), above the page. This fade only shows without one.
+                        to == Route.NowPlaying.toString() && !from.isPlayerKey() -> fadeIn(tween(PLAYER_GROWS_MS)) togetherWith fadeOut(tween(PLAYER_GROWS_MS))
                         to.isPlayerKey() -> slideInVertically(tween(300)) { it } togetherWith fadeOut(tween(300))
                         else -> fadeIn(tween(220)) togetherWith fadeOut(tween(180))
                     }
@@ -298,7 +297,7 @@ private fun MusifyShell(
                     val from = initialState.topKey()
                     val to = targetState.topKey()
                     when {
-                        from == Route.NowPlaying.toString() && !to.isPlayerKey() -> fadeIn(tween(250)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                        from == Route.NowPlaying.toString() && !to.isPlayerKey() -> fadeIn(tween(250)) togetherWith fadeOut(tween(250)) + ExitTransition.KeepUntilTransitionsFinished
                         from.isPlayerKey() -> fadeIn(tween(250)) togetherWith slideOutVertically(tween(250)) { it }
                         else -> fadeIn(tween(220)) togetherWith fadeOut(tween(180))
                     }
@@ -348,6 +347,7 @@ private fun MusifyShell(
                         LibraryScreen(
                             repository,
                             currentCollectionId = player.contextId,
+                            isPlaying = player.isPlaying,
                             onOpenCollection = openCollection,
                             onOpenArtist = openArtist,
                             onOpenSettings = openSettings,

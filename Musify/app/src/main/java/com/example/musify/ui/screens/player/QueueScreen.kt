@@ -28,10 +28,15 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +58,7 @@ import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.TransportControls
 import com.example.musify.ui.components.next
 import com.example.musify.ui.components.rememberReorderState
+import com.example.musify.ui.components.rememberScreenReader
 import com.example.musify.ui.components.reorderable
 import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.layout.sideRoom
@@ -81,7 +87,12 @@ fun QueueScreen(
     val reorder = rememberReorderState(listState, state.upNext, QueuedTrack::key) { from, to -> onMove(state.upNext[from].mediaIndex, state.upNext[to].mediaIndex) }
     BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Surface)) {
         val side = sideRoom(maxWidth, MAX_PLAYER_WIDTH)
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding().sideInsets(), listState, contentPadding = PaddingValues(start = side, end = side, bottom = 140.dp)) {
+        val controls = remember { mutableIntStateOf(0) }
+        val screenReader = rememberScreenReader()
+        LazyColumn(
+            Modifier.fillMaxSize().endAbove(controls, screenReader).statusBarsPadding().sideInsets(), listState,
+            contentPadding = PaddingValues(start = side, end = side, bottom = if (screenReader) 8.dp else 140.dp),
+        ) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     MusifyIconButton(Icons.Rounded.KeyboardArrowDown, "Close queue", onClose, tint = MusifyColors.Text, iconSize = 30.dp)
@@ -128,6 +139,7 @@ fun QueueScreen(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                .onSizeChanged { controls.intValue = it.height }
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(0f to MusifyColors.Surface.copy(alpha = 0f), 0.3f to MusifyColors.Surface))
                 .navigationBarsPadding()
@@ -142,6 +154,11 @@ fun QueueScreen(
         }
     }
 }
+
+/** With a [screenReader] the list ends above the [controls] instead of running on behind them, as in ShellPage. */
+@Composable
+internal fun Modifier.endAbove(controls: IntState, screenReader: Boolean): Modifier =
+    if (screenReader) padding(bottom = with(LocalDensity.current) { controls.intValue.toDp() }) else this
 
 /** The same song can be queued twice, so the id alone isn't enough. */
 private val QueuedTrack.key get() = "$mediaIndex-${track.id}"

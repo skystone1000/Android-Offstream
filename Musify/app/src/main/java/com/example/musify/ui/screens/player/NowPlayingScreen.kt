@@ -8,13 +8,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -45,7 +50,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.example.musify.data.Lyrics
 import com.example.musify.data.PreviewData
 import com.example.musify.data.currentLineIndex
@@ -61,6 +68,7 @@ import com.example.musify.ui.components.MusifySeekBar
 import com.example.musify.ui.components.TransportControls
 import com.example.musify.ui.layout.LOW_WINDOW_DP
 import com.example.musify.ui.layout.isSideBySide
+import com.example.musify.ui.layout.sideCoverSize
 import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.layout.stackedCoverSize
 import com.example.musify.ui.theme.LyricsTextStyle
@@ -128,12 +136,16 @@ fun NowPlayingScreen(
             isSideBySide(width.value, height.value) -> Column(Modifier.fillMaxSize().statusBarsPadding().sideInsets()) {
                 val low = height.value < LOW_WINDOW_DP
                 topBar()
+                val margin = if (low) 40.dp else 56.dp
+                val gap = if (low) 48.dp else 72.dp
+                val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+                val room = width - sides.calculateLeftPadding(LayoutDirection.Ltr) - sides.calculateRightPadding(LayoutDirection.Ltr) - margin * 2 - gap
                 Row(
-                    Modifier.weight(1f).padding(horizontal = if (low) 40.dp else 56.dp),
+                    Modifier.weight(1f).padding(horizontal = margin),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (low) 48.dp else 72.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    Cover(track, Modifier.navigationBarsPadding().padding(vertical = 8.dp).widthIn(max = width * 0.45f).aspectRatio(1f).then(coverModifier))
+                    Cover(track, Modifier.navigationBarsPadding().padding(vertical = 8.dp).widthIn(max = sideCoverSize(width.value, room.value).dp).aspectRatio(1f).then(coverModifier))
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                         controls(Modifier)
                         lyricsCard(Modifier.padding(top = 16.dp, bottom = 16.dp))
@@ -167,7 +179,8 @@ private fun Controls(
     track: Track, state: PlayerState, positionMs: () -> Long, actions: PlayerActions,
     onOpenArtist: (String) -> Unit, onOpenQueue: () -> Unit, modifier: Modifier = Modifier,
 ) = Column(modifier) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Over the seek bar, whose touch area the artist reaches into.
+    Row(Modifier.zIndex(1f), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             Text(
@@ -175,10 +188,10 @@ private fun Controls(
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal),
                 color = PlayerSecondary,
                 modifier = Modifier
-                    .overlapAbove(24.dp)
-                    .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) }
+                    .overlap(12.dp)
+                    .then(track.artistIds.firstOrNull()?.let { Modifier.clickable(role = Role.Button) { onOpenArtist(it) } } ?: Modifier)
                     .heightIn(min = 48.dp)
-                    .padding(top = 26.dp, bottom = 2.dp),
+                    .padding(vertical = 14.dp),
             )
         }
         if (!isExternalId(track.id)) IconToggle(
@@ -199,10 +212,10 @@ private fun Controls(
     }
 }
 
-/** Reaches up over what is above it, so that more of it can be touched without moving anything. */
-private fun Modifier.overlapAbove(by: Dp) = layout { measurable, constraints ->
+/** Reaches [by] over what is above and below it, so that more of it can be touched without moving anything. */
+private fun Modifier.overlap(by: Dp) = layout { measurable, constraints ->
     val content = measurable.measure(constraints)
-    layout(content.width, content.height - by.roundToPx()) { content.place(0, -by.roundToPx()) }
+    layout(content.width, content.height - by.roundToPx() * 2) { content.place(0, -by.roundToPx()) }
 }
 
 /** The bar over a player: close, where playback came from, and one [action]. */
@@ -211,7 +224,7 @@ internal fun PlayerTopBar(label: String, title: String, closeLabel: String, onCl
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         MusifyIconButton(Icons.Rounded.KeyboardArrowDown, closeLabel, onClose, tint = MusifyColors.Text, iconSize = 30.dp)
         if (label.isEmpty() && title.isEmpty()) Spacer(Modifier.weight(1f)) else Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary)
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.fontSize * 0.09f), color = PlayerSecondary, textAlign = TextAlign.Center)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         action()

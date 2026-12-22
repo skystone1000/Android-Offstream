@@ -28,11 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,7 @@ import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.MusifySeekBar
 import com.example.musify.ui.components.PlayButton
+import com.example.musify.ui.components.rememberScreenReader
 import com.example.musify.ui.layout.LOW_WINDOW_DP
 import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.layout.sideRoom
@@ -76,6 +79,8 @@ fun LyricsScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(background)) {
         val side = sideRoom(maxWidth, MAX_PLAYER_WIDTH) + 24.dp
         val low = maxHeight.value < LOW_WINDOW_DP
+        val controls = remember { mutableIntStateOf(0) }
+        val screenReader = rememberScreenReader()
         Column(Modifier.fillMaxSize().statusBarsPadding().sideInsets()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusifyIconButton(Icons.Rounded.KeyboardArrowDown, "Close lyrics", onClose, tint = Color.White, iconSize = 30.dp)
@@ -87,8 +92,8 @@ fun LyricsScreen(
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = side, end = side, top = if (low) 8.dp else 24.dp, bottom = if (low) 110.dp else 160.dp),
+                modifier = Modifier.weight(1f).endAbove(controls, screenReader),
+                contentPadding = PaddingValues(start = side, end = side, top = if (low) 8.dp else 24.dp, bottom = if (screenReader) 8.dp else if (low) 110.dp else 160.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (lyrics == null && !loading) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = UpcomingLyrics) }
@@ -121,6 +126,7 @@ fun LyricsScreen(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                .onSizeChanged { controls.intValue = it.height }
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(0f to background.copy(alpha = 0f), 0.35f to background))
                 .navigationBarsPadding()

@@ -49,7 +49,8 @@ Android-Spotify-Clone/                 repository root
 Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
 the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. The tests in
 `app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, and `ScreensTest` draws
-screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is.
+screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is. Its `pages_…` and `sheets_canBeUsedByAll_…` tests go through every page and sheet with
+Google's accessibility checks, as far as one screenful shows. A new page or sheet needs a line in `pages` or `sheets` there.
 
 ### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)
 
@@ -90,13 +91,14 @@ screens in the window of a phone, a sideways phone, a foldable, a tablet and a s
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
 | `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `MusifyTheme`. |
-| `ui/layout/WindowLayout.kt` | How screens arrange themselves by the window's size: `usesSideBar`, `isSideBySide`, `stackedCoverSize`, `columns` (`FittingColumns` for grids), `sideRoom`, `sideInsets`. |
+| `ui/layout/WindowLayout.kt` | How screens arrange themselves by the window's size: `usesSideBar`, `isSideBySide`, `stackedCoverSize`, `sideCoverSize`, `columns` (`FittingColumns` for grids), `sideRoom`, `sideInsets`. |
 | `ui/pip/Pip.kt` | `PipHost`, `rememberIsInPipMode`, `pipAspect`. |
 | `ui/components/Buttons.kt`, `Chips.kt`, `SearchField.kt`, `SortBar.kt`, `Banner.kt` | Buttons, filter chips, search inputs, the sort and grid bar, message banners. |
 | `ui/components/Cards.kt`, `Rows.kt`, `VideoItems.kt` | Tiles, cards, shelves, `TrackRow`, `LibraryRow`, `VideoCard`, `VideoRow`. |
 | `ui/components/CoverArt.kt`, `MusifyLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
 | `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport; the mini player, bottom bar, side bar and `ShellLayout` around the pages; headers. |
 | `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
+| `ui/components/ScreenReader.kt` | `rememberScreenReader`: whether TalkBack is on. A test can say so with `LocalScreenReader`. |
 | `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
 | `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |
 | `ui/screens/onboarding/` | `OnboardingScreen`: asks for media access |
@@ -163,6 +165,9 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
   `sideInsets()` to stay clear of a camera cutout and Android's buttons; backgrounds don't.
 - Accessibility: icon buttons get a `contentDescription`, titles use `semantics { heading() }`, decorative
   art uses `clearAndSetSemantics {}` or a null description, and the seek bar exposes `progressBarRangeInfo` and `setProgress`.
+- Text can be twice as large: use `heightIn(min = …)` with vertical padding, not `height`, around text. What can be tapped takes 48 dp, also when it is drawn smaller.
+- Everything clickable gets a `Role`. A card whose picture can show while its text is behind the mini player gets `readAs(…)`, because TalkBack leaves out covered text.
+- Text that changes by itself is read again each time it has TalkBack's focus. Round it, as `spokenPosition` does.
 - Models are `@Immutable` data classes, and every library version lives in `gradle/libs.versions.toml`.
 - Content must be original: no real artist names, cover art or lyrics, and no other service's branding.
 

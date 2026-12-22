@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -30,8 +31,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.PreviewData
 import com.example.musify.data.model.Artist
@@ -95,8 +99,12 @@ fun ArtistScreen(
                     ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
                         artist.name,
-                        style = MaterialTheme.typography.displayLarge,
-                        modifier = Modifier.align(Alignment.BottomStart).sideInsets().padding(horizontal = Spacing.screen, vertical = 12.dp).semantics { heading() },
+                        style = MaterialTheme.typography.displayLarge.copy(lineHeight = 1.1.em),
+                        // A long name gets smaller instead of running into the button above it.
+                        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.displayLarge.fontSize),
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.BottomStart).statusBarsPadding().sideInsets()
+                            .padding(start = Spacing.screen, end = Spacing.screen, top = 60.dp, bottom = 12.dp).semantics { heading() },
                     )
                 }
             }
@@ -147,7 +155,7 @@ fun ArtistScreen(
                         "Albums",
                         discography.map { ShelfItem(it.id, it.title, listOfNotNull(it.year?.toString(), "Album").joinToString(" · "), it.color, artworkUri = it.artworkUri) },
                         onItemClick = { onOpenCollection(it.key) },
-                        modifier = Modifier.padding(top = 24.dp),
+                        modifier = Modifier.sideInsets().padding(top = 24.dp),
                     )
                 }
             }

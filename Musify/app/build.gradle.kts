@@ -56,6 +56,7 @@ dependencies {
 
     implementation(libs.navigation3.runtime)
     implementation(libs.navigation3.ui)
+    implementation(libs.navigationevent.compose) // The bars follow a back gesture.
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

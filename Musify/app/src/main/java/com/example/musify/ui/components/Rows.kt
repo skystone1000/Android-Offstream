@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -77,7 +78,7 @@ fun EqualizerBars(
         modifier
             .width(height)
             .height(height)
-            .semantics { contentDescription = "Now playing" },
+            .semantics { contentDescription = if (animate) "Now playing" else "Paused" },
     ) {
         val barW = size.width / 4f
         val gap = (size.width - barW * 3) / 2f
@@ -123,7 +124,9 @@ fun TrackRow(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MusifyColors.TextMuted,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(18.dp),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.widthIn(min = 18.dp),
             )
         }
         if (showArt) {
@@ -173,6 +176,7 @@ fun LibraryRow(
     circle: Boolean = false,
     pinned: Boolean = false,
     highlighted: Boolean = false,
+    isPlaying: Boolean = false,
     artworkUri: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -180,7 +184,7 @@ fun LibraryRow(
         modifier
             .fillMaxWidth()
             .clickable(onClick = onClick, role = Role.Button)
-            .semantics { if (highlighted) stateDescription = "Now playing" }
+            .semantics { if (highlighted) stateDescription = if (isPlaying) "Now playing" else "Paused" }
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
