@@ -11,20 +11,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -32,9 +36,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.musify.data.Lyrics
 import com.example.musify.data.PreviewData
 import com.example.musify.data.currentLineIndex
-import com.example.musify.data.model.LyricLine
+import com.example.musify.media.rememberBackdrop
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.MusifySeekBar
@@ -42,25 +47,36 @@ import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
-import com.example.musify.ui.theme.shade
+import com.example.musify.ui.theme.UpcomingLyrics
+import kotlinx.coroutines.delay
 
-private val Upcoming = Color(0xFF2A0D05)
-
-/** 10 Lyrics: time-synced lines on the art color; tap a line to jump there. */
+/**
+ * 10 Lyrics: on the color of the cover. With times, the lines follow the song and a tap on one jumps there.
+ *
+ * @param lyrics null while they load, and for a song without any.
+ */
 @Composable
 fun LyricsScreen(
     state: PlayerState,
     positionMs: () -> Long,
-    lyrics: List<LyricLine>,
+    lyrics: Lyrics?,
     actions: PlayerActions,
     onClose: () -> Unit,
+    onShare: () -> Unit = {},
 ) {
     val track = state.current
-    val background = (track?.color ?: MusifyColors.Ember).shade(0.18f)
-    val timed = lyrics.fittedTo(state.durationMs)
-    val current = currentLineIndex(timed, positionMs())
-    val listState = rememberLazyListState()
-    LaunchedEffect(current) { if (current > 1) listState.animateScrollToItem(current - 1) }
+    val background = rememberBackdrop(track?.artworkUri, track?.color ?: MusifyColors.Surface)
+    val current = if (lyrics?.synced == true) currentLineIndex(lyrics.lines, positionMs()) else -1
+    val listState = remember(lyrics) { LazyListState() }
+    LaunchedEffect(listState, current) { if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    // Reading them takes a moment, and until then nobody knows whether there are any.
+    val noLyrics by produceState(false, track?.id, lyrics) {
+        value = false
+        if (lyrics == null) {
+            delay(LOADING_MS)
+            value = true
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -70,7 +86,7 @@ fun LyricsScreen(
                     Text(track?.title.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = Color.White)
                     Text(track?.artistNames.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFFBE3DA))
                 }
-                Spacer(Modifier.size(48.dp))
+                if (lyrics == null) Spacer(Modifier.size(48.dp)) else MusifyIconButton(Icons.Rounded.IosShare, "Share lyrics", onShare, tint = Color.White, iconSize = 20.dp)
             }
             LazyColumn(
                 state = listState,
@@ -78,9 +94,17 @@ fun LyricsScreen(
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 160.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (timed.isEmpty()) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = Upcoming) }
-                itemsIndexed(timed) { i, line ->
-                    val color by animateColorAsState(if (i <= current) Color.White else Upcoming, label = "line")
+                if (noLyrics) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = UpcomingLyrics) }
+                if (lyrics != null) itemsIndexed(lyrics.lines) { i, line ->
+                    if (line.text.isEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        return@itemsIndexed
+                    }
+                    if (!lyrics.synced) {
+                        Text(line.text, style = LyricsTextStyle, color = MusifyColors.Text)
+                        return@itemsIndexed
+                    }
+                    val color by animateColorAsState(if (i <= current) Color.White else UpcomingLyrics, label = "line")
                     Text(
                         line.text,
                         style = LyricsTextStyle,
@@ -107,6 +131,8 @@ fun LyricsScreen(
         }
     }
 }
+
+private const val LOADING_MS = 500L
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable

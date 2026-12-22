@@ -12,12 +12,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import com.example.musify.data.Lyrics
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Artist
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.counted
+import com.example.musify.data.shareText
 import com.example.musify.media.isExternalId
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
@@ -30,6 +32,7 @@ import com.example.musify.ui.components.ConfirmDialog
 import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.PlayerSheet
 import com.example.musify.ui.components.PlaylistNameDialog
+import com.example.musify.ui.components.ShareLyricsSheet
 import com.example.musify.ui.components.TrackOptionsSheet
 import com.example.musify.ui.components.contentsOf
 import com.example.musify.ui.components.subtitleOf
@@ -50,6 +53,9 @@ sealed interface AppSheet {
     data class CollectionOptions(val collection: MediaCollection) : AppSheet
     data class ArtistOptions(val artist: Artist) : AppSheet
     data object Player : AppSheet
+
+    /** Opens on the line sung at [positionMs]. */
+    data class ShareLyrics(val track: Track, val lyrics: Lyrics, val positionMs: Long) : AppSheet
     data class AddToPlaylist(val tracks: List<Track>) : AppSheet
 
     /** Makes a playlist and adds [tracks] to it. Without tracks, it opens the new playlist. */
@@ -87,6 +93,8 @@ fun MusifySheets(
         onAddToPlaylist = { onSheet(AppSheet.AddToPlaylist(tracks)) }.takeIf { tracks.any { !isExternalId(it.id) } },
     )
     fun trackActions(track: Track) = actions(listOf(track)).copy(
+        onToggleLike = { playerViewModel.toggleLike(track) }.takeIf { !isExternalId(track.id) },
+        liked = player.isLiked(track),
         onGoToAlbum = track.collectionId.takeIf { !track.isVideo && repository.collection(it) != null }?.let { { open(Route.Collection(it)) } },
         onGoToArtist = track.artistIds.firstOrNull { repository.artist(it) != null }?.let { { open(Route.Artist(it)) } },
         onShare = deviceActions.share(track),
@@ -141,6 +149,11 @@ fun MusifySheets(
                 actions = trackActions(track), onDismiss = dismiss,
             )
         }
+        is AppSheet.ShareLyrics -> ShareLyricsSheet(
+            sheet.lyrics, sheet.positionMs,
+            onShare = { deviceActions.shareText(shareText(it, sheet.track.title, sheet.track.artistNames)) },
+            onDismiss = dismiss,
+        )
         is AppSheet.AddToPlaylist -> AddToPlaylistSheet(
             repository.playlists.filter { it.isUserPlaylist }, sheet.tracks.map { it.id }, repository::contentsOf,
             onPick = { addTo(it.id, it.title, sheet.tracks) },

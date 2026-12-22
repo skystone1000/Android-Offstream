@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +31,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,12 +51,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.util.Consumer
@@ -72,6 +78,7 @@ import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.folderName
 import com.example.musify.data.model.formatFileSize
+import com.example.musify.media.rememberBackdrop
 import com.example.musify.player.PlayerState
 import com.example.musify.player.QueuedTrack
 import com.example.musify.settings.BackgroundVideoMode
@@ -139,7 +146,8 @@ fun VideoPlayerScreen(
             else -> null
         })
         if (!full && !inPip) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to (track?.color ?: MusifyColors.Surface).shade(0.6f), 0.7f to MusifyColors.Background)))
+            val backdrop = rememberBackdrop(track?.artworkUri, track?.color ?: MusifyColors.Surface)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to backdrop.shade(0.22f), 0.7f to MusifyColors.Background)))
         }
         // One Column for every layout, so the video view stays the same one and doesn't go black in between.
         Column(Modifier.fillMaxSize()) {
@@ -158,7 +166,7 @@ fun VideoPlayerScreen(
                 if (full || inPip) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
             if (!full && !inPip && track != null) {
-                Details(track, video, state.upNext.firstOrNull(), moreFromFolder, onSkipTo, onPlayVideo, onAddToPlaylist, onVideoOptions, onShare)
+                Details(track, video, state.isLiked(track), actions.toggleLike, state.upNext.firstOrNull(), moreFromFolder, onSkipTo, onPlayVideo, onAddToPlaylist, onVideoOptions, onShare)
             }
         }
     }
@@ -166,7 +174,7 @@ fun VideoPlayerScreen(
 
 @Composable
 private fun Details(
-    track: Track, video: Video?, next: QueuedTrack?, moreFromFolder: List<Video>,
+    track: Track, video: Video?, liked: Boolean, onToggleLike: () -> Unit, next: QueuedTrack?, moreFromFolder: List<Video>,
     onSkipTo: (Int) -> Unit, onPlayVideo: (Video) -> Unit, onAddToPlaylist: (Track) -> Unit, onVideoOptions: (Video) -> Unit, onShare: (() -> Unit)?,
 ) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = Spacing.screen)) {
     item {
@@ -176,9 +184,15 @@ private fun Details(
                 listOfNotNull(folderName(video.folder), "${video.width} × ${video.height}".takeIf { video.width > 0 }, video.sizeBytes.formatFileSize())
             }
             if (facts.any { it.isNotEmpty() }) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (video != null) PillButton(Icons.Rounded.Add, "Add to playlist") { onAddToPlaylist(track) }
-                if (onShare != null) PillButton(Icons.Rounded.IosShare, "Share", onShare)
+            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (video != null) {
+                    PillButton(
+                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Liked" else "Like",
+                        Modifier.semantics { toggleableState = ToggleableState(liked) }, if (liked) MusifyColors.Accent else MusifyColors.Text, onToggleLike,
+                    )
+                }
+                if (video != null) PillButton(Icons.Rounded.Add, "Add to playlist", onClick = { onAddToPlaylist(track) })
+                if (onShare != null) PillButton(Icons.Rounded.IosShare, "Share", onClick = onShare)
             }
         }
     }
@@ -194,13 +208,13 @@ private fun Details(
 }
 
 @Composable
-private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun PillButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, iconTint: Color = MusifyColors.Text, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 48.dp).padding(vertical = 5.dp).clip(Radii.pill).background(MusifyColors.SurfaceRaised).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        modifier.heightIn(min = 48.dp).padding(vertical = 5.dp).clip(Radii.pill).background(MusifyColors.SurfaceRaised).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.titleSmall)
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Equalizer
@@ -78,8 +79,15 @@ fun SettingsScreen(
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen)) {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             LibrarySection(settings, library, onUpdate, onRescan, onOpenFolders)
-            if (onOpenEqualizer != null) {
-                SettingsSection("Playback") { SettingRow(Icons.Rounded.Equalizer, "Equalizer", "Opens your phone's equalizer", onClick = onOpenEqualizer) }
+            SettingsSection("Playback") {
+                if (onOpenEqualizer != null) {
+                    SettingRow(Icons.Rounded.Equalizer, "Equalizer", "Opens your phone's equalizer", onClick = onOpenEqualizer)
+                    SettingDivider()
+                }
+                SettingRow(
+                    Icons.AutoMirrored.Rounded.VolumeUp, "Level the volume", "Plays loud songs quieter. Uses the ReplayGain tags in your files.",
+                    checked = settings.levelVolume, onCheckedChange = { on -> onUpdate { it.copy(levelVolume = on) } },
+                )
             }
             VideoSection(settings, pipSupported, onUpdate)
             SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }

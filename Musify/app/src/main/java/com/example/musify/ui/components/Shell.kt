@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.data.model.Track
+import com.example.musify.media.rememberBackdrop
 import com.example.musify.navigation.Tab
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
@@ -69,7 +70,7 @@ fun MiniPlayer(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(56.dp),
         shape = Radii.tile,
-        color = track.color.shade(0.62f),
+        color = rememberBackdrop(track.artworkUri, track.color).shade(0.4f),
         contentColor = MusifyColors.Text,
     ) {
         Box {

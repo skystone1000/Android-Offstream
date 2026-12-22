@@ -45,10 +45,11 @@ import com.example.musify.media.LocalMediaLibrary
 import com.example.musify.media.MediaAccess
 import com.example.musify.media.OpenRequest
 import com.example.musify.media.canReadAudio
+import com.example.musify.media.libraryIdOf
 import com.example.musify.media.mediaAccess
 import com.example.musify.media.rememberGrantedMedia
+import com.example.musify.media.rememberLyrics
 import com.example.musify.media.rememberMediaRequest
-import com.example.musify.media.libraryIdOf
 import com.example.musify.media.toTrack
 import com.example.musify.media.withDetails
 import com.example.musify.navigation.Navigator
@@ -232,6 +233,9 @@ private fun MusifyShell(
     }
     LaunchedEffect(inPip) { if (inPip) sheet = null }
 
+    // The player only knows what a media item holds; the library also knows the song's lyrics file.
+    val currentInLibrary = player.current?.let { repository.track(it.id) }
+
     // Mute is for the video being watched. It lasts while its queue is open, but not into a song.
     val watching = Route.VideoPlayer in navigator.backStack && player.current?.isVideo != false
     LaunchedEffect(watching) { if (!watching) playerViewModel.setMuted(false) }
@@ -371,7 +375,7 @@ private fun MusifyShell(
                 }
                 entry<Route.NowPlaying> {
                     NowPlayingScreen(
-                        player, positionMs, repository.lyrics(player.current?.id.orEmpty()), actions,
+                        player, positionMs, rememberLyrics(currentInLibrary), actions,
                         onClose = { navigator.pop() },
                         onOpenArtist = { id -> navigator.pop(); openArtist(id) },
                         onOpenQueue = { navigator.push(Route.Queue) },
@@ -391,7 +395,12 @@ private fun MusifyShell(
                     )
                 }
                 entry<Route.Lyrics> {
-                    LyricsScreen(player, positionMs, repository.lyrics(player.current?.id.orEmpty()), actions, onClose = { navigator.pop() })
+                    val lyrics = rememberLyrics(currentInLibrary)
+                    LyricsScreen(
+                        player, positionMs, lyrics, actions,
+                        onClose = { navigator.pop() },
+                        onShare = { if (currentInLibrary != null && lyrics != null) sheet = AppSheet.ShareLyrics(currentInLibrary, lyrics, position.value) },
+                    )
                 }
                 entry<Route.VideoPlayer> {
                     val current = player.current

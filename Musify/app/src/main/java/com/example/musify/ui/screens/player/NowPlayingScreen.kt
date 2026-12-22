@@ -39,10 +39,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.musify.data.Lyrics
 import com.example.musify.data.PreviewData
 import com.example.musify.data.currentLineIndex
-import com.example.musify.data.model.LyricLine
 import com.example.musify.media.isExternalId
+import com.example.musify.media.rememberBackdrop
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.components.CoverArt
@@ -54,6 +55,7 @@ import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
+import com.example.musify.ui.theme.UpcomingLyrics
 import com.example.musify.ui.theme.shade
 
 /** The callbacks every player screen shares. */
@@ -75,7 +77,7 @@ internal val PlayerSecondary = Color(0xFFE9DCD5)
 fun NowPlayingScreen(
     state: PlayerState,
     positionMs: () -> Long,
-    lyrics: List<LyricLine>,
+    lyrics: Lyrics?,
     actions: PlayerActions,
     onClose: () -> Unit,
     onOpenArtist: (String) -> Unit,
@@ -84,11 +86,11 @@ fun NowPlayingScreen(
     onMore: () -> Unit,
 ) {
     val track = state.current
-    val base = track?.color ?: MusifyColors.Surface
+    val backdrop = rememberBackdrop(track?.artworkUri, track?.color ?: MusifyColors.Surface)
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to base.shade(0.35f), 0.45f to base.shade(0.66f), 1f to MusifyColors.Background)),
+            .background(Brush.verticalGradient(0f to backdrop, 0.45f to backdrop.shade(0.48f), 1f to MusifyColors.Background)),
     ) {
         Column(
             Modifier
@@ -145,10 +147,10 @@ fun NowPlayingScreen(
                     MusifyIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onOpenQueue, tint = PlayerSecondary, iconSize = 22.dp)
                 }
             }
-            if (lyrics.isNotEmpty()) LyricsCard(
-                lyrics = lyrics.fittedTo(state.durationMs),
+            if (lyrics != null) LyricsCard(
+                lyrics = lyrics,
                 positionMs = positionMs,
-                color = track.color.shade(0.18f),
+                color = backdrop,
                 onOpen = onOpenLyrics,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
             )
@@ -169,9 +171,11 @@ internal fun PlayerTopBar(label: String, title: String, closeLabel: String, onCl
     }
 }
 
+/** The line being sung and the next ones, or the beginning of lyrics without times. */
 @Composable
-private fun LyricsCard(lyrics: List<LyricLine>, positionMs: () -> Long, color: Color, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val current = currentLineIndex(lyrics, positionMs()).coerceAtLeast(0)
+private fun LyricsCard(lyrics: Lyrics, positionMs: () -> Long, color: Color, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val current = if (lyrics.synced) currentLineIndex(lyrics.lines, positionMs()).coerceAtLeast(0) else 0
+    val coming = if (lyrics.synced) UpcomingLyrics else MusifyColors.Text
     Surface(onClick = onOpen, modifier = modifier.fillMaxWidth(), shape = Radii.panel, color = color, contentColor = Color.White) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,22 +186,12 @@ private fun LyricsCard(lyrics: List<LyricLine>, positionMs: () -> Long, color: C
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.25f), Radii.pill).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
-            lyrics.drop(current).take(3).forEachIndexed { i, line ->
-                Text(line.text, style = LyricsTextStyle.copy(fontSize = LyricsTextStyle.fontSize * 0.77f, lineHeight = LyricsTextStyle.lineHeight * 0.8f), color = if (i == 0) Color.White else Color(0xFF2A0D05))
+            lyrics.lines.withIndex().drop(current).filter { it.value.text.isNotEmpty() }.take(3).forEach { (i, line) ->
+                Text(line.text, style = LyricsTextStyle.copy(fontSize = LyricsTextStyle.fontSize * 0.77f, lineHeight = LyricsTextStyle.lineHeight * 0.8f), color = if (lyrics.synced && i == current) Color.White else coming)
             }
             Spacer(Modifier.height(4.dp))
         }
     }
-}
-
-/**
- * Lyric timestamps squeezed to fit a track shorter than the lyrics; unchanged for a track long enough to hold them.
- */
-internal fun List<LyricLine>.fittedTo(durationMs: Long): List<LyricLine> {
-    val end = (lastOrNull()?.timeMs ?: return this) + 7_000
-    if (durationMs <= 0 || durationMs >= end) return this
-    val scale = durationMs.toDouble() / end
-    return map { it.copy(timeMs = (it.timeMs * scale).toLong()) }
 }
 
 @Preview(widthDp = 390, heightDp = 844)

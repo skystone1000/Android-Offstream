@@ -193,7 +193,7 @@ private fun CardsPreview() = MusifyTheme {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionHeader("Jump back in", actionLabel = "Show all")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickPickTile("Liked Songs", MusifyColors.Cobalt, {}, Modifier.weight(1f))
+                QuickPickTile("Liked", MusifyColors.Cobalt, {}, Modifier.weight(1f))
                 QuickPickTile("Focus Flow", MusifyColors.Teal, {}, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

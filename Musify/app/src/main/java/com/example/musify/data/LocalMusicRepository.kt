@@ -3,7 +3,6 @@ package com.example.musify.data
 import com.example.musify.data.model.Artist
 import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.LibraryItem
-import com.example.musify.data.model.LyricLine
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.paletteColor
@@ -80,9 +79,6 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
     override val hasDeviceMedia by lazy {
         index.tracks.any { !DemoMedia.isDemo(it.id) } || index.videos.any { !DemoMedia.isDemo(it.id) }
     }
-
-    /** Local files have no lyrics yet (docs/BACKLOG.md). */
-    override fun lyrics(trackId: String): List<LyricLine> = emptyList()
 
     override fun search(query: String): SearchResults {
         val results = index.search(query)

@@ -102,8 +102,6 @@ class LocalMusicRepositoryTest {
         assertEquals(listOf("p5"), r.playlists.map { it.id })
     }
 
-    @Test fun lyrics_isEmpty() = assertTrue(repo().lyrics("t1").isEmpty())
-
     @Test fun collection_unknownId_isNull() = assertNull(repo().collection("p404"))
 
     @Test fun hasDeviceMedia_falseWithOnlyDemoItems() {

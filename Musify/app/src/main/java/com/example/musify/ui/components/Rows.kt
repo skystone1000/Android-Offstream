@@ -236,7 +236,7 @@ private fun RowsPreview() = MusifyTheme {
             TrackRow(t, {}, isCurrent = true, isPlaying = false)
             TrackRow(t.copy(title = "Harbour lights", isVideo = true, color = MusifyColors.Orchid), {}, onMore = {})
             TrackRow(t, {}, number = 1, artSize = 44.dp, subtitle = "48,201,577")
-            LibraryRow("Liked Songs", "Playlist · 6 songs", MusifyColors.Cobalt, {}, pinned = true)
+            LibraryRow("Liked", "Playlist · 6 songs", MusifyColors.Cobalt, {}, pinned = true)
             LibraryRow("Halcyon Drive", "Artist", MusifyColors.Cobalt, {}, circle = true)
             FolderRow("Road", "Music/Road · 18 songs", MusifyColors.Cobalt, {})
         }

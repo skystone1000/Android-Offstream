@@ -12,9 +12,12 @@ import android.util.Log
 import android.util.LruCache
 import android.util.Size
 import androidx.annotation.OptIn
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -25,6 +28,7 @@ import com.example.musify.appContainer
 import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.theme.ArtSwatch
 import com.example.musify.ui.theme.pickArtColor
+import com.example.musify.ui.theme.readableBackdrop
 import java.io.IOException
 import java.util.Collections
 import kotlinx.coroutines.CoroutineDispatcher
@@ -146,4 +150,18 @@ fun rememberArtwork(uri: String?, sizePx: Int): ImageBitmap? {
     val loader = LocalContext.current.appContainer?.artwork ?: return null
     val artwork by produceState(loader.cached(uri, sizePx), uri, sizePx) { value = loader.load(uri, sizePx) }
     return artwork
+}
+
+/**
+ * A background in the color of a cover, dark enough to read text on. It's made from [fallback] until the first cover
+ * was read, and for items without one. When the item changes, the old color stays until the new one can fade in.
+ */
+@Composable
+fun rememberBackdrop(artworkUri: String?, fallback: Color): Color {
+    val loader = LocalContext.current.appContainer?.artwork
+    val cover by produceState(artworkUri?.let { loader?.cachedColor(it) }, artworkUri, loader) {
+        value = artworkUri?.let { loader?.color(it) }
+    }
+    val target = remember(cover, fallback) { readableBackdrop(cover ?: fallback) }
+    return animateColorAsState(target, tween(300), label = "backdrop").value
 }

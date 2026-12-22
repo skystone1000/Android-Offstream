@@ -5,10 +5,15 @@ import android.net.Uri
 import android.util.Log
 import android.util.LruCache
 import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.MetadataRetriever
+import com.example.musify.appContainer
 import com.example.musify.data.Lyrics
 import com.example.musify.data.decodeText
 import com.example.musify.data.model.Track
@@ -25,11 +30,13 @@ class LyricsLoader(private val context: Context) {
 
     private val recent = LruCache<String, Found>(20)
 
+    /** What [load] found before, or null when it has to read the file first. */
+    fun cached(track: Track): Lyrics? = recent.get(key(track))?.lyrics
+
     /** From the `.lrc` file next to [track], else from its tags. Null for videos and files from other apps. */
     suspend fun load(track: Track): Lyrics? {
         if (track.isVideo || isExternalId(track.id)) return null
-        val key = "${track.uri} ${track.lyricsUri}"
-        recent.get(key)?.let { return it.lyrics }
+        recent.get(key(track))?.let { return it.lyrics }
         var failed = false
         suspend fun attempt(read: () -> String?): Lyrics? = try {
             runInterruptible(Dispatchers.IO) { read()?.let(::parseLyrics) }
@@ -41,9 +48,11 @@ class LyricsLoader(private val context: Context) {
             null
         }
         val lyrics = track.lyricsUri?.let { attempt { readFile(it) } } ?: attempt { lyricsIn(readTags(track.uri)) }
-        if (!failed) recent.put(key, Found(lyrics))
+        if (!failed) recent.put(key(track), Found(lyrics))
         return lyrics
     }
+
+    private fun key(track: Track) = "${track.uri} ${track.lyricsUri}"
 
     private fun readFile(uri: String): String? {
         val input = context.contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Can't open $uri")
@@ -73,6 +82,14 @@ class LyricsLoader(private val context: Context) {
     private companion object {
         const val MAX_FILE_BYTES = 512 * 1024
     }
+}
+
+/** The lyrics of [track], or null while they load and when there are none. Never the lyrics of the song before it. */
+@Composable
+fun rememberLyrics(track: Track?): Lyrics? {
+    val loader = LocalContext.current.appContainer?.lyrics
+    if (track == null || loader == null) return null
+    return key(track.uri, track.lyricsUri) { produceState(loader.cached(track)) { value = loader.load(track) }.value }
 }
 
 @OptIn(UnstableApi::class)

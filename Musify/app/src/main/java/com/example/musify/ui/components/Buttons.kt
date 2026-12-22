@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -56,6 +57,7 @@ fun MusifyButton(
     size: ButtonSize = ButtonSize.Large,
     leadingIcon: ImageVector? = null,
     borderColor: Color = if (size == ButtonSize.Small) MusifyColors.OutlineStrong else MusifyColors.Outline,
+    enabled: Boolean = true,
 ) {
     val (container, content) = when (variant) {
         ButtonVariant.Primary -> MusifyColors.Accent to MusifyColors.OnAccent
@@ -65,7 +67,8 @@ fun MusifyButton(
     val large = size == ButtonSize.Large
     Surface(
         onClick = onClick,
-        modifier = modifier.height(if (large) 52.dp else 32.dp),
+        modifier = modifier.height(if (large) 52.dp else 32.dp).alpha(if (enabled) 1f else 0.4f),
+        enabled = enabled,
         shape = Radii.pill,
         color = container,
         contentColor = content,

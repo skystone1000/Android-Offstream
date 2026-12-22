@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.PersonOutline
@@ -135,6 +137,8 @@ data class ItemActions(
     val onPlayNext: () -> Unit = {},
     val onAddToQueue: () -> Unit = {},
     val onPlayAudioOnly: (() -> Unit)? = null,
+    val onToggleLike: (() -> Unit)? = null,
+    val liked: Boolean = false,
     val onAddToPlaylist: (() -> Unit)? = null,
     val onRemoveFromPlaylist: (() -> Unit)? = null,
     val onGoToAlbum: (() -> Unit)? = null,
@@ -164,6 +168,9 @@ private fun ItemActionRows(actions: ItemActions, close: CloseSheet) {
     SheetAction(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", { close(actions.onPlayNext) })
     SheetAction(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue", { close(actions.onAddToQueue) })
     actions.onPlayAudioOnly?.let { SheetAction(Icons.Rounded.Headphones, "Play the sound only", { close(it) }) }
+    actions.onToggleLike?.let {
+        SheetAction(if (actions.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (actions.liked) "Remove from Liked" else "Like", { close(it) })
+    }
     actions.onAddToPlaylist?.let { SheetAction(Icons.Rounded.Add, "Add to playlist", { close(it) }) }
     actions.onRemoveFromPlaylist?.let { SheetAction(Icons.Rounded.Close, "Remove from this playlist", { close(it) }) }
     actions.onGoToAlbum?.let { SheetAction(Icons.Rounded.Album, "Go to album", { close(it) }) }

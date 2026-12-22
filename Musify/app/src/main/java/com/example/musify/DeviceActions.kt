@@ -24,8 +24,8 @@ import com.example.musify.data.model.Track
 import com.example.musify.media.isExternalId
 import com.example.musify.ui.pip.LocalPipHost
 
-/** What can be done with a file on the phone outside the app. Each is null when it isn't possible for that item. */
-class DeviceActions(val share: (Track) -> (() -> Unit)?, val delete: (Track) -> (() -> Unit)?)
+/** What can be done outside the app. [share] and [delete] give null for an item they can't handle. */
+class DeviceActions(val share: (Track) -> (() -> Unit)?, val delete: (Track) -> (() -> Unit)?, val shareText: (String) -> Unit)
 
 /** Deleting needs Android's own confirmation, which exists from Android 11. */
 private val canDelete = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -56,6 +56,10 @@ fun rememberDeviceActions(onDeleted: (id: String, title: String) -> Unit, onMess
                     }
                 }
             },
+            shareText = { text ->
+                pip?.beforeOwnScreen()
+                context.choose(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "No app can take this text", message)
+            },
         )
     }
 }
@@ -70,9 +74,11 @@ private fun Context.share(track: Track, onMessage: (String) -> Unit) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newUri(contentResolver, track.title, uri) // Lets the share sheet show a preview.
-    try {
-        startActivity(Intent.createChooser(send, null))
-    } catch (e: ActivityNotFoundException) {
-        onMessage("No app can take this file")
-    }
+    choose(send, "No app can take this file", onMessage)
+}
+
+private fun Context.choose(send: Intent, noApp: String, onMessage: (String) -> Unit) = try {
+    startActivity(Intent.createChooser(send, null))
+} catch (e: ActivityNotFoundException) {
+    onMessage(noApp)
 }

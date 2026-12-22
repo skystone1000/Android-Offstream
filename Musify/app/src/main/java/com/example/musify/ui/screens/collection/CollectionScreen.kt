@@ -41,6 +41,7 @@ import com.example.musify.data.PreviewData
 import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
+import com.example.musify.media.rememberBackdrop
 import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.components.BackBar
@@ -80,7 +81,7 @@ fun CollectionScreen(
     val tracks = remember(repository, collection) { repository.tracksOf(collection) }
     val meta = remember(collection, tracks) { meta(collection, tracks) }
     val isThisPlaying = player.contextId == collection.id && player.current != null
-    val headerColor = collection.color.tint(0.12f)
+    val backdrop = rememberBackdrop(collection.artworkUri, collection.color)
 
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(listState, tracks, { it.id }) { from, to -> onMoveTrack?.invoke(tracks[from], tracks[to]) }
@@ -93,7 +94,7 @@ fun CollectionScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(440.dp)
-                            .background(Brush.verticalGradient(0f to headerColor, 0.45f to collection.color.shade(0.45f), 1f to MusifyColors.Background)),
+                            .background(Brush.verticalGradient(0f to backdrop.tint(0.12f), 0.45f to backdrop.shade(0.1f), 1f to MusifyColors.Background)),
                     )
                     Column {
                         BackBar(onBack)
@@ -123,7 +124,7 @@ fun CollectionScreen(
                             Text(meta, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 6.dp))
                         }
                         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = Spacing.screen, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // Liked Songs is always in the library.
+                            // Liked is always in the library.
                             if (collection.id != LIKED_ID) {
                                 IconToggle(Icons.Rounded.FavoriteBorder, "Save to Your Library", saved, onToggleSaved, activeIcon = Icons.Rounded.Favorite)
                             }

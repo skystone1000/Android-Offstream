@@ -37,10 +37,10 @@ object PreviewData {
         ),
     )
 
-    val lyrics = listOf(
+    val lyrics = Lyrics(synced = true, lines = listOf(
         LyricLine(2_000, "Hum along, this line is a demo"),
         LyricLine(8_000, "The next one is a demo too"),
         LyricLine(14_000, "Nothing here was ever sung"),
         LyricLine(20_000, "It only shows you what it could do"),
-    )
+    ))
 }

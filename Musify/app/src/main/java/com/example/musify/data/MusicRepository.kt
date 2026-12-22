@@ -2,12 +2,11 @@ package com.example.musify.data
 
 import com.example.musify.data.model.Artist
 import com.example.musify.data.model.LibraryItem
-import com.example.musify.data.model.LyricLine
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 
-/** The id of the Liked Songs playlist. */
+/** The id of the Liked playlist. */
 const val LIKED_ID = "liked"
 
 /** Everything the screens show. One instance is a snapshot: a new scan or a new like makes a new repository. */
@@ -17,7 +16,7 @@ interface MusicRepository {
     fun video(id: String): Video?
     fun artist(id: String): Artist?
 
-    /** An album, a folder, a genre, Liked Songs or a user playlist. */
+    /** An album, a folder, a genre, Liked or a user playlist. */
     fun collection(id: String): MediaCollection?
     fun tracksOf(collection: MediaCollection): List<Track>
 
@@ -32,7 +31,7 @@ interface MusicRepository {
     val folders: List<MediaCollection>
     val genres: List<MediaCollection>
 
-    /** Liked Songs, then the user's playlists. */
+    /** Liked, then the user's playlists. */
     val playlists: List<MediaCollection>
     val quickPicks: List<MediaCollection>
     val recentlyPlayed: List<MediaCollection>
@@ -50,7 +49,6 @@ interface MusicRepository {
     /** False when only the bundled demo song and video are there. */
     val hasDeviceMedia: Boolean
 
-    fun lyrics(trackId: String): List<LyricLine>
     fun search(query: String): SearchResults
 }
 
