@@ -58,11 +58,11 @@ These need an online music source.
 | Id | Item | Today |
 |---|---|---|
 | B-27 | **Automatic checks on GitHub** (build, lint, tests) | None |
-| B-28 | **Screen and screenshot tests** | None. There are unit tests only. |
+| B-28 | **Screen and screenshot tests** | None. There are unit tests, and one test on a device that reads the library through the service (`BrowseServiceTest`). |
 | B-29 | **Signed release build** and baseline profile | The release APK is unsigned |
 | B-30 | **License for the repository** | None, so others can't legally reuse the code |
-| B-61 | **Check Android Auto for real**, in a car or with Google's desktop simulator | Only an automated test reads the lists. The look, voice search and covers in a car are unchecked. |
+| B-61 | **Check Android Auto for real**, in a car or with Google's desktop simulator | Only an automated test reads the lists. The look, voice search and covers in a car are unchecked. So are long lists in a car that asks for all of one at once: Media3 cuts them at 262 KB. Cars with their own Android system get no covers, because `ArtworkProvider` doesn't know them. |
 | B-53 | **Test on Android 17** | Put off. On an API 37 emulator, run `adb shell cmd audio set-enable-hardening throw`, play in the background and resume from the notification. Expected: no `AudioHardening` exception in logcat. The app targets Android 17, where background audio that breaks the rules goes silent without an error. |
-| B-54 | **Test on Android 8 to 12** | Put off. These versions use a different storage permission, file paths and cover-art loading, and Android 8 to 11 enter picture-in-picture another way and choose the widget's layout another way. Test at least Android 8 (API 26), the oldest supported version. Also check that genres show up on all of them, and that lyrics and subtitle files are found: Android 10 may hide them from apps. |
+| B-54 | **Test on Android 8 to 12** | Put off. These versions use a different storage permission, file paths and cover-art loading, and Android 8 to 11 enter picture-in-picture another way and choose the widget's layout another way. On Android 8 a car that starts a song can't be recognised, so nothing plays there. Test at least Android 8 (API 26), the oldest supported version. Also check that genres show up on all of them, and that lyrics and subtitle files are found: Android 10 may hide them from apps. |
 | B-55 | **Test on Android 13 to 15** | Put off. Lower risk: Android 14 and 15 use the same media permissions as the Android 16 emulator. Android 13 has no "allow only some videos" choice. |
 | B-57 | **Keep playlists when MediaStore gives files new ids** (after its data was cleared, or on a new phone) | Playlists and likes only store ids, so they lose those files. They could also store the path and match by it. On Android 16 it couldn't be reproduced: moving, renaming, copying back and wiping MediaStore's data all kept the ids. Check older versions first (B-54). |

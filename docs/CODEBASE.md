@@ -35,7 +35,7 @@ Android-Spotify-Clone/                 repository root
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
         └── src/main/
-            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, widget, media button receiver
+            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, widget, play button receiver
             ├── res/
             │   ├── drawable/          adaptive launcher icon layers (background, foreground, monochrome), widget icons and shapes
             │   ├── layout/            the widget: wide, tall and empty
@@ -81,6 +81,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
 | `playback/PlaybackService.kt` | The service that owns the player and the media session, and answers cars. |
 | `playback/BrowseTree.kt`, `BrowseAccess.kt` | The library as lists for a car, and what a tap plays; who may read them. |
+| `playback/PlayButtonReceiver.kt` | Play buttons of headsets, the system and the widget while the app is closed. |
 | `playback/PlaybackPolicies.kt` | Rules for errors, counting plays, the sleep timer and restoring the queue. |
 | `playback/SessionRepository.kt` | Saving and loading the last queue. |
 | `playback/VideoQueue.kt`, `QueueShuffleOrder.kt` | Where a tapped video goes in the queue; shuffle that respects "play next". |
@@ -108,7 +109,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 
 - **App launch:** `MainActivity`, then `MusifyApp`. The first screen is `OnboardingScreen` until media access is granted, then Home.
 - **Open with:** a `VIEW` intent for `audio/*` or `video/*` also starts `MainActivity`.
-- **Playback:** `PlaybackService`, started by the app's `MediaController`, or by a media button through Media3's `MediaButtonReceiver`.
+- **Playback:** `PlaybackService`, started by the app's `MediaController`, or by a play button through `PlayButtonReceiver`.
   Android Auto and Android's resume card connect to it by themselves.
 - **Previews:** every screen and component file has a `@Preview` (except the video player, which needs a real
   player). Open the file in Android Studio's split or design view.

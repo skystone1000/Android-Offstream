@@ -80,6 +80,7 @@ import com.example.musify.ui.screens.settings.FoldersScreen
 import com.example.musify.ui.screens.settings.LibrarySummary
 import com.example.musify.ui.screens.settings.SettingsScreen
 import com.example.musify.ui.screens.video.VideoPlayerScreen
+import com.example.musify.ui.screens.video.rememberSubtitlePicker
 import com.example.musify.ui.screens.videos.VideosScreen
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.Radii
@@ -212,6 +213,8 @@ private fun MusifyShell(
         },
         onMessage = showMessage,
     )
+    // Not in the video screen: it isn't there any more if Android had to end the activity behind the file picker.
+    val pickSubtitle = rememberSubtitlePicker(controller, playerViewModel::addSubtitle, showMessage)
 
     val resolver = LocalContext.current.contentResolver
     LaunchedEffect(opened) {
@@ -417,9 +420,8 @@ private fun MusifyShell(
                         onMuted = playerViewModel::setMuted,
                         onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
                         onVideoOptions = videoOptions,
-                        onAddSubtitle = playerViewModel::addSubtitle,
+                        onAddSubtitle = pickSubtitle,
                         onRemoveSubtitle = playerViewModel::removeSubtitle,
-                        onMessage = showMessage,
                         onShare = current?.let(deviceActions.share),
                     )
                 }

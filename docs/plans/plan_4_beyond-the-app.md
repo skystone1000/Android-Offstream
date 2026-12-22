@@ -1,6 +1,6 @@
 ---
 title: Beyond the app - Android Auto, resume card, home-screen widget and picked subtitles
-status: active
+status: completed
 last_updated: 2026-12-22
 scope: The next set of backlog features, all of them working without internet. Lets people reach their music without opening Musify (Android Auto, Android's resume card, a home-screen widget), makes resuming with the app closed complete, and lets the user pick a subtitle file that Android hides. Covers B-19, B-20, B-59 and B-60. Everything else stays in docs/BACKLOG.md.
 ---

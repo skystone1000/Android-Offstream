@@ -3,6 +3,9 @@ package com.example.musify.media
 import com.example.musify.AppContainer
 import com.example.musify.data.LocalMusicRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -28,4 +31,18 @@ suspend fun <T : Any> awaitLibrary(canRead: Boolean, value: Flow<T?>, timeoutMs:
             current != null
         }
     }
+}
+
+/** Every value after the one there is now, so also the first one if there is none yet. */
+fun <T : Any> StateFlow<T?>.changes(): Flow<T> {
+    val now = value
+    return filterNotNull().dropWhile { it === now }
+}
+
+/** Whether a play button would do anything while the app is closed. */
+suspend fun AppContainer.hasSomethingToPlay(): Boolean {
+    if (nowPlaying.value != null) return true
+    readyRepository() // Without it, lastSession() doesn't know which files are gone.
+    val session = lastSession() ?: return false
+    return canPlay(session.items[session.index].id)
 }

@@ -51,7 +51,7 @@ fun MediaItem.forDisplay(packageName: String): MediaItem = buildUpon()
     .build()
 
 private fun sharedArtwork(uri: String, packageName: String): Uri? =
-    artworkPath(uri)?.let { Uri.parse("content://${ArtworkProvider.authority(packageName)}/$it") }
+    artworkPath(uri, packageName)?.let { Uri.parse("content://${ArtworkProvider.authority(packageName)}/$it") }
 
 /**
  * A row of [BrowseTree] for a car. A song has no uri here: the service finds it again by its id. The cover comes from
@@ -133,3 +133,11 @@ private fun StoredItem.toTrack() = Track(
     id = id, title = title, artistIds = emptyList(), artistNames = artist, collectionId = "",
     color = paletteColor(id), durationMs = 0, uri = uri, isVideo = isVideo, artworkUri = uri.ifEmpty { null },
 )
+
+/**
+ * A track's id without the number the player puts in front of it. It only does that for a video with subtitle files, so
+ * without this a track isn't the same one after the first file was added.
+ */
+fun trackKey(formatId: String?): String? = formatId?.replace(TRACK_NUMBER, "")
+
+private val TRACK_NUMBER = Regex("^\\d+:")

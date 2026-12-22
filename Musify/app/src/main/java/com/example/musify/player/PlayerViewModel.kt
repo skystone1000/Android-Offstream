@@ -16,6 +16,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
@@ -47,6 +49,7 @@ import com.example.musify.playback.toPlayContext
 import com.example.musify.playback.toRestorable
 import com.example.musify.playback.toState
 import com.example.musify.playback.toStoredItem
+import com.example.musify.playback.trackKey
 import com.example.musify.playback.videoQueueAction
 import com.example.musify.userdata.StoredSubtitle
 import com.example.musify.userdata.UserData
@@ -149,6 +152,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var queue: List<Track> = emptyList()
     private var upNextIndices: List<Int> = emptyList()
 
+    /** The types and [trackKey]s that the user had chosen before the video was loaded again. */
+    private var tracksToChoose: List<Pair<Int, String?>> = emptyList()
+
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_TIMELINE_CHANGED)) readQueue()
@@ -157,6 +163,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
             sync()
         }
+
+        override fun onTracksChanged(tracks: Tracks) { controller?.let { chooseTracks(it, tracks) } }
     }
 
     private val controllerListener = object : MediaController.Listener {
@@ -226,6 +234,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (stored.shuffle) {
             controller.sendCustomCommand(MusifyCommands.SHUFFLE_ORDER, bundleOf(MusifyCommands.ORDER to queue.shuffleOrder.toIntArray()))
         }
+        controller.pause() // A play button that found nothing to play leaves the player set to play.
         controller.setMediaItems(items, queue.index, queue.positionMs)
     }
 
@@ -301,15 +310,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Adds a subtitle file to a video and shows it. */
-    fun addSubtitle(videoId: String, subtitle: StoredSubtitle) = changeSubtitles(videoId, show = true) { addSubtitle(videoId, subtitle) }
+    fun addSubtitle(videoId: String, subtitle: StoredSubtitle) =
+        changeSubtitles(videoId, show = true, onFailure = { if (subtitle.uri !in userData.data.value.subtitleFiles()) stopReading(subtitle.uri) }) {
+            addSubtitle(videoId, subtitle)
+        }
 
     /** Takes a subtitle file away from a video again. The file itself stays. */
     fun removeSubtitle(videoId: String, uri: String) = changeSubtitles(videoId, show = false) { removeSubtitle(videoId, uri) }
 
-    private fun changeSubtitles(videoId: String, show: Boolean, change: UserData.() -> UserData) {
-        viewModelScope.launch {
+    private fun changeSubtitles(videoId: String, show: Boolean, onFailure: () -> Unit = {}, change: UserData.() -> UserData) {
+        container.scope.launch {
             val saved = changeUserData(change)
             if (saved == null) {
+                onFailure()
                 _state.update { it.copy(lastError = "The subtitles couldn't be saved") }
                 return@launch
             }
@@ -319,16 +332,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Changes the user's data, and gives back the permission to read subtitle files that no video has any more. */
     private suspend fun changeUserData(change: UserData.() -> UserData): UserData? {
-        fun UserData.files() = subtitles.values.flatten().map { it.uri }.toSet()
         val (before, after) = userData.updateAndGet { change().let { it to (this to it) } } ?: return null
-        for (uri in before.files() - after.files()) {
-            try {
-                getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (e: SecurityException) {
-                Log.d("PlayerViewModel", "No permission left for $uri")
-            }
-        }
+        (before.subtitleFiles() - after.subtitleFiles()).forEach(::stopReading)
         return after
+    }
+
+    private fun UserData?.subtitleFiles(): Set<String> = this?.subtitles.orEmpty().values.flatten().map { it.uri }.toSet()
+
+    private fun stopReading(uri: String) = try {
+        getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } catch (e: SecurityException) {
+        Log.d("PlayerViewModel", "No permission left for $uri")
+        Unit
     }
 
     /**
@@ -337,6 +352,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
      */
     private fun reloadCurrent(track: Track, showSubtitles: Boolean) = withPlayer { player ->
         if (player.currentMediaItem?.mediaId != track.id) return@withPlayer
+        // The player ties a choice to the numbered track (see [trackKey]), and would forget it.
+        val chosen = player.currentTracks.groups.filter { it.mediaTrackGroup in player.trackSelectionParameters.overrides }
+        tracksToChoose = chosen.filter { it.type == C.TRACK_TYPE_AUDIO || !showSubtitles }
+            .flatMap { group -> List(group.length) { it }.filter(group::isTrackSelected).map { group.type to trackKey(group.getTrackFormat(it).id) } }
         val old = player.currentMediaItemIndex
         player.addMediaItem(old + 1, track.toMediaItem())
         player.seekTo(old + 1, player.currentPosition)
@@ -345,6 +364,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
         }
+    }
+
+    /** Chooses the same tracks again after [reloadCurrent]. */
+    private fun chooseTracks(player: Player, tracks: Tracks) {
+        if (tracks.isEmpty || tracksToChoose.isEmpty()) return
+        val overrides = tracks.groups.flatMap { group ->
+            List(group.length) { it }.filter { group.type to trackKey(group.getTrackFormat(it).id) in tracksToChoose }
+                .map { TrackSelectionOverride(group.mediaTrackGroup, it) }
+        }
+        tracksToChoose = emptyList()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply { overrides.forEach(::setOverrideForType) }.build()
     }
 
     /** Plays what an assistant was asked for, the way a car does. */
@@ -428,7 +458,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         withPlayer { player ->
             for (i in player.mediaItemCount - 1 downTo 0) if (player.getMediaItemAt(i).mediaId == trackId) player.removeMediaItem(i)
         }
-        viewModelScope.launch { changeUserData { forget(trackId) } }
+        container.scope.launch { changeUserData { forget(trackId) } } // Also when the app is closed right now.
     }
 
     fun consumeError() = _state.update { it.copy(lastError = null) }

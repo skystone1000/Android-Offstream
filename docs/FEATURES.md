@@ -87,15 +87,15 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   a button for the previous item. After Musify was closed it shows the last queue, and play goes on with it without opening the app.
   A tap anywhere else opens Musify. Before anything was played it says "Tap to choose music".
 - **How it works:** `PlaybackService` puts what is playing in `AppContainer.nowPlaying`, and `AppContainer` draws the widget
-  again when that or the library changes. Without media access, the play button opens Musify.
+  again when that or the library changes. Without media access, the play button opens Musify. The other buttons go through the widget itself to the running player.
 - **Files:** `widget/PlayerWidget.kt`, `widget/WidgetState.kt`, `res/layout/widget_*.xml`, `res/xml/player_widget.xml`.
 
 ## Android Auto
 - **What it does:** Musify is a media app in Android Auto. It has four tabs: Home (all songs, then the quick picks), Playlists,
   Albums and Artists. A tap on a song plays it with the rest of its list. Search works too, also by voice.
-  On the phone, an assistant can also ask Musify to play something. Videos and empty playlists aren't listed. Only Musify, Android itself and Android Auto can read these lists; other apps can't.
+  On the phone, an assistant can also ask Musify to play something. Videos and empty playlists aren't listed. Musify, Android itself, Android Auto and apps you gave access to notifications (such as a watch's) can read these lists; other apps can't connect.
 - **How it works:** the car reads `BrowseTree` through `PlaybackService`, and covers through `ArtworkProvider`. It works without
-  opening Musify first, but needs the media access. It was checked with an automated test, not in a car yet.
+  opening Musify first, but needs the media access. It was checked with an automated test, not in a car yet. Known limits: a car that asks for a whole list at once gets very long ones cut short, and a car with its own Android system, without Android Auto, shows no covers.
 - **Files:** `playback/BrowseTree.kt`, `playback/BrowseAccess.kt`, `playback/PlaybackService.kt`, `media/ArtworkProvider.kt`, `media/LibraryAccess.kt`.
 
 ## Now Playing

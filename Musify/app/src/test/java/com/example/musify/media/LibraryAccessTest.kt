@@ -3,7 +3,9 @@ package com.example.musify.media
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,6 +34,19 @@ class LibraryAccessTest {
         }
         assertEquals("x", found)
         assertEquals(1, scans)
+    }
+
+    /** A car that asked too early got an error, so it has to hear about the first library as well. */
+    @Test fun changes_includeTheFirstLibrary_butNotOneThatWasThereAlready() = runTest(UnconfinedTestDispatcher()) {
+        val library = MutableStateFlow<String?>(null)
+        val early = mutableListOf<String>()
+        val late = mutableListOf<String>()
+        backgroundScope.launch { library.changes().toList(early) }
+        library.value = "a"
+        backgroundScope.launch { library.changes().toList(late) }
+        library.value = "b"
+        assertEquals(listOf("a", "b"), early)
+        assertEquals(listOf("b"), late)
     }
 
     @Test fun tooSlow_givesUp() = runTest {

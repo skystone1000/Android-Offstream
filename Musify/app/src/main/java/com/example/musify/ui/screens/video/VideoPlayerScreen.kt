@@ -96,7 +96,6 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.Radii
 import com.example.musify.ui.theme.Spacing
 import com.example.musify.ui.theme.shade
-import com.example.musify.userdata.StoredSubtitle
 
 /**
  * 11 Video: the video that is current in the shared queue, with its own controls and gestures, what comes next,
@@ -122,9 +121,8 @@ fun VideoPlayerScreen(
     onMuted: (Boolean) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onVideoOptions: (Video) -> Unit,
-    onAddSubtitle: (videoId: String, StoredSubtitle) -> Unit,
+    onAddSubtitle: (Video) -> Unit,
     onRemoveSubtitle: (videoId: String, uri: String) -> Unit,
-    onMessage: (String) -> Unit,
     onShare: (() -> Unit)? = null,
 ) {
     val track = state.current
@@ -135,9 +133,8 @@ fun VideoPlayerScreen(
     if (stayUpright) WhenHeldUpright { stayUpright = false }
     val playback = rememberVideoPlayback(player, state.isPlaying, settings.backgroundVideo)
 
-    val pickSubtitle = rememberSubtitlePicker(player, onAddSubtitle, onMessage)
     // A file from another app can't be opened again later, so it can't keep any either.
-    val subtitles = video?.let { v -> SubtitleActions(v.subtitles.filter { it.picked }, add = { pickSubtitle(v) }, remove = { uri -> onRemoveSubtitle(v.id, uri) }) }
+    val subtitles = video?.let { v -> SubtitleActions(v.subtitles.filter { it.picked }, add = { onAddSubtitle(v) }, remove = { uri -> onRemoveSubtitle(v.id, uri) }) }
 
     val leave = {
         if (state.isPlaying && pausesOnBack(settings.backgroundVideo)) actions.togglePlay()

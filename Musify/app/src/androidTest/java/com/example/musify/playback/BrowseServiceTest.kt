@@ -3,6 +3,7 @@ package com.example.musify.playback
 import android.content.ComponentName
 import android.graphics.BitmapFactory
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
@@ -17,6 +18,7 @@ import java.io.FileNotFoundException
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -82,11 +84,26 @@ class BrowseServiceTest {
         assertThrows(FileNotFoundException::class.java) { app.contentResolver.openInputStream(cover.buildUpon().path("audio/99999999").build()) }
     }
 
-    @Test fun whatIsGone_isAnError_andPlaysNothing() {
+    @Test fun whatIsGone_isAnError_andKeepsTheQueue() {
         assertEquals(SessionError.ERROR_BAD_VALUE, onMain { browser.getChildren("al99999", 0, 10, null) }.await().resultCode)
+        val song = children(BrowseTree.ALL).first { it.mediaId == "all/$DEMO" }
+        onMain { browser.setMediaItem(song) }
+        waitUntil { onMain { browser.currentMediaItem?.mediaId } == DEMO }
+        val size = onMain { browser.mediaItemCount }
         onMain { browser.setMediaItem(MediaItem.Builder().setMediaId("al99999/t1").build()) }
-        Thread.sleep(500)
-        assertEquals(0, onMain { browser.mediaItemCount })
+        // The service answers in order, so the first request is done when the second one shows.
+        onMain { browser.repeatMode = Player.REPEAT_MODE_ONE }
+        assertEquals(LibraryResult.RESULT_SUCCESS, onMain { browser.getChildren(BrowseTree.ALL, 0, 10, null) }.await().resultCode)
+        waitUntil { onMain { browser.mediaItemCount } == size && onMain { browser.currentMediaItem?.mediaId } == DEMO }
+        onMain { browser.repeatMode = Player.REPEAT_MODE_OFF }
+    }
+
+    /** A play button without media access leaves the player set to play. The queue that comes back then has to stay quiet. */
+    @Test fun pausingAnEmptyPlayer_keepsWhatComesNextQuiet() {
+        val song = children(BrowseTree.ALL).first { it.mediaId == "all/$DEMO" }
+        onMain { browser.clearMediaItems(); browser.prepare(); browser.play(); browser.pause(); browser.setMediaItem(song) }
+        waitUntil { onMain { browser.currentMediaItem?.mediaId } == DEMO }
+        assertFalse(onMain { browser.playWhenReady })
     }
 
     private fun children(id: String) = onMain { browser.getChildren(id, 0, Int.MAX_VALUE, null) }.await().value!!

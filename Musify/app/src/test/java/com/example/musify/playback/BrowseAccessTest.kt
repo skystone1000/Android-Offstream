@@ -1,5 +1,6 @@
 package com.example.musify.playback
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,20 @@ class BrowseAccessTest {
     @Test fun anyOtherApp_mayNot() {
         assertFalse(browses())
         assertFalse(browses(nameVerified = true))
+    }
+
+    @Test fun aName_isVerified_whenAndroidSaysTheAppRunsUnderThatUid() {
+        assertTrue(nameBelongsTo("car", listOf("other", "car")))
+        assertFalse(nameBelongsTo("car", listOf("other")))
+        assertFalse(nameBelongsTo("car", null)) // Android 8 doesn't tell who is asking.
+    }
+
+    /** Every accepted app can read the queue, and what an assistant asks for can be the whole library. */
+    @Test fun aStranger_isTurnedAway_butNotTheSystemsOldInterface() {
+        assertEquals(ControllerAccess.Full, controllerAccess(mayBrowse = true, isLegacy = false))
+        assertEquals(ControllerAccess.Full, controllerAccess(mayBrowse = true, isLegacy = true))
+        assertEquals(ControllerAccess.None, controllerAccess(mayBrowse = false, isLegacy = false))
+        assertEquals(ControllerAccess.ButtonsOnly, controllerAccess(mayBrowse = false, isLegacy = true))
     }
 
     @Test fun page_isAPartOfTheList() {

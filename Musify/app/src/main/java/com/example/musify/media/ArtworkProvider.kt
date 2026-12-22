@@ -16,18 +16,25 @@ import kotlinx.coroutines.runBlocking
 
 private val MEDIA_URI = Regex("content://media/external/(audio|video)/media/(\\d+)")
 private val MEDIA_PATH = Regex("(audio|video)/(\\d+)")
-private const val DEMO_PATH = "demo/song"
+private const val DEMO_SONG_PATH = "demo/song"
+private const val DEMO_VIDEO_PATH = "demo/video"
 
 /** The place of a cover in [ArtworkProvider], from the uri of the file it's in. Null for files of other apps. */
-fun artworkPath(artworkUri: String): String? = MEDIA_URI.matchEntire(artworkUri)?.destructured?.let { (kind, id) -> "$kind/$id" }
-    ?: DEMO_PATH.takeIf { artworkUri.startsWith("android.resource://") }
+fun artworkPath(artworkUri: String, packageName: String): String? = MEDIA_URI.matchEntire(artworkUri)?.destructured?.let { (kind, id) -> "$kind/$id" }
+    ?: when (artworkUri) {
+        DemoMedia.audio(packageName).uri -> DEMO_SONG_PATH
+        DemoMedia.video(packageName).uri -> DEMO_VIDEO_PATH
+        else -> null
+    }
 
 /** The way back from [artworkPath]. Null for a path that isn't one of its own. */
-fun mediaUriOf(path: String, packageName: String): String? =
-    if (path == DEMO_PATH) DemoMedia.audio(packageName).uri
-    else MEDIA_PATH.matchEntire(path)?.destructured?.let { (kind, id) -> "content://media/external/$kind/media/$id" }
+fun mediaUriOf(path: String, packageName: String): String? = when (path) {
+    DEMO_SONG_PATH -> DemoMedia.audio(packageName).uri
+    DEMO_VIDEO_PATH -> DemoMedia.video(packageName).uri
+    else -> MEDIA_PATH.matchEntire(path)?.destructured?.let { (kind, id) -> "content://media/external/$kind/media/$id" }
+}
 
-/** Covers tell what music someone has, so the same callers get them as in [com.example.musify.playback.mayBrowse]. */
+/** Covers tell what music someone has, so only Musify, Android itself and Android Auto get them. */
 fun mayReadArtwork(callingPackage: String?, uid: Int, ownUid: Int): Boolean =
     uid == ownUid || uid == Process.SYSTEM_UID || callingPackage == "com.android.systemui" || callingPackage == "com.google.android.projection.gearhead"
 

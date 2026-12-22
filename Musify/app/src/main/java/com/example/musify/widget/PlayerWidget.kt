@@ -20,18 +20,15 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
-import androidx.annotation.OptIn
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.MediaButtonReceiver
 import com.example.musify.AppContainer
 import com.example.musify.MainActivity
 import com.example.musify.R
 import com.example.musify.appContainer
 import com.example.musify.data.model.paletteColor
-import com.example.musify.playback.PlaybackService
+import com.example.musify.playback.PlayButtonReceiver
 import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.theme.readableBackdrop
 import kotlinx.coroutines.Dispatchers
@@ -46,11 +43,20 @@ private const val COVER_RADIUS_DP = 12f
 private const val WIDE_COVER_DP = 60f
 private const val TALL_COVER_DP = 80f
 
+/** Three 48 dp buttons with 28 dp between them, and the space around them. */
+private const val TALL_WIDTH_DP = 232f
+
 /** 20 Home-screen widget: what is playing, or the last queue, with its buttons. [AppContainer] keeps it up to date. */
 class PlayerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = refresh(context)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val button = WidgetButton.entries.find { it.name == intent.action } ?: return super.onReceive(context, intent)
+        // If the player is gone, the app has just been started for this, and draws the widget without these buttons.
+        context.appContainer?.widgetButtons?.tryEmit(button)
+    }
 
     private fun refresh(context: Context) {
         val container = context.appContainer ?: return
@@ -81,7 +87,7 @@ class PlayerWidget : AppWidgetProvider() {
             }
             val (wide, tall) = playerViews(context, container, state)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val bySize = mapOf(SizeF(180f, 40f) to wide, SizeF(180f, TALL_FROM_DP.toFloat()) to tall)
+                val bySize = mapOf(SizeF(220f, 60f) to wide, SizeF(TALL_WIDTH_DP, TALL_FROM_DP.toFloat()) to tall)
                 manager.updateAppWidget(ids, RemoteViews(bySize))
                 return@withLock
             }
@@ -113,7 +119,7 @@ private suspend fun playerViews(context: Context, container: AppContainer, state
     }
     // Without media access there is nothing to play until the app has asked for it.
     val play = when {
-        state.isPlaying -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PAUSE)
+        state.isPlaying -> press(context, WidgetButton.Pause)
         container.canReadMedia() -> playFromAnywhere(context)
         else -> openApp(context)
     }
@@ -127,10 +133,10 @@ private suspend fun playerViews(context: Context, container: AppContainer, state
         setImageViewResource(R.id.widget_play, if (state.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
         setContentDescription(R.id.widget_play, context.getString(if (state.isPlaying) R.string.widget_pause else R.string.widget_play))
         setOnClickPendingIntent(R.id.widget_play, play)
-        setOnClickPendingIntent(R.id.widget_next, mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT))
+        setOnClickPendingIntent(R.id.widget_next, press(context, WidgetButton.Next))
         setViewVisibility(R.id.widget_next, if (state.canSkip) View.VISIBLE else View.GONE)
         if (layout == R.layout.widget_tall) {
-            setOnClickPendingIntent(R.id.widget_previous, mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+            setOnClickPendingIntent(R.id.widget_previous, press(context, WidgetButton.Previous))
             setViewVisibility(R.id.widget_previous, if (state.canSkip) View.VISIBLE else View.GONE)
         }
         setOnClickPendingIntent(android.R.id.background, openApp(context))
@@ -175,13 +181,12 @@ private fun openApp(context: Context): PendingIntent =
     PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
 /** Starts the service when it isn't running, which then brings back the last queue. */
-@OptIn(UnstableApi::class)
-private fun playFromAnywhere(context: Context): PendingIntent = PendingIntent.getBroadcast(
-    context, KeyEvent.KEYCODE_MEDIA_PLAY, keyIntent(KeyEvent.KEYCODE_MEDIA_PLAY).setClass(context, MediaButtonReceiver::class.java), PendingIntent.FLAG_IMMUTABLE,
+private fun playFromAnywhere(context: Context): PendingIntent {
+    val intent = Intent(Intent.ACTION_MEDIA_BUTTON).setClass(context, PlayButtonReceiver::class.java)
+        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+    return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+}
+
+private fun press(context: Context, button: WidgetButton): PendingIntent = PendingIntent.getBroadcast(
+    context, 0, Intent(context, PlayerWidget::class.java).setAction(button.name).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE,
 )
-
-/** For the buttons that are only there while the service runs. The receiver ignores all keys but play. */
-private fun mediaKey(context: Context, key: Int): PendingIntent =
-    PendingIntent.getService(context, key, keyIntent(key).setClass(context, PlaybackService::class.java), PendingIntent.FLAG_IMMUTABLE)
-
-private fun keyIntent(key: Int) = Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, key))

@@ -98,7 +98,7 @@
 
         <!-- Headset and system play buttons after the app was closed: PlaybackService.onPlaybackResumption. -->
         <receiver
-            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:name=".playback.PlayButtonReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />

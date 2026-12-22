@@ -59,4 +59,13 @@ class PlayerStateMappingTest {
 
     @Test fun unknownDuration_usesTheTracks() =
         assertEquals(200_000, snapshot.copy(durationMs = 0).toState(PlayerState()).durationMs)
+
+    /** With a subtitle file the player numbers the tracks, without one it doesn't. */
+    @Test fun trackKey_staysTheSame_withAndWithoutSubtitleFiles() {
+        assertEquals("2", trackKey("2"))
+        assertEquals("2", trackKey("0:2"))
+        assertEquals("content://docs/a%3Ab.srt", trackKey("3:content://docs/a%3Ab.srt"))
+        assertEquals("content://docs/a.srt", trackKey("content://docs/a.srt"))
+        assertNull(trackKey(null))
+    }
 }

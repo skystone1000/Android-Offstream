@@ -34,6 +34,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import com.example.musify.media.SubtitleFile
+import com.example.musify.playback.trackKey
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.MusifySheet
 import com.example.musify.ui.components.SheetAction
@@ -42,9 +43,9 @@ import com.example.musify.ui.theme.MusifyColors
 private class TrackChoice(val group: Tracks.Group, val index: Int, val label: String) {
     val selected get() = group.isTrackSelected(index)
 
-    /** The player puts a number in front of the id that [com.example.musify.playback.toMediaItem] gives a file. */
+    /** The uri is the id that [com.example.musify.playback.toMediaItem] gives a file. */
     @OptIn(UnstableApi::class)
-    fun isFrom(file: SubtitleFile) = group.getTrackFormat(index).id?.endsWith(file.uri) == true
+    fun isFrom(file: SubtitleFile) = trackKey(group.getTrackFormat(index).id) == file.uri
 }
 
 private fun Tracks.choices(type: Int): List<TrackChoice> = groups.filter { it.type == type }

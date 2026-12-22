@@ -31,8 +31,8 @@ import androidx.media3.session.SessionResult
 import com.example.musify.AppContainer
 import com.example.musify.MainActivity
 import com.example.musify.appContainer
-import com.example.musify.data.DemoMedia
 import com.example.musify.data.model.Track
+import com.example.musify.media.changes
 import com.example.musify.media.entries
 import com.example.musify.media.readyRepository
 import com.example.musify.media.replayGainDb
@@ -44,6 +44,7 @@ import com.example.musify.userdata.recordCollection
 import com.example.musify.userdata.recordPlay
 import com.example.musify.userdata.saveVideoPosition
 import com.example.musify.widget.NowPlaying
+import com.example.musify.widget.WidgetButton
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -123,6 +124,7 @@ class PlaybackService : MediaLibraryService() {
         lifecycleScope.launch {
             container.settings.settings.filterNotNull().collect { settings -> updateVolume { copy(level = settings.levelVolume) } }
         }
+        followWidget()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
@@ -242,8 +244,11 @@ class PlaybackService : MediaLibraryService() {
 
     private val callback = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val access = controllerAccess(session.mayBrowse(controller), controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION)
+            if (access == ControllerAccess.None) return MediaSession.ConnectionResult.reject()
+            val full = access == ControllerAccess.Full
             val default = super.onConnect(session, controller)
-            val commands = if (session.mayBrowse(controller)) {
+            val commands = if (full) {
                 MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             } else {
                 // By default everyone may read a library service. Leave out exactly that.
@@ -254,9 +259,7 @@ class PlaybackService : MediaLibraryService() {
             if (controller.isMusify) MusifyCommands.ALL.forEach(commands::add)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(commands.build())
-                .setAvailablePlayerCommands(
-                    if (session.mayBrowse(controller)) MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS else default.availablePlayerCommands,
-                )
+                .setAvailablePlayerCommands(if (full) MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS else default.availablePlayerCommands)
                 .build()
         }
 
@@ -265,6 +268,15 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> {
             followLibrary()
             return Futures.immediateFuture(LibraryResult.ofItem(BrowseNode(BrowseTree.ROOT, "Musify", browsable = true).toMediaItem(packageName), params))
+        }
+
+        /** The four tabs are always there, so a car can wait for their songs before the library is ready. */
+        override fun onSubscribe(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            followLibrary()
+            if (parentId != BrowseTree.ROOT && parentId !in BrowseTree.TABS) return super.onSubscribe(session, browser, parentId, params)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
         }
 
         override fun onGetItem(
@@ -336,9 +348,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 if (queue == null || items == null) throw UnsupportedOperationException("Nothing to resume")
                 // Every item would fail and be skipped, and the place in the queue would be lost.
-                if (isForPlayback && !container.canReadMedia() && !DemoMedia.isDemo(queue.items[queue.index].id)) {
-                    throw UnsupportedOperationException("No access to media")
-                }
+                if (isForPlayback && !container.canPlay(queue.items[queue.index].id)) throw UnsupportedOperationException("No access to media")
                 if (!isForPlayback) { // Android only wants to know what could be resumed, for its card.
                     val item = items[queue.index].forDisplay(packageName)
                     return@answer MediaSession.MediaItemsWithStartPosition(listOf(item), 0, queue.positionMs)
@@ -355,10 +365,26 @@ class PlaybackService : MediaLibraryService() {
     /** Not by its name alone, because an app says its name itself. */
     private val MediaSession.ControllerInfo.isMusify get() = packageName == this@PlaybackService.packageName && uid == Process.myUid()
 
-    private fun MediaSession.mayBrowse(controller: MediaSession.ControllerInfo) = mayBrowse(
-        isOwnApp = controller.isMusify, isTrusted = controller.isTrusted,
-        isCar = isAutoCompanionController(controller) || isAutomotiveController(controller), isNameVerified = controller.isPackageNameVerified,
-    )
+    private fun MediaSession.mayBrowse(controller: MediaSession.ControllerInfo): Boolean {
+        val isCar = isAutoCompanionController(controller) || isAutomotiveController(controller)
+        return mayBrowse(
+            isOwnApp = controller.isMusify, isTrusted = controller.isTrusted, isCar = isCar,
+            // Before Android 13, Media3 can't verify the name of a car that starts a song, only of one that reads the lists.
+            isNameVerified = isCar && (controller.isPackageNameVerified ||
+                nameBelongsTo(controller.packageName, packageManager.getPackagesForUid(controller.uid)?.asList())),
+        )
+    }
+
+    /** The widget's buttons come through [AppContainer], because Android won't start a paused service from them. */
+    private fun followWidget() = lifecycleScope.launch {
+        container.widgetButtons.collect { button ->
+            when (button) {
+                WidgetButton.Pause -> player.pause()
+                WidgetButton.Previous -> player.seekToPrevious()
+                WidgetButton.Next -> player.seekToNext()
+            }
+        }
+    }
 
     /** Runs [work], and gives its result or what went wrong to Media3. */
     private fun <T : Any> answer(work: suspend () -> T): ListenableFuture<T> {
@@ -390,7 +416,7 @@ class PlaybackService : MediaLibraryService() {
     private fun followLibrary() {
         if (libraryUpdates != null) return
         libraryUpdates = lifecycleScope.launch {
-            container.repository.filterNotNull().drop(1).collect { repository ->
+            container.repository.changes().collect { repository ->
                 val sizes = withContext(Dispatchers.Default) { BrowseTree(repository).let { tree -> BrowseTree.TABS.associateWith { tree.children(it).orEmpty().size } } }
                 sizes.forEach { (tab, size) -> session.notifyChildrenChanged(tab, size, null) }
             }

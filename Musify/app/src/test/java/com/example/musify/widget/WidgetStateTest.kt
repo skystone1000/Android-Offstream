@@ -28,6 +28,15 @@ class WidgetStateTest {
     /** It isn't in the saved queue, but it is what plays. */
     @Test fun fileFromAnotherApp_isShownWhilePlaying() = assertEquals("EXT:1", widgetState(item("ext:1"), true, null)!!.title)
 
+    /** Play would start over, so the widget shows the first song and not the last. */
+    @Test fun finishedQueue_goesOnFromItsStart() {
+        val ended = stored("a", "b", index = 1).copy(positionMs = 60_000)
+        assertEquals(0, ended.goingOn(exists = { true }, durationMs = { 60_000 })!!.index)
+        assertEquals(1, ended.goingOn(exists = { true }, durationMs = { 90_000 })!!.index)
+        assertEquals(listOf("a"), ended.goingOn(exists = { it == "a" }, durationMs = { 90_000 })!!.items.map { it.id })
+        assertNull(ended.goingOn(exists = { false }, durationMs = { 0 }))
+    }
+
     @Test fun nothingPlayedYet_isNull() = assertNull(widgetState(null, isPlaying = false, null))
 
     @Test fun storedIndexOutOfRange_showsTheLastItem() = assertEquals("B", widgetState(null, false, stored("a", "b", index = 5))!!.title)
