@@ -2,11 +2,14 @@ package com.example.musify.data
 
 import com.example.musify.data.model.CollectionType
 import com.example.musify.media.MediaIndex
+import com.example.musify.media.SidecarRow
+import com.example.musify.media.Sidecars
 import com.example.musify.media.index
 import com.example.musify.media.row
 import com.example.musify.media.videoRow
 import com.example.musify.ui.components.contentsOf
 import com.example.musify.userdata.StoredPlaylist
+import com.example.musify.userdata.StoredSubtitle
 import com.example.musify.userdata.UserData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -108,5 +111,25 @@ class LocalMusicRepositoryTest {
         val demo = MediaIndex.build(listOf(DemoMedia.audio("x")), listOf(DemoMedia.video("x")), "a", "v")
         assertFalse(repo(index = demo).hasDeviceMedia)
         assertTrue(repo().hasDeviceMedia)
+    }
+
+    private val withSubtitles = index(
+        videos = listOf(videoRow(id = 1, displayName = "Film.mp4")),
+        sidecars = Sidecars(listOf(SidecarRow("content://found", "Film.srt", "Movies/"), SidecarRow("content://es", "Film.es.srt", "Movies/"))),
+    )
+
+    @Test fun pickedSubtitles_comeFirst_everywhereTheVideoIs() {
+        val r = repo(UserData(likedTrackIds = listOf("v1"), subtitles = mapOf("v1" to listOf(StoredSubtitle("content://mine", "Mine.vtt")))), withSubtitles)
+        val expected = listOf("Mine.vtt", "Film.srt", "Film.es.srt")
+        assertEquals(expected, r.video("v1")!!.subtitles.map { it.label })
+        assertEquals(expected, r.track("v1")!!.subtitles.map { it.label })
+        assertEquals(expected, r.videos.single().subtitles.map { it.label })
+        assertEquals(expected, r.tracksOf(r.collection("liked")!!).single().subtitles.map { it.label })
+        assertEquals(listOf(true, false, false), r.track("v1")!!.subtitles.map { it.picked })
+    }
+
+    @Test fun pickedSubtitle_thatWasFoundToo_isListedOnce() {
+        val r = repo(UserData(subtitles = mapOf("v1" to listOf(StoredSubtitle("content://mine", "film.ES.srt")))), withSubtitles)
+        assertEquals(listOf("content://mine", "content://found"), r.video("v1")!!.subtitles.map { it.uri })
     }
 }

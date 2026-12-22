@@ -112,7 +112,7 @@ private sealed interface Feedback {
 internal fun VideoArea(
     player: Player?, state: PlayerState, positionMs: () -> Long, playback: VideoPlayback, actions: PlayerActions,
     controls: Boolean, fullscreen: Boolean, title: String, onSpeed: (Float) -> Unit, onMuted: (Boolean) -> Unit,
-    onToggleFullscreen: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+    onToggleFullscreen: () -> Unit, onBack: () -> Unit, subtitles: SubtitleActions?, modifier: Modifier = Modifier,
 ) {
     var fit by rememberSaveable { mutableStateOf(Fit.Whole) }
     var visible by remember { mutableStateOf(true) }
@@ -192,7 +192,7 @@ internal fun VideoArea(
                     state, positionMs, playback, actions, fullscreen, title, fit,
                     onFit = { fit = fit.next(); feedback = Feedback.Skip(fit.label) }, onSkip = ::skip,
                     onMute = { onMuted(!playback.muted) },
-                    onSpeedSheet = { sheet = "speed" }, onTracksSheet = { sheet = "tracks" }.takeIf { playback.tracks.hasChoices() },
+                    onSpeedSheet = { sheet = "speed" }, onTracksSheet = { sheet = "tracks" }.takeIf { subtitles != null || playback.tracks.hasChoices() },
                     onToggleFullscreen, onBack,
                 )
             }
@@ -208,7 +208,7 @@ internal fun VideoArea(
     }
     if (controls) {
         if (sheet == "speed") SpeedSheet(state.speed, onSpeed) { sheet = null }
-        if (sheet == "tracks" && player != null) TracksSheet(player, playback.tracks) { sheet = null }
+        if (sheet == "tracks" && player != null) TracksSheet(player, playback.tracks, subtitles) { sheet = null }
     }
 }
 

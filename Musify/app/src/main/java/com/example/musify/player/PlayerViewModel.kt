@@ -2,7 +2,9 @@ package com.example.musify.player
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Intent
 import android.media.audiofx.AudioEffect
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.OptIn
@@ -21,6 +23,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.example.musify.MusifyApplication
+import com.example.musify.data.LocalMusicRepository
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.asTrack
@@ -45,7 +48,12 @@ import com.example.musify.playback.toRestorable
 import com.example.musify.playback.toState
 import com.example.musify.playback.toStoredItem
 import com.example.musify.playback.videoQueueAction
+import com.example.musify.userdata.StoredSubtitle
+import com.example.musify.userdata.UserData
+import com.example.musify.userdata.addSubtitle
+import com.example.musify.userdata.forget
 import com.example.musify.userdata.recordCollection
+import com.example.musify.userdata.removeSubtitle
 import com.example.musify.userdata.toggleLike
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -292,6 +300,53 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         player.start()
     }
 
+    /** Adds a subtitle file to a video and shows it. */
+    fun addSubtitle(videoId: String, subtitle: StoredSubtitle) = changeSubtitles(videoId, show = true) { addSubtitle(videoId, subtitle) }
+
+    /** Takes a subtitle file away from a video again. The file itself stays. */
+    fun removeSubtitle(videoId: String, uri: String) = changeSubtitles(videoId, show = false) { removeSubtitle(videoId, uri) }
+
+    private fun changeSubtitles(videoId: String, show: Boolean, change: UserData.() -> UserData) {
+        viewModelScope.launch {
+            val saved = changeUserData(change)
+            if (saved == null) {
+                _state.update { it.copy(lastError = "The subtitles couldn't be saved") }
+                return@launch
+            }
+            library.index.value?.let { LocalMusicRepository(it, saved) }?.track(videoId)?.let { reloadCurrent(it, show) }
+        }
+    }
+
+    /** Changes the user's data, and gives back the permission to read subtitle files that no video has any more. */
+    private suspend fun changeUserData(change: UserData.() -> UserData): UserData? {
+        fun UserData.files() = subtitles.values.flatten().map { it.uri }.toSet()
+        val (before, after) = userData.updateAndGet { change().let { it to (this to it) } } ?: return null
+        for (uri in before.files() - after.files()) {
+            try {
+                getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                Log.d("PlayerViewModel", "No permission left for $uri")
+            }
+        }
+        return after
+    }
+
+    /**
+     * Loads the video that is playing again, with other subtitle files, and goes on at the same place. As a new item
+     * next to the old one: the player ignores the new files when an item is replaced by one with the same uri.
+     */
+    private fun reloadCurrent(track: Track, showSubtitles: Boolean) = withPlayer { player ->
+        if (player.currentMediaItem?.mediaId != track.id) return@withPlayer
+        val old = player.currentMediaItemIndex
+        player.addMediaItem(old + 1, track.toMediaItem())
+        player.seekTo(old + 1, player.currentPosition)
+        player.removeMediaItem(old)
+        if (showSubtitles) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+        }
+    }
+
     /** Plays what an assistant was asked for, the way a car does. */
     fun playFromSearch(query: String) {
         viewModelScope.launch {
@@ -368,9 +423,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (index > 0) it.removeMediaItems(0, index)
     }
 
-    /** Takes a deleted file out of the queue. */
-    fun removeEverywhere(trackId: String) = withPlayer { player ->
-        for (i in player.mediaItemCount - 1 downTo 0) if (player.getMediaItemAt(i).mediaId == trackId) player.removeMediaItem(i)
+    /** Takes a deleted file out of the queue, the playlists and everything else. */
+    fun forget(trackId: String) {
+        withPlayer { player ->
+            for (i in player.mediaItemCount - 1 downTo 0) if (player.getMediaItemAt(i).mediaId == trackId) player.removeMediaItem(i)
+        }
+        viewModelScope.launch { changeUserData { forget(trackId) } }
     }
 
     fun consumeError() = _state.update { it.copy(lastError = null) }

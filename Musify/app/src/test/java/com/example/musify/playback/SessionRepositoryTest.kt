@@ -7,6 +7,7 @@ import com.example.musify.userdata.StoredPlace
 import com.example.musify.userdata.StoredQueue
 import com.example.musify.userdata.StoredSession
 import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -86,6 +87,19 @@ class SessionRepositoryTest {
         assertEquals(2 to 7L, repository().load()!!.let { it.index to it.positionMs })
         place.data.value = StoredPlace("gone", index = 1, positionMs = 7)
         assertEquals(0 to 0L, repository().load()!!.let { it.index to it.positionMs })
+    }
+
+    /** The widget reads the queue right after the service has saved it. */
+    @Test fun loadingWhileItIsBeingSaved_waitsForIt() = runTest {
+        val slow = object : DataStore<StoredQueue> by queue {
+            override suspend fun updateData(transform: suspend (t: StoredQueue) -> StoredQueue): StoredQueue {
+                delay(500)
+                return queue.updateData(transform)
+            }
+        }
+        val repository = SessionRepository(slow, place, TestScope(UnconfinedTestDispatcher(testScheduler)))
+        repository.save(session("a"))
+        assertEquals(listOf("a"), repository.load()?.items?.map { it.id })
     }
 
     @Test fun fullStorage_doesNotCrash() = runTest {

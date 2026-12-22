@@ -18,7 +18,13 @@ data class UserData(
     /** Saved albums and playlists and followed artists, newest first. */
     val savedIds: List<String> = emptyList(),
     val videoPositions: Map<String, Long> = emptyMap(),
+    /** The subtitle files the user added to a video, by the video's id. Newest first. */
+    val subtitles: Map<String, List<StoredSubtitle>> = emptyMap(),
 )
+
+/** A subtitle file outside the library, which Musify may read for as long as it keeps the permission. */
+@Serializable
+data class StoredSubtitle(val uri: String, val name: String)
 
 /** [trackIds] may hold video ids, and never holds an id twice. */
 @Serializable

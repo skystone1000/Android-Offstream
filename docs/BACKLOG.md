@@ -6,10 +6,9 @@ scope: Every feature, screen and control that is missing from the app today. Che
 
 # Musify backlog
 
-[plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) covers **B-20 and B-60**, which aren't built yet. It has finished B-19 and B-59.
-The other rows still need a plan. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
-B-56) and [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58)
-finished is gone from this list and described in [FEATURES.md](FEATURES.md).
+No row has a plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
+B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58) and
+[plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60) finished is gone from this list and described in [FEATURES.md](FEATURES.md).
 
 **Keeping it current:** when a row is built, delete it here and describe the feature in [FEATURES.md](FEATURES.md).
 When you draw a control that does nothing yet, add a row. Ids are never reused.
@@ -44,9 +43,7 @@ These need an online music source.
 |---|---|---|
 | B-12 | **Connect to a device / cast**: mini player, Now Playing, Video, and the Devices row in Profile | All removed. Bluetooth and wired output work through Android itself. Casting needs a cast library and network access. |
 | B-18 | **Crossfade** between songs | None. Media3 has none built in. Handing the running song to a second player repeats about 0.17 s of it (tested), so it needs two complete players that take turns. |
-| B-20 | **Home-screen widget** | None |
 | B-21 | **Edit a song's tags** (title, artist, cover) | None |
-| B-60 | **Subtitles from `.vtt`, `.ass` and `.ssa` files** | Android 16 lists these files as an unknown type and hides them from apps, so only `.srt` files are found. Letting the user pick the file would work. |
 
 ### Look and feel
 
@@ -66,6 +63,6 @@ These need an online music source.
 | B-30 | **License for the repository** | None, so others can't legally reuse the code |
 | B-61 | **Check Android Auto for real**, in a car or with Google's desktop simulator | Only an automated test reads the lists. The look, voice search and covers in a car are unchecked. |
 | B-53 | **Test on Android 17** | Put off. On an API 37 emulator, run `adb shell cmd audio set-enable-hardening throw`, play in the background and resume from the notification. Expected: no `AudioHardening` exception in logcat. The app targets Android 17, where background audio that breaks the rules goes silent without an error. |
-| B-54 | **Test on Android 8 to 12** | Put off. These versions use a different storage permission, file paths and cover-art loading, and Android 8 to 11 enter picture-in-picture another way. Test at least Android 8 (API 26), the oldest supported version. Also check that genres show up on all of them, and that lyrics and subtitle files are found: Android 10 may hide them from apps. |
+| B-54 | **Test on Android 8 to 12** | Put off. These versions use a different storage permission, file paths and cover-art loading, and Android 8 to 11 enter picture-in-picture another way and choose the widget's layout another way. Test at least Android 8 (API 26), the oldest supported version. Also check that genres show up on all of them, and that lyrics and subtitle files are found: Android 10 may hide them from apps. |
 | B-55 | **Test on Android 13 to 15** | Put off. Lower risk: Android 14 and 15 use the same media permissions as the Android 16 emulator. Android 13 has no "allow only some videos" choice. |
 | B-57 | **Keep playlists when MediaStore gives files new ids** (after its data was cleared, or on a new phone) | Playlists and likes only store ids, so they lose those files. They could also store the path and match by it. On Android 16 it couldn't be reproduced: moving, renaming, copying back and wiping MediaStore's data all kept the ids. Check older versions first (B-54). |

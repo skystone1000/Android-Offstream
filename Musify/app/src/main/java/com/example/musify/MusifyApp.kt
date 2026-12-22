@@ -85,7 +85,6 @@ import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.Radii
 import com.example.musify.userdata.UserData
 import com.example.musify.userdata.UserDataRepository
-import com.example.musify.userdata.forget
 import com.example.musify.userdata.movePlaylistItem
 import com.example.musify.userdata.startPosition
 import com.example.musify.userdata.toggleSaved
@@ -207,8 +206,7 @@ private fun MusifyShell(
 
     val deviceActions = rememberDeviceActions(
         onDeleted = { id, title ->
-            playerViewModel.removeEverywhere(id)
-            userData.update { forget(id) }
+            playerViewModel.forget(id)
             library.rescan()
             showMessage("Deleted “$title”")
         },
@@ -419,6 +417,9 @@ private fun MusifyShell(
                         onMuted = playerViewModel::setMuted,
                         onAddToPlaylist = { sheet = AppSheet.AddToPlaylist(listOf(it)) },
                         onVideoOptions = videoOptions,
+                        onAddSubtitle = playerViewModel::addSubtitle,
+                        onRemoveSubtitle = playerViewModel::removeSubtitle,
+                        onMessage = showMessage,
                         onShare = current?.let(deviceActions.share),
                     )
                 }

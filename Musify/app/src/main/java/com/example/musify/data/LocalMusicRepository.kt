@@ -5,8 +5,11 @@ import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.LibraryItem
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
+import com.example.musify.data.model.Video
 import com.example.musify.data.model.paletteColor
 import com.example.musify.media.MediaIndex
+import com.example.musify.media.SubtitleFile
+import com.example.musify.media.subtitleFile
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.userdata.UserData
 
@@ -20,10 +23,10 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
         quickPicks; topArtists; library; hasDeviceMedia
     }
 
-    override fun track(id: String) = index.track(id)
-    override fun video(id: String) = index.video(id)
+    override fun track(id: String) = index.track(id)?.withPicked()
+    override fun video(id: String) = index.video(id)?.withPicked()
     override fun artist(id: String) = index.artist(id)
-    override fun tracksOf(collection: MediaCollection) = index.tracksOf(collection)
+    override fun tracksOf(collection: MediaCollection) = index.tracksOf(collection).map { it.withPicked() }
     override fun tracksByArtist(artistId: String) = index.tracksByArtist(artistId)
     override fun discography(artistId: String) = index.albumsByArtist(artistId)
 
@@ -39,7 +42,7 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
     override val artists get() = index.artists
     override val folders get() = index.folders
     override val genres get() = index.genres
-    override val videos get() = index.videos
+    override val videos by lazy { if (user.subtitles.isEmpty()) index.videos else index.videos.map { it.withPicked() } }
 
     override val playlists: List<MediaCollection> by lazy {
         val liked = playlist(LIKED_ID, "Liked", user.likedTrackIds).copy(color = MusifyColors.Cobalt, artworkUri = null)
@@ -83,7 +86,19 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
     override fun search(query: String): SearchResults {
         val results = index.search(query)
         if (results.query.isEmpty()) return results
-        return results.copy(playlists = playlists.filter { it.title.contains(results.query, ignoreCase = true) })
+        return results.copy(
+            playlists = playlists.filter { it.title.contains(results.query, ignoreCase = true) },
+            videos = results.videos.map { it.withPicked() },
+        )
+    }
+
+    private fun Track.withPicked() = if (id in user.subtitles) copy(subtitles = subtitles.plusPicked(id)) else this
+    private fun Video.withPicked() = if (id in user.subtitles) copy(subtitles = subtitles.plusPicked(id)) else this
+
+    /** The files the user added go first. One that is listed anyway isn't repeated. */
+    private fun List<SubtitleFile>.plusPicked(videoId: String): List<SubtitleFile> {
+        val picked = user.subtitles[videoId].orEmpty().mapNotNull { subtitleFile(it.uri, it.name, picked = true) }
+        return picked + filterNot { found -> picked.any { it.label.equals(found.label, ignoreCase = true) } }
     }
 
     private fun plays(id: String) = user.playCounts[id] ?: 0

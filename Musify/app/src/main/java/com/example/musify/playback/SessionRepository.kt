@@ -60,13 +60,14 @@ class SessionRepository(
         }
     }
 
-    suspend fun load(): StoredSession? {
+    /** Waits for a save that is under way. */
+    suspend fun load(): StoredSession? = writing.withLock {
         val queue = queueStore.dataOr(StoredQueue()).first()
         val place = placeStore.dataOr(StoredPlace()).first()
-        if (queue.items.isEmpty()) return null
+        if (queue.items.isEmpty()) return@withLock null
         // The app can be closed between writing the two files, so the place may belong to the queue before this one.
         val index = if (queue.items.getOrNull(place.index)?.id == place.itemId) place.index else queue.items.indexOfFirst { it.id == place.itemId }
-        return StoredSession(
+        StoredSession(
             queue.items, index.coerceAtLeast(0), if (index >= 0) place.positionMs else 0,
             queue.contextLabel, queue.contextTitle, queue.contextId, place.shuffle, place.repeat, queue.shuffleOrder,
         )

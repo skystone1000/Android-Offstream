@@ -18,17 +18,23 @@ import com.example.musify.media.MediaStoreScanner
 import com.example.musify.media.grantedMedia
 import com.example.musify.media.mediaAccess
 import com.example.musify.playback.SessionRepository
+import com.example.musify.playback.toRestorable
 import com.example.musify.settings.SettingsRepository
 import com.example.musify.userdata.JsonSerializer
 import com.example.musify.userdata.StoredPlace
 import com.example.musify.userdata.StoredQueue
+import com.example.musify.userdata.StoredSession
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.UserDataSerializer
+import com.example.musify.widget.NowPlaying
+import com.example.musify.widget.PlayerWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -63,8 +69,20 @@ class AppContainer(private val app: Application) {
     val artwork = ArtworkLoader(app)
     val lyrics = LyricsLoader(app)
 
+    /** Set by the playback service, for the widget. Null while the service has nothing to play or isn't running. */
+    val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+
     init {
         scope.launch { library.index.collect { lyrics.clear() } } // After each scan.
+        // Also right at the start: Android may have ended the app before it could say so.
+        scope.launch { combine(nowPlaying, library.index, ::Pair).collectLatest { PlayerWidget.update(app, this@AppContainer) } }
+    }
+
+    /** The last queue, without the files that are gone as far as the library knows. */
+    suspend fun lastSession(): StoredSession? {
+        val stored = session.load() ?: return null
+        val index = library.index.value?.takeIf { canReadMedia() }
+        return stored.toRestorable { index == null || index.track(it) != null }?.let { stored.copy(items = it.items, index = it.index) }
     }
 
     /** Whether Android lets Musify read any media right now. */

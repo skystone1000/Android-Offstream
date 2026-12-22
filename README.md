@@ -27,10 +27,11 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 
 - **Your files:** songs, albums, artists, genres, folders and videos, with their artwork. New files show up by themselves.
 - **Background playback:** media notification, lock-screen and headset controls. The last queue comes back when you return.
+- **Without opening the app:** a home-screen widget, Android's resume card, and Android Auto.
 - **Video in the background:** picture-in-picture, sound only, or pause. You choose.
 - **One queue for songs and videos:** play next, reorder, swipe away, shuffle, repeat, save as playlist.
 - **Playlists, likes and history:** all stored on the phone.
-- **Video player:** full screen, gestures for skipping, brightness and volume, speed, audio tracks, subtitles (also from separate files), and resume.
+- **Video player:** full screen, gestures for skipping, brightness and volume, speed, audio tracks, subtitles (also from files you pick), and resume.
 - **Lyrics:** from `.lrc` files or the song's tags. They follow the song, and you can share lines.
 - **Colors from the cover** on album pages and in the players.
 - **Extras:** sleep timer, playback speed, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".

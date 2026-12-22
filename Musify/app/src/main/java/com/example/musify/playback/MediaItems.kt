@@ -2,6 +2,7 @@ package com.example.musify.playback
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.example.musify.data.model.Track
@@ -18,8 +19,11 @@ fun Track.toStoredItem() = StoredItem(id, uri, title, artistNames, isVideo)
 
 fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle).buildUpon()
     .setSubtitleConfigurations(
-        subtitles.map {
-            MediaItem.SubtitleConfiguration.Builder(Uri.parse(it.uri)).setId(it.uri).setMimeType(it.mimeType).setLanguage(it.language).setLabel(it.label).build()
+        subtitles.mapIndexed { i, file ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(file.uri)).setId(file.uri).setMimeType(file.mimeType).setLanguage(file.language).setLabel(file.label)
+                // Shows by itself, because the user asked for it. Files that were only found wait to be chosen.
+                .setSelectionFlags(if (i == 0 && file.picked) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
         },
     )
     .build()

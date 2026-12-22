@@ -29,6 +29,7 @@ flowchart TD
         Sys["Notification, lock screen,<br/>headset buttons, resume card"] --> PS
         Car["Android Auto"] -->|BrowseTree| PS
         Car -->|covers| AP["ArtworkProvider"]
+        W["PlayerWidget<br/>(home screen)"] -->|media keys| PS
     end
     subgraph Data["AppContainer"]
         Lib["LocalMediaLibrary"] --> MS["MediaStoreScanner"]
@@ -44,6 +45,8 @@ flowchart TD
     PS --> Repo
     PS --> UD
     PS --> SR
+    PS -->|nowPlaying| W
+    SR -->|last queue| W
     PVM --> UD
     MS --> Media[("Android MediaStore")]
 ```
@@ -54,6 +57,7 @@ flowchart TD
 | Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and bottom bar, and the only place where screens and sheets are connected to state. |
 | Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
 | Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
+| Widget | `widget/` | The home-screen widget, drawn without Compose. |
 | UI | `ui/screens/`, `ui/components/`, `ui/pip/`, `ui/theme/` | Composables that take state and lambdas. |
 
 The rules that decide something (what to ask for, what plays next, what to do in the background) are plain functions
@@ -91,7 +95,7 @@ immutable, and `AppContainer.repository` makes a new one off the main thread whe
 skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 
 ### User data (`userdata/`) and settings (`settings/`)
-- `UserData` holds likes, saved albums and artists, playlists, play counts, recent collections and video positions.
+- `UserData` holds likes, saved albums and artists, playlists, play counts, recent collections, video positions and the subtitle files the user picked.
   `UserDataOps.kt` has one pure function per change (`toggleLike`, `addToPlaylist`, `forget`, …).
   `UserDataRepository` keeps it in a typed DataStore as JSON (`files/datastore/userdata.json`). A file that can't be
   parsed is replaced with an empty one.
@@ -111,10 +115,12 @@ A Media3 `MediaLibraryService` that owns the app's **one** `ExoPlayer`, for song
 - **The video track is off by default.** Only the video screen turns it on, so a video in the background plays its sound without decoding pictures.
 - **Errors:** an unplayable item is skipped and a message is sent to the UI as a custom session command. After 3 failures in a row it stops (`ErrorPolicy`).
 - **History:** counts a play once 30 s or half of a song was heard (`PlayTimeTracker`, `countsAsPlay`), and saves a video's position every 5 s.
-- **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button and Android's resume card work after the app was closed. `readyRepository()` (`media/LibraryAccess.kt`) gets the library ready for it, at most 3 s, because without the app nobody has started a scan. Without media access the saved queue stays as it is. A queue that had finished starts over.
+- **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button and Android's resume card work after the app was closed. `readyRepository()` (`media/LibraryAccess.kt`) gets the library ready for it, at most 3 s, because without the app nobody has started a scan. Without media access nothing is resumed, and the saved queue stays as it is. A queue that had finished starts over.
 - **Library for cars:** `BrowseTree` turns the repository into four tabs, lists and songs. A song's id is `<list id>/<track id>`, so a tap plays that list from that song. `onSetMediaItems` resolves it, and also what was asked for by voice.
 - **Who may read it:** `mayBrowse` allows Musify, Android's own controls and Android Auto. Android needs the service to be exported, and Media3 by default lets every app read a library service, so `onConnect` leaves the library commands out for everyone else. `ArtworkProvider` (exported, read-only) has the same rule for covers. Android's resume card gets its cover from it too.
 - **Volume:** only the service sets it. `VolumeControl` combines mute (a session command from the video screen) and leveling (the `levelVolume` setting and the song's ReplayGain tag). A song always ends mute, also in the background.
+- **Widget:** the service puts the current item in `AppContainer.nowPlaying`, null when it has none or ends. `AppContainer` draws the widget on every change of it or of the library, and once at the start of the process, because Android may have ended the last one without a word. Play goes to Media3's `MediaButtonReceiver`, which may start the service; the other buttons go to the service directly and only show while it has a queue.
+- **Picked subtitles:** `PlayerViewModel` saves the file, puts the video into the queue again with it, and goes on from the same place. The first picked file is on by default.
 - **Sleep timer** (minutes or end of track), and the broadcasts that let the system equalizer find the player.
 
 Other files: `MediaItems.kt` maps between `Track`, `StoredItem` and `MediaItem` and turns a `PlayerSnapshot` into

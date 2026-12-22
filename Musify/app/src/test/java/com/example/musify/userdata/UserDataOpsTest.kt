@@ -111,4 +111,27 @@ class UserDataOpsTest {
         assertEquals(listOf("al1"), after.recentCollectionIds)
         assertEquals(listOf("al2"), after.savedIds)
     }
+
+    private fun subtitle(n: Int) = StoredSubtitle("content://$n", "Film $n.vtt")
+
+    @Test fun addSubtitle_newestFirst_eachFileOnce() {
+        val after = UserData().addSubtitle("v1", subtitle(1)).addSubtitle("v1", subtitle(2)).addSubtitle("v1", subtitle(1))
+        assertEquals(mapOf("v1" to listOf(subtitle(1), subtitle(2))), after.subtitles)
+    }
+
+    @Test fun addSubtitle_keepsFivePerVideo() {
+        val after = (1..7).fold(UserData()) { data, n -> data.addSubtitle("v1", subtitle(n)) }
+        assertEquals((7 downTo 3).map(::subtitle), after.subtitles["v1"])
+    }
+
+    @Test fun addSubtitle_notForFilesFromOtherApps() = assertEquals(UserData(), UserData().addSubtitle("ext:1", subtitle(1)))
+
+    @Test fun removeSubtitle_theLastOneAlsoRemovesTheVideo() {
+        val two = UserData().addSubtitle("v1", subtitle(1)).addSubtitle("v1", subtitle(2))
+        assertEquals(mapOf("v1" to listOf(subtitle(2))), two.removeSubtitle("v1", "content://1").subtitles)
+        assertEquals(UserData(), two.removeSubtitle("v1", "content://1").removeSubtitle("v1", "content://2"))
+        assertEquals(two, two.removeSubtitle("v9", "content://1"))
+    }
+
+    @Test fun forget_dropsItsSubtitles() = assertEquals(UserData(), UserData().addSubtitle("v1", subtitle(1)).forget("v1"))
 }

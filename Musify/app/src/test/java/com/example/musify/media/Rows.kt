@@ -29,7 +29,8 @@ fun videoRow(
     dateAddedSec: Long = 1_000,
     folder: String = "Movies/",
     uri: String? = null,
-) = VideoRow(id, title, "video$id.mp4", durationMs, 1280, 720, 5_000_000, dateAddedSec, "video/mp4", folder, uri)
+    displayName: String = "video$id.mp4",
+) = VideoRow(id, title, displayName, durationMs, 1280, 720, 5_000_000, dateAddedSec, "video/mp4", folder, uri)
 
 fun index(
     vararg audio: AudioRow,

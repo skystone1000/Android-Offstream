@@ -14,6 +14,7 @@ class UserDataSerializerTest {
         val data = UserData(
             likedTrackIds = listOf("t1"), playlists = listOf(StoredPlaylist("p1", "Zoë’s 🚗", listOf("t1", "v2"), 5)),
             playCounts = mapOf("t1" to 3), recentCollectionIds = listOf("al1"), savedIds = listOf("ar1"), videoPositions = mapOf("v2" to 9_000),
+            subtitles = mapOf("v2" to listOf(StoredSubtitle("content://s", "Film.vtt"))),
         )
         val out = ByteArrayOutputStream()
         UserDataSerializer.writeTo(data, out)
@@ -27,4 +28,7 @@ class UserDataSerializerTest {
             try { read(bad); fail("read “$bad”") } catch (_: CorruptionException) { }
         }
     }
+
+    /** Files written before Musify could keep subtitles. */
+    @Test fun oldFile_withoutSubtitles_stillLoads() = runTest { assertEquals(emptyMap<String, List<StoredSubtitle>>(), read("""{"likedTrackIds":["t1"]}""").subtitles) }
 }

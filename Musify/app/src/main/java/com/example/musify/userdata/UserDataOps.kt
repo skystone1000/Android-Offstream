@@ -4,6 +4,7 @@ import com.example.musify.media.isExternalId
 
 private const val MAX_RECENTS = 20
 private const val WATCHED_ENOUGH_MS = 5_000L
+private const val MAX_SUBTITLES = 5
 
 private fun List<String>.toggled(id: String) = if (id in this) this - id else listOf(id) + this
 
@@ -33,7 +34,20 @@ fun UserData.forget(id: String) = copy(
     playlists = playlists.map { if (id in it.trackIds) it.copy(trackIds = it.trackIds - id) else it },
     playCounts = playCounts - id,
     videoPositions = videoPositions - id,
+    subtitles = subtitles - id,
 )
+
+/** Newest first, and only the last few of each video. */
+fun UserData.addSubtitle(videoId: String, subtitle: StoredSubtitle): UserData {
+    if (isExternalId(videoId)) return this
+    val others = subtitles[videoId].orEmpty().filterNot { it.uri == subtitle.uri }
+    return copy(subtitles = subtitles + (videoId to (listOf(subtitle) + others).take(MAX_SUBTITLES)))
+}
+
+fun UserData.removeSubtitle(videoId: String, uri: String): UserData {
+    val left = subtitles[videoId]?.filterNot { it.uri == uri } ?: return this
+    return copy(subtitles = if (left.isEmpty()) subtitles - videoId else subtitles + (videoId to left))
+}
 
 /** Adds a playlist to the front and returns its id. A blank name becomes "My playlist #N". */
 fun UserData.createPlaylist(name: String, nowMs: Long): Pair<UserData, String> {

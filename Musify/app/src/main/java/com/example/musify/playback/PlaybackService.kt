@@ -18,11 +18,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CacheBitmapLoader
-import androidx.media3.session.MediaSession
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
@@ -30,6 +31,7 @@ import androidx.media3.session.SessionResult
 import com.example.musify.AppContainer
 import com.example.musify.MainActivity
 import com.example.musify.appContainer
+import com.example.musify.data.DemoMedia
 import com.example.musify.data.model.Track
 import com.example.musify.media.entries
 import com.example.musify.media.readyRepository
@@ -41,6 +43,7 @@ import com.example.musify.userdata.StoredSession
 import com.example.musify.userdata.recordCollection
 import com.example.musify.userdata.recordPlay
 import com.example.musify.userdata.saveVideoPosition
+import com.example.musify.widget.NowPlaying
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -135,6 +138,7 @@ class PlaybackService : MediaLibraryService() {
         saveSession()
         sendAudioSession(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         player.removeListener(listener)
+        container.nowPlaying.value = null
         session.release()
         player.release()
         super.onDestroy()
@@ -232,6 +236,7 @@ class PlaybackService : MediaLibraryService() {
                     Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
                 ) || events.contains(Player.EVENT_IS_PLAYING_CHANGED) && !player.isPlaying
             ) saveSession()
+            container.nowPlaying.value = player.currentMediaItem?.let { NowPlaying(it.toStoredItem(), !Util.shouldShowPlayButton(player)) }
         }
     }
 
@@ -330,6 +335,10 @@ class PlaybackService : MediaLibraryService() {
                     queue to queue?.items?.toMediaItems { library?.track(it) }
                 }
                 if (queue == null || items == null) throw UnsupportedOperationException("Nothing to resume")
+                // Every item would fail and be skipped, and the place in the queue would be lost.
+                if (isForPlayback && !container.canReadMedia() && !DemoMedia.isDemo(queue.items[queue.index].id)) {
+                    throw UnsupportedOperationException("No access to media")
+                }
                 if (!isForPlayback) { // Android only wants to know what could be resumed, for its card.
                     val item = items[queue.index].forDisplay(packageName)
                     return@answer MediaSession.MediaItemsWithStartPosition(listOf(item), 0, queue.positionMs)

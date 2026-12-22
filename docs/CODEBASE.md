@@ -35,13 +35,14 @@ Android-Spotify-Clone/                 repository root
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
         └── src/main/
-            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, media button receiver
+            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, widget, media button receiver
             ├── res/
-            │   ├── drawable/          adaptive launcher icon layers (background, foreground, monochrome)
+            │   ├── drawable/          adaptive launcher icon layers (background, foreground, monochrome), widget icons and shapes
+            │   ├── layout/            the widget: wide, tall and empty
             │   ├── mipmap-anydpi/     ic_launcher, ic_launcher_round (adaptive icons)
             │   ├── raw/               demo_song.mp3, demo_video.mp4 (made by tools/)
-            │   ├── values/            strings (app_name), colors, themes (window theme), font_certs (Google Fonts)
-            │   └── xml/               data_extraction_rules (no backup), automotive_app_desc (Android Auto)
+            │   ├── values/            strings (app name, widget), dimens (widget corners, also in values-v31), colors, themes (window theme), font_certs (Google Fonts)
+            │   └── xml/               data_extraction_rules (no backup), automotive_app_desc (Android Auto), player_widget
             └── java/com/example/musify/   (Kotlin sources, below)
 ```
 
@@ -53,7 +54,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 
 | Path | Responsibility |
 |---|---|
-| `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, last queue, library, artwork, and the repository made from them. |
+| `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, last queue, library, artwork, and the repository made from them. Also what is playing, for the widget. |
 | `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
 | `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, mini player, bottom bar, snackbar. **The only place screens are wired to the player, user data and navigator.** |
 | `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
@@ -76,6 +77,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `data/DemoMedia.kt` | The bundled demo song and video. |
 | `data/PreviewData.kt` | Invented content for `@Preview`s only. |
 | `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
+| `widget/` | The home-screen widget: `WidgetState` (what it shows, plain functions) and `PlayerWidget` (drawing it, and its buttons). |
 | `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
 | `playback/PlaybackService.kt` | The service that owns the player and the media session, and answers cars. |
 | `playback/BrowseTree.kt`, `BrowseAccess.kt` | The library as lists for a car, and what a tap plays; who may read them. |
@@ -99,7 +101,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `ui/screens/collection/`, `artist/` | Album, playlist, folder and genre pages; artist pages |
 | `ui/screens/player/` | Now Playing (also `PlayerActions`, `PlayerTopBar`), Queue, Lyrics |
 | `ui/screens/videos/` | The Videos tab |
-| `ui/screens/video/` | The video player: `VideoPlayerScreen` (layout and lifecycle), `VideoArea` (picture, controls, gestures), `TracksSheet`, `VideoPolicies` |
+| `ui/screens/video/` | The video player: `VideoPlayerScreen` (layout and lifecycle), `VideoArea` (picture, controls, gestures), `TracksSheet`, `SubtitlePicker`, `VideoPolicies` |
 | `ui/screens/settings/` | Settings and Folders |
 
 ## Entry points

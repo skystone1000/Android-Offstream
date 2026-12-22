@@ -37,4 +37,17 @@ class SidecarsTest {
         assertEquals(listOf(null, "de"), s.subtitles("Movies/", "Holiday.2024.mp4").map { it.language })
         assertEquals(emptyList<SubtitleFile>(), s.subtitles("Movies/", "Holiday.mp4"))
     }
+
+    @Test fun pickedFile_typeAndLanguageComeFromItsName() = assertEquals(
+        SubtitleFile("content://x", "text/vtt", "es", "Film.es.VTT", picked = true), subtitleFile("content://x", "Film.es.VTT", picked = true),
+    )
+
+    @Test fun pickedFile_thatIsNoSubtitleFile_isNull() =
+        listOf("notes.txt", "film", "song.lrc", "").forEach { assertNull(it, subtitleFile("content://x", it, picked = true)) }
+
+    /** Where Android's picker opens. */
+    @Test fun folderDocumentId_isTheFolderOnThePhone() {
+        assertEquals("primary:Movies/Trips", folderDocumentId("Movies/Trips/"))
+        assertEquals("primary:", folderDocumentId(""))
+    }
 }

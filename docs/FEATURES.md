@@ -82,6 +82,14 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **How it works:** `PlaybackService` owns the player. The mini player and player screens are driven by `PlayerViewModel` through a `MediaController`.
 - **Files:** `playback/`, `player/PlayerViewModel.kt`, `ui/components/Shell.kt` (`MiniPlayer`).
 
+## Home-screen widget
+- **What it does:** shows the current song or video with its cover and buttons for play, pause and next. Made taller, it also has
+  a button for the previous item. After Musify was closed it shows the last queue, and play goes on with it without opening the app.
+  A tap anywhere else opens Musify. Before anything was played it says "Tap to choose music".
+- **How it works:** `PlaybackService` puts what is playing in `AppContainer.nowPlaying`, and `AppContainer` draws the widget
+  again when that or the library changes. Without media access, the play button opens Musify.
+- **Files:** `widget/PlayerWidget.kt`, `widget/WidgetState.kt`, `res/layout/widget_*.xml`, `res/xml/player_widget.xml`.
+
 ## Android Auto
 - **What it does:** Musify is a media app in Android Auto. It has four tabs: Home (all songs, then the quick picks), Playlists,
   Albums and Artists. A tap on a song plays it with the rest of its list. Search works too, also by voice.
@@ -126,12 +134,14 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **What it does:**
   - Plays the video now and keeps the queue: the video goes in after the current item, and the queue goes on after it.
   - Tap for controls, double-tap a side to skip 10 s, drag up and down for brightness (left) and volume (right).
-  - Speed, mute, picture size (Fit, Fill, Zoom), full screen, and audio tracks and subtitles if there are any.
+  - Speed, mute, picture size (Fit, Fill, Zoom), full screen, audio tracks and subtitles.
   - Resumes where you left off, unless that is turned off. Below the picture: Like, Add to playlist, Share, what's next, and more from the folder.
 - **Subtitle files:** an `.srt` file next to a video can be picked like the subtitles inside it, when its name is the video's, with or
-  without a language (`film.srt`, `film.es.srt`). It is found during a scan. `.vtt`, `.ass` and `.ssa` files are handled too, but Android 16
-  doesn't show them to apps (B-60).
-- **Files:** `ui/screens/video/`, `playback/VideoQueue.kt`, `media/Sidecars.kt`.
+  without a language (`film.srt`, `film.es.srt`). It is found during a scan. Android 16 doesn't show `.vtt`, `.ass` and `.ssa` files to apps.
+- **Adding a subtitle file:** "Add a subtitle file…" under "Audio and subtitles" opens Android's file picker in the video's folder.
+  Any `.srt`, `.vtt`, `.ass` or `.ssa` file works. The video goes on where it was with the new subtitles, and remembers the file: up to 5
+  per video, the newest first. The ✕ takes one off the video without deleting the file. Videos opened from another app can't keep any.
+- **Files:** `ui/screens/video/` (`SubtitlePicker.kt`, `TracksSheet.kt`), `playback/VideoQueue.kt`, `media/Sidecars.kt`, `player/PlayerViewModel.kt` (`addSubtitle`).
 
 ## Video in the background
 - **What it does:** when you leave a playing video, it shrinks to a small window (picture-in-picture), goes on as
