@@ -1,0 +1,36 @@
+package com.example.musify.media
+
+import com.example.musify.data.DemoMedia
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ArtworkProviderTest {
+    @Test fun aSongAVideoAndTheDemo_roundTrip() {
+        val demo = DemoMedia.audio(APP).uri!!
+        listOf("$AUDIO_BASE/12", "$VIDEO_BASE/7", demo).forEach { assertEquals(it, mediaUriOf(artworkPath(it)!!, APP)) }
+    }
+
+    @Test fun anythingElse_isNoArtwork() {
+        listOf("", "audio", "audio/", "audio/abc", "audio/1/2", "../databases", "images/1", "audio/../video/1", "demo/x").forEach { assertNull(it, mediaUriOf(it, APP)) }
+        listOf("", "content://some.app/file/1", "file:///sdcard/a.mp3").forEach { assertNull(it, artworkPath(it)) }
+    }
+
+    @Test fun onlyMusifyTheSystemAndTheCar_getCovers() {
+        fun may(name: String?, uid: Int = 10_200) = mayReadArtwork(name, uid, ownUid = 10_100)
+        assertTrue(may("com.example.musify", uid = 10_100))
+        assertTrue(may("com.android.systemui"))
+        assertTrue(may("com.google.android.projection.gearhead"))
+        assertTrue(may(null, uid = 1_000))
+        assertFalse(may("com.example.musify"))
+        assertFalse(may("com.android.shell", uid = 2_000))
+        assertFalse(may("some.other.app"))
+        assertFalse(may(null))
+    }
+
+    private companion object {
+        const val APP = "com.example.musify"
+    }
+}

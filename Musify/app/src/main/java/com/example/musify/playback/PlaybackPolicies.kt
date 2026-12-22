@@ -89,3 +89,11 @@ fun StoredSession.toRestorable(exists: (String) -> Boolean): RestorableQueue? {
         survivors, newIndex, if (kept[current]) positionMs else 0, shuffleOrder.mapNotNull { i -> newIndices.getOrNull(i)?.takeIf { it >= 0 } },
     )
 }
+
+/** The queue from its first item if the last one had played to its end: nothing would be left to play. */
+fun RestorableQueue.startingOverIfFinished(durationMs: (String) -> Long): RestorableQueue {
+    val order = shuffleOrder.ifEmpty { items.indices.toList() }
+    val duration = durationMs(items[index].id)
+    val finished = index == order.last() && duration > 0 && positionMs >= duration - 1_000
+    return if (finished) copy(index = order.first(), positionMs = 0) else this
+}

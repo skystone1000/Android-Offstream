@@ -26,6 +26,11 @@ class SessionRepository(
     /** The player's queue is the saved one. Only then does emptying the player empty the file. */
     private var holdsQueue = false
 
+    /** The service was started again, with an empty player. */
+    fun onNewPlayer() {
+        holdsQueue = false
+    }
+
     /**
      * Remembers what the player holds. An empty player that never had a queue changes nothing, because the saved
      * queue may just not be available right now. Nor does a queue of files that were opened from other apps.

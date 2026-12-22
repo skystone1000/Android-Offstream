@@ -25,6 +25,7 @@ import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.asTrack
 import com.example.musify.data.model.folderName
+import com.example.musify.playback.BrowseTree
 import com.example.musify.playback.MusifyCommands
 import com.example.musify.playback.PlayContext
 import com.example.musify.playback.PlaybackService
@@ -34,6 +35,7 @@ import com.example.musify.playback.VideoQueueAction
 import com.example.musify.playback.context
 import com.example.musify.playback.resolveQueue
 import com.example.musify.playback.sleepOption
+import com.example.musify.playback.startingOverIfFinished
 import com.example.musify.playback.toMediaItem
 import com.example.musify.playback.toMediaItems
 import com.example.musify.playback.toMetadata
@@ -204,10 +206,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Brings back the queue of last time, paused. It isn't prepared, so no notification appears until play. */
     private suspend fun restoreLastSession(controller: MediaController) {
         val stored = container.session.load() ?: return
-        val index = library.index.filterNotNull().first()
+        val library = container.repository.filterNotNull().first()
         if (controller.mediaItemCount > 0) return
-        val queue = withContext(Dispatchers.Default) { stored.toRestorable { index.track(it) != null } } ?: return
-        val items = withContext(Dispatchers.Default) { queue.items.toMediaItems(index::track) }
+        val queue = withContext(Dispatchers.Default) {
+            stored.toRestorable { library.track(it) != null }?.startingOverIfFinished { library.track(it)?.durationMs ?: 0 }
+        } ?: return
+        val items = withContext(Dispatchers.Default) { queue.items.toMediaItems(library::track) }
         controller.shuffleModeEnabled = stored.shuffle
         controller.repeatMode = stored.repeat.toPlayer()
         controller.playlistMetadata = stored.context.toMetadata()
@@ -286,6 +290,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         player.start()
+    }
+
+    /** Plays what an assistant was asked for, the way a car does. */
+    fun playFromSearch(query: String) {
+        viewModelScope.launch {
+            val library = container.repository.filterNotNull().first()
+            val found = withContext(Dispatchers.Default) { BrowseTree(library).requestFor(query) }
+            if (found != null) play(found.tracks, found.index, found.context.label, found.context.title, contextId = found.context.id)
+            else _state.update { it.copy(lastError = if (query.isBlank()) "There are no songs to play" else "Nothing found for “$query”") }
+        }
     }
 
     /** Puts [tracks] right after the current item. */

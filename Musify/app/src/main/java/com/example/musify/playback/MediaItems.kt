@@ -6,6 +6,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.paletteColor
+import com.example.musify.media.ArtworkProvider
+import com.example.musify.media.artworkPath
 import com.example.musify.player.PlayerState
 import com.example.musify.player.QueuedTrack
 import com.example.musify.player.RepeatMode
@@ -35,6 +37,33 @@ fun StoredItem.toMediaItem(albumTitle: String = ""): MediaItem = MediaItem.Build
             .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsBrowsable(false)
             .setIsPlayable(true)
+            .build(),
+    )
+    .build()
+
+/** The same item for others to show, with a cover they can read. Not for playing. */
+fun MediaItem.forDisplay(packageName: String): MediaItem = buildUpon()
+    .setMediaMetadata(mediaMetadata.buildUpon().setArtworkUri(sharedArtwork(toStoredItem().uri, packageName)).build())
+    .build()
+
+private fun sharedArtwork(uri: String, packageName: String): Uri? =
+    artworkPath(uri)?.let { Uri.parse("content://${ArtworkProvider.authority(packageName)}/$it") }
+
+/**
+ * A row of [BrowseTree] for a car. A song has no uri here: the service finds it again by its id. The cover comes from
+ * [ArtworkProvider], because only Musify can read it from the song itself.
+ */
+fun BrowseNode.toMediaItem(packageName: String): MediaItem = MediaItem.Builder()
+    .setMediaId(id)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setArtist(subtitle)
+            .setArtworkUri(artworkUri?.let { sharedArtwork(it, packageName) })
+            .setMediaType(if (browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
+            .setIsBrowsable(browsable)
+            .setIsPlayable(!browsable)
             .build(),
     )
     .build()

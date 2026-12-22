@@ -35,18 +35,19 @@ Android-Spotify-Clone/                 repository root
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
         └── src/main/
-            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, media button receiver
+            ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, media button receiver
             ├── res/
             │   ├── drawable/          adaptive launcher icon layers (background, foreground, monochrome)
             │   ├── mipmap-anydpi/     ic_launcher, ic_launcher_round (adaptive icons)
             │   ├── raw/               demo_song.mp3, demo_video.mp4 (made by tools/)
             │   ├── values/            strings (app_name), colors, themes (window theme), font_certs (Google Fonts)
-            │   └── xml/               data_extraction_rules (no backup)
+            │   └── xml/               data_extraction_rules (no backup), automotive_app_desc (Android Auto)
             └── java/com/example/musify/   (Kotlin sources, below)
 ```
 
 Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
-the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. There are no `androidTest` tests.
+the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. The tests in
+`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does.
 
 ### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)
 
@@ -66,7 +67,9 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `media/LyricsLoader.kt`, `Tags.kt` | Reading lyrics (and `rememberLyrics`); lyrics and ReplayGain in a file's tags. |
 | `media/LocalMediaLibrary.kt` | Scanning, and following changes. |
 | `media/ArtworkLoader.kt` | Cover art, video frames, and the color of a cover (`rememberArtwork`, `rememberBackdrop`). |
-| `media/ExternalMedia.kt` | Files opened from other apps. |
+| `media/LibraryAccess.kt` | Gets the library ready without the app being open. |
+| `media/ArtworkProvider.kt` | Covers for a car's lists, and who may have them. |
+| `media/ExternalMedia.kt` | Files opened from other apps, and what an assistant asked to play. |
 | `data/model/Models.kt` | `Artist`, `Track`, `MediaCollection`, `LibraryItem`, `Video`, `LyricLine`, and the formatting helpers. |
 | `data/MusicRepository.kt`, `LocalMusicRepository.kt` | The read interface for the screens, and its implementation. |
 | `data/Lyrics.kt` | Reading LRC text, finding the current line, picking and formatting lines to share. |
@@ -74,7 +77,8 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `data/PreviewData.kt` | Invented content for `@Preview`s only. |
 | `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
 | `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
-| `playback/PlaybackService.kt` | The service that owns the player and the media session. |
+| `playback/PlaybackService.kt` | The service that owns the player and the media session, and answers cars. |
+| `playback/BrowseTree.kt`, `BrowseAccess.kt` | The library as lists for a car, and what a tap plays; who may read them. |
 | `playback/PlaybackPolicies.kt` | Rules for errors, counting plays, the sleep timer and restoring the queue. |
 | `playback/SessionRepository.kt` | Saving and loading the last queue. |
 | `playback/VideoQueue.kt`, `QueueShuffleOrder.kt` | Where a tapped video goes in the queue; shuffle that respects "play next". |
@@ -103,6 +107,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 - **App launch:** `MainActivity`, then `MusifyApp`. The first screen is `OnboardingScreen` until media access is granted, then Home.
 - **Open with:** a `VIEW` intent for `audio/*` or `video/*` also starts `MainActivity`.
 - **Playback:** `PlaybackService`, started by the app's `MediaController`, or by a media button through Media3's `MediaButtonReceiver`.
+  Android Auto and Android's resume card connect to it by themselves.
 - **Previews:** every screen and component file has a `@Preview` (except the video player, which needs a real
   player). Open the file in Android Studio's split or design view.
 
@@ -115,6 +120,7 @@ Run these from `Musify/`. You need JDK 17 (the foojay resolver can download it) 
 | Build a debug APK | `./gradlew :app:assembleDebug`, which writes `app/build/outputs/apk/debug/app-debug.apk` |
 | Install on a running emulator or device | `./gradlew :app:installDebug` |
 | Unit tests | `./gradlew :app:testDebugUnitTest`, with a report in `app/build/reports/tests/` |
+| Tests on an emulator | `./gradlew :app:connectedDebugAndroidTest`. It removes the installed app and its data. The cover test needs the files of `tools/make-test-media.sh --push`. |
 | Lint | `./gradlew :app:lintDebug`, with reports in `app/build/reports/lint-results-debug.*` |
 | Check dependency resolution | `./gradlew :app:dependencies` |
 | Release build (R8 + resource shrinking) | `./gradlew :app:assembleRelease`, which writes `app/build/outputs/apk/release/app-release-unsigned.apk` (there is no signing config) |
@@ -160,6 +166,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Add a screen | Create `ui/screens/<feature>/<Name>Screen.kt` (stateless, with a `@Preview`), add `Route.<Name>` in `navigation/Navigator.kt` (and to `isFullScreen` if it should hide the shell), and add an `entry<Route.<Name>>` in `MusifyApp.kt` that wires the callbacks. |
 | Add a bottom-bar tab | `Tab` in `navigation/Navigator.kt` and `Tabs` in `ui/components/Shell.kt`. |
 | Change what happens on a tap | Find the callback in `MusifyApp.kt` first. Screens only raise events. |
+| Change what a car shows | `playback/BrowseTree.kt`, with a test in `BrowseTreeTest` |
 | Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
 | Change what is found on the phone | `MediaStoreScanner.kt` (what is read) and `MediaIndex.kt` (how it's grouped and named). |
 | Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. |

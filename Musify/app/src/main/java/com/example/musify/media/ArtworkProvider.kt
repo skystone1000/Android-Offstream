@@ -1,0 +1,65 @@
+package com.example.musify.media
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Binder
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import androidx.compose.ui.graphics.asAndroidBitmap
+import com.example.musify.appContainer
+import com.example.musify.data.DemoMedia
+import java.io.FileNotFoundException
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
+
+private val MEDIA_URI = Regex("content://media/external/(audio|video)/media/(\\d+)")
+private val MEDIA_PATH = Regex("(audio|video)/(\\d+)")
+private const val DEMO_PATH = "demo/song"
+
+/** The place of a cover in [ArtworkProvider], from the uri of the file it's in. Null for files of other apps. */
+fun artworkPath(artworkUri: String): String? = MEDIA_URI.matchEntire(artworkUri)?.destructured?.let { (kind, id) -> "$kind/$id" }
+    ?: DEMO_PATH.takeIf { artworkUri.startsWith("android.resource://") }
+
+/** The way back from [artworkPath]. Null for a path that isn't one of its own. */
+fun mediaUriOf(path: String, packageName: String): String? =
+    if (path == DEMO_PATH) DemoMedia.audio(packageName).uri
+    else MEDIA_PATH.matchEntire(path)?.destructured?.let { (kind, id) -> "content://media/external/$kind/media/$id" }
+
+/** Covers tell what music someone has, so the same callers get them as in [com.example.musify.playback.mayBrowse]. */
+fun mayReadArtwork(callingPackage: String?, uid: Int, ownUid: Int): Boolean =
+    uid == ownUid || uid == Process.SYSTEM_UID || callingPackage == "com.android.systemui" || callingPackage == "com.google.android.projection.gearhead"
+
+/** Gives a car the covers of the songs in its lists. Read-only. */
+class ArtworkProvider : ContentProvider() {
+    override fun onCreate() = true
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        // Android has checked that callingPackage is who is calling.
+        if (!mayReadArtwork(callingPackage, Binder.getCallingUid(), Process.myUid())) throw SecurityException("Musify's covers are private")
+        if (mode != "r") throw SecurityException("Covers can't be changed")
+        val context = context ?: throw FileNotFoundException()
+        val mediaUri = mediaUriOf(uri.path.orEmpty().removePrefix("/"), context.packageName) ?: throw FileNotFoundException()
+        // Callers wait here on a thread of their own, never on the main one.
+        val cover = runBlocking { context.appContainer?.artwork?.load(mediaUri, SIZE_PX) } ?: throw FileNotFoundException()
+        return openPipeHelper(uri, "image/jpeg", null, cover.asAndroidBitmap()) { output, _, _, _, bitmap ->
+            try {
+                ParcelFileDescriptor.AutoCloseOutputStream(output).use { bitmap?.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            } catch (_: IOException) {
+                // The reader left early.
+            }
+        }
+    }
+
+    override fun getType(uri: Uri) = "image/jpeg"
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sortOrder: String?) = null
+    override fun insert(uri: Uri, values: ContentValues?) = null
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
+    override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+
+    companion object {
+        private const val SIZE_PX = 320
+        fun authority(packageName: String) = "$packageName.artwork"
+    }
+}

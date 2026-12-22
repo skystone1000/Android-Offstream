@@ -26,6 +26,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Musify"
         tools:targetApi="s">
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
@@ -50,18 +54,34 @@
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="video/*" />
             </intent-filter>
+            <!-- "Play … on Musify", from an assistant. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
-        <!-- Exported without a permission, so the system's media controls and watches can reach it. -->
+        <!-- Exported without a permission, so the system's media controls, watches and cars can reach it. Who may read
+             the library is decided in PlaybackService.onConnect. -->
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Covers for the lists a car shows. The provider itself checks who asks. -->
+        <provider
+            android:name=".media.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <!-- Headset and system play buttons after the app was closed: PlaybackService.onPlaybackResumption. -->
         <receiver

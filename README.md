@@ -100,7 +100,7 @@ Read these in order to go from an overview to the details:
 | Language | Kotlin 2.2 |
 | UI | Jetpack Compose (BOM 2026.02.01), Material 3, Material icons |
 | Navigation | Navigation 3 (`NavDisplay`), one back stack per tab |
-| Playback | Media3 1.11 (ExoPlayer in a `MediaSessionService`) |
+| Playback | Media3 1.11 (ExoPlayer in a `MediaLibraryService`) |
 | Media library | MediaStore, indexed in memory |
 | Storage | DataStore (JSON through kotlinx-serialization, and preferences) |
 | State | `AndroidViewModel` + `StateFlow`, coroutines |
@@ -116,7 +116,8 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] **Phase 1:** Compose UI for every screen, a component library, Navigation 3, a Media3 player and video.
 - [x] **Phases 2 and 3**, replaced by [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md): play the music and videos on your phone, in the background too, with a mixed queue, playlists, a Videos tab and picture-in-picture.
 - [x] [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
-- [ ] **Phase 4:** shared-element player transition, tablet layouts, an accessibility pass, Android Auto.
+- [ ] **Next**, [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md): Android Auto, Android's resume card, a home-screen widget and picking subtitle files, all offline.
+- [ ] **Phase 4:** shared-element player transition, tablet layouts, an accessibility pass.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 

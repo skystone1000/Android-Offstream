@@ -1,8 +1,10 @@
 package com.example.musify.media
 
+import android.app.SearchManager
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import com.example.musify.data.model.Track
@@ -49,6 +51,12 @@ fun Intent.externalMedia(): ExternalMedia? {
     // Reopening the app from the recents screen delivers the old intent again.
     if (action != Intent.ACTION_VIEW || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
     return data?.let { ExternalMedia(it.toString(), type, null) }
+}
+
+/** What an assistant was asked to play. Empty for "play some music", null when it's any other intent. */
+fun Intent.searchToPlay(): String? {
+    if (action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+    return getStringExtra(SearchManager.QUERY).orEmpty()
 }
 
 /** Asks the app that owns the file for its name and type. */

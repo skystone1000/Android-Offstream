@@ -24,9 +24,11 @@ flowchart TD
         App --> PVM["PlayerViewModel"]
     end
     subgraph Playback
-        PVM -->|MediaController| PS["PlaybackService<br/>(MediaSession)"]
+        PVM -->|MediaController| PS["PlaybackService<br/>(MediaLibrarySession)"]
         PS --> Exo["one ExoPlayer<br/>songs and videos"]
-        Sys["Notification, lock screen,<br/>headset buttons"] --> PS
+        Sys["Notification, lock screen,<br/>headset buttons, resume card"] --> PS
+        Car["Android Auto"] -->|BrowseTree| PS
+        Car -->|covers| AP["ArtworkProvider"]
     end
     subgraph Data["AppContainer"]
         Lib["LocalMediaLibrary"] --> MS["MediaStoreScanner"]
@@ -39,6 +41,7 @@ flowchart TD
     App --> Repo
     Repo --> Lib
     Repo --> UD
+    PS --> Repo
     PS --> UD
     PS --> SR
     PVM --> UD
@@ -101,14 +104,16 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 - Backup and device transfer are off (`res/xml/data_extraction_rules.xml`), because media ids mean other files on another phone.
 
 ### PlaybackService (`playback/PlaybackService.kt`)
-A Media3 `MediaSessionService` that owns the app's **one** `ExoPlayer`, for songs and videos:
+A Media3 `MediaLibraryService` that owns the app's **one** `ExoPlayer`, for songs and videos:
 
 - Audio focus, pause on headphone unplug, a wake lock, and Media3's own media notification. Cover art in the
   notification comes from `ArtworkBitmapLoader`, which asks the shared `ArtworkLoader`.
 - **The video track is off by default.** Only the video screen turns it on, so a video in the background plays its sound without decoding pictures.
 - **Errors:** an unplayable item is skipped and a message is sent to the UI as a custom session command. After 3 failures in a row it stops (`ErrorPolicy`).
 - **History:** counts a play once 30 s or half of a song was heard (`PlayTimeTracker`, `countsAsPlay`), and saves a video's position every 5 s.
-- **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button works after the app was closed.
+- **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button and Android's resume card work after the app was closed. `readyRepository()` (`media/LibraryAccess.kt`) gets the library ready for it, at most 3 s, because without the app nobody has started a scan. Without media access the saved queue stays as it is. A queue that had finished starts over.
+- **Library for cars:** `BrowseTree` turns the repository into four tabs, lists and songs. A song's id is `<list id>/<track id>`, so a tap plays that list from that song. `onSetMediaItems` resolves it, and also what was asked for by voice.
+- **Who may read it:** `mayBrowse` allows Musify, Android's own controls and Android Auto. Android needs the service to be exported, and Media3 by default lets every app read a library service, so `onConnect` leaves the library commands out for everyone else. `ArtworkProvider` (exported, read-only) has the same rule for covers. Android's resume card gets its cover from it too.
 - **Volume:** only the service sets it. `VolumeControl` combines mute (a session command from the video screen) and leveling (the `levelVolume` setting and the song's ReplayGain tag). A song always ends mute, also in the background.
 - **Sleep timer** (minutes or end of track), and the broadcasts that let the system equalizer find the player.
 
@@ -200,7 +205,7 @@ At runtime:
 
 | Decision | Why |
 |---|---|
-| One player in a `MediaSessionService` for songs **and** videos | Background playback, the notification and headset buttons come with it, and songs and videos can share a queue. Two players would need rules for which one is in charge. |
+| One player in a `MediaLibraryService` for songs **and** videos | Background playback, the notification and headset buttons come with it, and songs and videos can share a queue. Two players would need rules for which one is in charge. |
 | The picture is only decoded while the video screen shows | A video in the background goes on as sound without a second player or a jump, and costs no more than a song. |
 | DataStore with JSON instead of a database | What's stored is small (ids, counts, positions) and always read as a whole. The media itself is already in MediaStore's database. |
 | An in-memory `MediaIndex` | Search, grouping and sorting are plain Kotlin with unit tests. A test builds 10,000 songs in under 2 seconds. |
@@ -214,8 +219,9 @@ At runtime:
 ## 6. Known gaps
 
 - Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
-- MediaStore can give files new ids, for example after its data is cleared. Playlists and likes then lose those files.
-- There are no UI tests.
+- MediaStore may give files new ids, for example on a new phone. Playlists and likes then lose those files. On Android 16 the ids survived every test (B-57).
+- There are no UI tests. The only test on a device is `BrowseServiceTest`, which reads the library through the service.
+- Android Auto was only checked with that test, not in a car (B-61).
 
 ### Where the code differs from the plan
 

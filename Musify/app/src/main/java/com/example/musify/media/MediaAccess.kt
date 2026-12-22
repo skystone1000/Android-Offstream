@@ -1,5 +1,6 @@
 package com.example.musify.media
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -103,14 +104,16 @@ fun rememberMediaRequest(askedBefore: Boolean, onDenied: () -> Unit): MediaReque
 /** No one answers a permission dialog this fast, so the system must have answered by itself. */
 private const val NO_DIALOG_MS = 400L
 
+/** The media permissions granted right now. */
+fun Context.grantedMedia(): Set<String> = requiredPermissions(Build.VERSION.SDK_INT)
+    .filter { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+    .toSet()
+
 /** The media permissions granted right now, checked again whenever the app comes back to the front. */
 @Composable
 fun rememberGrantedMedia(): State<Set<String>> {
     val context = LocalContext.current
-    fun read() = requiredPermissions(Build.VERSION.SDK_INT)
-        .filter { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-        .toSet()
-    val granted = remember { mutableStateOf(read()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted.value = read() }
+    val granted = remember { mutableStateOf(context.grantedMedia()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted.value = context.grantedMedia() }
     return granted
 }

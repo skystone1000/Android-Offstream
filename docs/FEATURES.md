@@ -78,9 +78,17 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **What it does:** music keeps playing with the app closed, with a media notification, lock-screen controls and
   headset buttons. It pauses for calls and when headphones are unplugged. A file that can't be played is skipped with
   a message. Opening the app again brings back the last queue, paused where it was and in the same shuffled order; a headset's play button resumes it
-  without opening the app.
+  without opening the app, and so does the card Android keeps in the fully opened Quick Settings. A queue that had finished starts over.
 - **How it works:** `PlaybackService` owns the player. The mini player and player screens are driven by `PlayerViewModel` through a `MediaController`.
 - **Files:** `playback/`, `player/PlayerViewModel.kt`, `ui/components/Shell.kt` (`MiniPlayer`).
+
+## Android Auto
+- **What it does:** Musify is a media app in Android Auto. It has four tabs: Home (all songs, then the quick picks), Playlists,
+  Albums and Artists. A tap on a song plays it with the rest of its list. Search works too, also by voice.
+  On the phone, an assistant can also ask Musify to play something. Videos and empty playlists aren't listed. Only Musify, Android itself and Android Auto can read these lists; other apps can't.
+- **How it works:** the car reads `BrowseTree` through `PlaybackService`, and covers through `ArtworkProvider`. It works without
+  opening Musify first, but needs the media access. It was checked with an automated test, not in a car yet.
+- **Files:** `playback/BrowseTree.kt`, `playback/BrowseAccess.kt`, `playback/PlaybackService.kt`, `media/ArtworkProvider.kt`, `media/LibraryAccess.kt`.
 
 ## Now Playing
 - **What it does:** artwork, title, artist (tap to open), like, seek bar, shuffle, previous, play, next, repeat, and

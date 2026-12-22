@@ -43,4 +43,20 @@ class SessionRestoreTest {
     @Test fun noneExist_returnsNull() = assertNull(session("a", "b", index = 0).restore())
 
     @Test fun indexOutOfRange_isPulledIn() = assertEquals(listOf("a", "b") to 1, session("a", "b", index = 9).restore("a", "b"))
+
+    private fun StoredSession.afterItsEnd() = toRestorable { true }!!.startingOverIfFinished { 200_000 }.let { it.index to it.positionMs }
+
+    /** Play would otherwise reach the end of the last song at once, and seem to do nothing. */
+    @Test fun finishedQueue_startsOver() {
+        val finished = session("a", "b", "c", index = 2).copy(positionMs = 199_980)
+        assertEquals(0 to 0L, finished.afterItsEnd())
+        assertEquals(1 to 0L, finished.copy(shuffle = true, shuffleOrder = listOf(1, 0, 2)).afterItsEnd())
+    }
+
+    @Test fun unfinishedQueue_keepsItsPlace() {
+        assertEquals(2 to 150_000L, session("a", "b", "c", index = 2).copy(positionMs = 150_000).afterItsEnd())
+        assertEquals(1 to 199_980L, session("a", "b", "c", index = 1).copy(positionMs = 199_980).afterItsEnd())
+        val unknownLength = session("a", index = 0).copy(positionMs = 199_980).toRestorable { true }!!
+        assertEquals(199_980L, unknownLength.startingOverIfFinished { 0 }.positionMs)
+    }
 }

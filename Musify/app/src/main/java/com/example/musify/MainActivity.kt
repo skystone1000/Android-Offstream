@@ -12,11 +12,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.musify.media.OpenRequest
 import com.example.musify.media.externalMedia
+import com.example.musify.media.searchToPlay
+import com.example.musify.player.PlayerViewModel
 import com.example.musify.ui.pip.LocalPipHost
 import com.example.musify.ui.pip.PipHost
 import com.example.musify.ui.theme.MusifyTheme
@@ -24,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The single activity: edge-to-edge, everything else is Compose. It is also the picture-in-picture window. */
 class MainActivity : ComponentActivity(), PipHost {
+    /** The same one the screens use. */
+    private val player: PlayerViewModel by viewModels()
     private var pipOnLeave = false
     private var openingOwnScreen = false
 
@@ -37,7 +42,7 @@ class MainActivity : ComponentActivity(), PipHost {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) opened.value = intent.externalMedia()?.let(::OpenRequest)
+        if (savedInstanceState == null) handle(intent)
         setContent {
             CompositionLocalProvider(LocalPipHost provides this) {
                 MusifyTheme { MusifyApp((application as MusifyApplication).container, opened.collectAsStateWithLifecycle().value, onOpenedClosed = { opened.value = null }) }
@@ -47,7 +52,12 @@ class MainActivity : ComponentActivity(), PipHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
         intent.externalMedia()?.let { opened.value = OpenRequest(it) }
+        intent.searchToPlay()?.let(player::playFromSearch)
     }
 
     override val supported by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }

@@ -1,6 +1,7 @@
 package com.example.musify
 
 import android.app.Application
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -12,7 +13,10 @@ import com.example.musify.data.LocalMusicRepository
 import com.example.musify.media.ArtworkLoader
 import com.example.musify.media.LocalMediaLibrary
 import com.example.musify.media.LyricsLoader
+import com.example.musify.media.MediaAccess
 import com.example.musify.media.MediaStoreScanner
+import com.example.musify.media.grantedMedia
+import com.example.musify.media.mediaAccess
 import com.example.musify.playback.SessionRepository
 import com.example.musify.settings.SettingsRepository
 import com.example.musify.userdata.JsonSerializer
@@ -34,7 +38,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The app's long-lived objects, made once per process and shared by the UI and the playback service. */
-class AppContainer(app: Application) {
+class AppContainer(private val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings = SettingsRepository(
@@ -62,6 +66,9 @@ class AppContainer(app: Application) {
     init {
         scope.launch { library.index.collect { lyrics.clear() } } // After each scan.
     }
+
+    /** Whether Android lets Musify read any media right now. */
+    fun canReadMedia(): Boolean = mediaAccess(Build.VERSION.SDK_INT, app.grantedMedia()) != MediaAccess.None
 
     /** The library combined with what the user did with it, made off the main thread. Null until both have been read. */
     val repository: StateFlow<LocalMusicRepository?> = combine(

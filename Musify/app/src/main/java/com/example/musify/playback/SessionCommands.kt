@@ -27,6 +27,9 @@ object MusifyCommands {
     val MUTE = SessionCommand("musify.MUTE", Bundle.EMPTY)
     const val MUTED = "muted"
 
+    /** Only Musify itself may send and get these. */
+    val ALL = listOf(SLEEP, ERROR, SHUFFLE_ORDER, MUTE)
+
     // Session extras. SLEEP_MINUTES is there too, for the option that is on.
     const val SLEEP_ENDS_AT = "sleepEndsAtMs"
     const val AUDIO_SESSION_ID = "audioSessionId"

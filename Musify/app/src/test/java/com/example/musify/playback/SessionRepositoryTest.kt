@@ -57,6 +57,12 @@ class SessionRepositoryTest {
         assertNull(repository().load())
     }
 
+    /** Android starts the service just to ask what could be resumed, often in the process that had the queue. */
+    @Test fun newPlayerThatNeverHadAQueue_keepsTheSavedOne() = runTest {
+        repository().apply { save(session("a", "b")); onNewPlayer(); save(session()) }
+        assertEquals(listOf("a", "b"), repository().load()!!.items.map { it.id })
+    }
+
     @Test fun songFromAnotherApp_leavesTheSavedQueueAlone() = runTest {
         repository().apply { save(session("a", "b", index = 1)); save(session("ext:1")); save(session()) }
         assertEquals(session("a", "b", index = 1), repository().load())
