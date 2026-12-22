@@ -27,33 +27,46 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 ## Tabs, back stacks and the app shell
 - **What it does:** the bottom bar has Home, Search, Videos and Your Library. Each tab remembers where you were.
   Tapping the active tab returns it to its root. Back pops the current tab, then goes to Home, then leaves the app.
+  After Android closed the app in the background, it opens again on the same tab and page, with the player in the mini player.
   The mini player and bottom bar sit over every screen except the player screens.
-- **Files:** `navigation/Navigator.kt`, `MusifyApp.kt`, `ui/components/Shell.kt`.
+- **Files:** `navigation/Navigator.kt`, `NavigatorState.kt`, `MusifyApp.kt`, `ui/components/Shell.kt`.
 
 ## Home
-- **What it does:** a greeting by time of day, quick picks (Liked Songs, then recently played and added), and the
+- **What it does:** a greeting by time of day, quick picks (Liked, then recently played and added), and the
   shelves Recently played, Recently added, Your top artists and Recent videos. The All, Music and Videos chips choose
   what is shown. A phone without media shows a card with **Rescan** and the demo pair.
 - **How it works:** the shelves come from `LocalMusicRepository`. Top artists are ranked by your own play counts.
 - **Files:** `ui/screens/home/HomeScreen.kt`, `ui/components/Cards.kt`.
 
 ## Search and browse
-- **What it does:** six tiles open all songs, albums, artists, folders, playlists and the Videos tab. The search bar
+- **What it does:** seven tiles open all songs, albums, artists, genres, folders, playlists and the Videos tab. The search bar
   finds songs, artists, albums, playlists and videos as you type, with filter chips.
 - **How it works:** `MediaIndex.search` looks for the text in titles and names, ignoring case. The song list and the
-  search results play from the tapped song on.
-- **Files:** `ui/screens/search/`, `ui/screens/browse/BrowseScreen.kt`, `media/MediaIndex.kt`.
+  search results play from the tapped song on. Genres come from the files' own tags; a song tagged with several is in each of them.
+- **Files:** `ui/screens/search/`, `ui/screens/browse/BrowseScreen.kt`, `media/MediaIndex.kt`, `media/Genres.kt`.
 
 ## Your Library
-- **What it does:** Liked Songs, your playlists, and every album, artist and folder, with filters, sorting (Recents or
+- **What it does:** Liked, your playlists, every album, artist and folder, and the genres you saved, with filters, sorting (Recents or
   Alphabetical) and a list or grid. Saved and followed items are pinned at the top. **+** creates a playlist.
 - **Files:** `ui/screens/library/LibraryScreen.kt`, `data/LocalMusicRepository.kt` (`library`).
 
-## Albums, playlists, folders and artists
+## Albums, playlists, folders, genres and artists
 - **What it does:** play, shuffle, save (artists: follow), and `…` for Play next, Add to queue and Add to playlist.
   Albums show track numbers. Artist pages show the most played songs and the albums.
 - **How it works:** pages are looked up by id. If one goes away, its page closes.
 - **Files:** `ui/screens/collection/CollectionScreen.kt`, `ui/screens/artist/ArtistScreen.kt`.
+
+## Liked songs and videos
+- **What it does:** the heart in Now Playing, **Like** under a video, and **Like** in the `…` menu of a song or video put it in the
+  playlist **Liked**. Files opened from another app can't be liked unless they are in the library.
+- **Files:** `userdata/UserDataOps.kt` (`toggleLike`), `ui/components/Sheets.kt`, `ui/screens/video/VideoPlayerScreen.kt`.
+
+## Colors from the cover
+- **What it does:** album, playlist, folder and genre pages, the mini player, Now Playing, Lyrics and the video player take their
+  background from the cover, made dark enough to read text on. Items without a cover use a color of the app's palette.
+- **How it works:** `ArtworkLoader.color` picks the most common vibrant color, else the most common one. `readableBackdrop`
+  darkens it to a contrast of 7:1 with the text, and `rememberBackdrop` fades from one color to the next.
+- **Files:** `ui/theme/ArtColor.kt`, `media/ArtworkLoader.kt`.
 
 ## Playlists
 - **What it does:** create, rename and delete playlists, add songs and videos (nothing is added twice), remove them,
@@ -75,6 +88,21 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   equalizer if it has one, and the song options.
 - **Files:** `ui/screens/player/NowPlayingScreen.kt`, `ui/components/Sheets.kt` (`PlayerSheet`).
 
+## Lyrics
+- **What it does:** a song with lyrics has a card on Now Playing that opens them in full. Lyrics with times follow the song, and
+  a tap on a line jumps there. Without times they are shown as plain text. The share button sends up to 5 lines in a row.
+- **How it works:** `LyricsLoader` reads them when a player screen needs them: first the `.lrc` file with the song's name in the
+  same folder, then the song's own tags. A file that is gone or damaged only means no lyrics. A new or edited `.lrc` file is
+  noticed at the next scan (at the start of the app, or with **Scan now** in Settings).
+- **Files:** `data/Lyrics.kt`, `media/LyricsLoader.kt`, `media/Tags.kt`, `ui/screens/player/LyricsScreen.kt`, `ui/components/ShareLyricsSheet.kt`.
+
+## Volume leveling
+- **What it does:** "Level the volume" in Settings plays loud songs quieter, using the ReplayGain tags in the files. It is off by
+  default, never makes a song louder, and leaves videos and songs without tags alone.
+- **How it works:** the service reads the gain from the tags of the song that starts, and `VolumeControl` turns it into the
+  player's volume. Muting a video goes through it too, so the two can't undo each other.
+- **Files:** `playback/VolumeControl.kt`, `playback/PlaybackService.kt`, `media/Tags.kt` (`replayGainDb`).
+
 ## Queue
 - **What it does:** shows what is playing and what comes next, in play order. Drag to reorder, swipe to remove, tap
   to jump, clear, or save as a playlist. Songs and videos can be mixed, and the same song can be in it twice.
@@ -90,9 +118,12 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **What it does:**
   - Plays the video now and keeps the queue: the video goes in after the current item, and the queue goes on after it.
   - Tap for controls, double-tap a side to skip 10 s, drag up and down for brightness (left) and volume (right).
-  - Speed, mute, picture size (Fit, Fill, Zoom), full screen, and audio tracks and subtitles if the file has them.
-  - Resumes where you left off, unless that is turned off. Below the picture: Add to playlist, Share, what's next, and more from the folder.
-- **Files:** `ui/screens/video/`, `playback/VideoQueue.kt`.
+  - Speed, mute, picture size (Fit, Fill, Zoom), full screen, and audio tracks and subtitles if there are any.
+  - Resumes where you left off, unless that is turned off. Below the picture: Like, Add to playlist, Share, what's next, and more from the folder.
+- **Subtitle files:** an `.srt` file next to a video can be picked like the subtitles inside it, when its name is the video's, with or
+  without a language (`film.srt`, `film.es.srt`). It is found during a scan. `.vtt`, `.ass` and `.ssa` files are handled too, but Android 16
+  doesn't show them to apps (B-60).
+- **Files:** `ui/screens/video/`, `playback/VideoQueue.kt`, `media/Sidecars.kt`.
 
 ## Video in the background
 - **What it does:** when you leave a playing video, it shrinks to a small window (picture-in-picture), goes on as
@@ -103,16 +134,17 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 
 ## Share, delete, and open with Musify
 - **What it does:** `…` shares a song or video, or deletes it from the phone after Android's own confirmation
-  (Android 11+). Other apps can open audio and video files with Musify, even before it has access to your media.
+  (Android 11+). Other apps can open audio and video files with Musify, even before it has access to your media. If the
+  file is in the library, it plays as that song or video.
 - **How it works:** a deleted file is also removed from the queue, playlists and likes. Files from other apps are kept
   out of the history, likes, playlists and the saved queue, because Musify can't open them again later.
 - **Files:** `DeviceActions.kt`, `media/ExternalMedia.kt`, `MainActivity.kt`.
 
 ## Settings
-- **What it does:** rescan, hide short audio (off, 30 s, 1 min), hide folders, open the equalizer, choose what happens
+- **What it does:** rescan, hide short audio (off, 30 s, 1 min), hide folders, open the equalizer, level the volume, choose what happens
   when you leave a video, turn resuming on or off, and see the version. The gear on every tab opens it.
 - **Files:** `ui/screens/settings/SettingsScreen.kt`, `settings/Settings.kt`.
 
 ## Not implemented yet
 
-[BACKLOG.md](BACKLOG.md) lists what is still missing. The synced lyrics screen exists, but nothing opens it until songs have lyrics (B-14).
+[BACKLOG.md](BACKLOG.md) lists what is still missing.

@@ -63,6 +63,23 @@ class LyricsTest {
         assertEquals("", decodeText(ByteArray(0)))
     }
 
+    @Test fun decodeText_recognisesUtf16WithoutAMark() {
+        val text = "[00:01.00]caf\u00E9 \u4F60\n[00:02.00]One"
+        assertEquals(text, decodeText(text.toByteArray(Charsets.UTF_16LE)))
+        assertEquals(text, decodeText(text.toByteArray(Charsets.UTF_16BE)))
+    }
+
+    @Test fun decodeText_oneBadByte_doesNotSpoilTheRest() =
+        assertEquals("caf\u00E9 \uFFFD na\u00EFve", decodeText("caf\u00E9 ".toByteArray() + 0xE9.toByte() + " na\u00EFve".toByteArray()))
+
+    @Test fun decodeText_whatItCannotRead_isNotShown() {
+        for ((charset, text) in listOf("GBK" to "[00:01.00]\u4F60\u597D\u4E16\u754C", "windows-1251" to "[00:01.00]\u041F\u0440\u0438\u0432\u0435\u0442", "Shift_JIS" to "[00:01.00]\u3053\u3093\u306B\u3061\u306F")) {
+            assertEquals(charset, "", decodeText(text.toByteArray(charset(charset))))
+        }
+        assertEquals("a file that isn't text", "", decodeText(ByteArray(300) { (it % 7).toByte() }))
+        assertEquals("a stray end mark", "One line", decodeText("One line\u0000".toByteArray()))
+    }
+
     @Test fun shareText_namesTheSong_andItsArtistWhenKnown() {
         assertEquals("One\nTwo\n\n“Song” by Artist", shareText(listOf("One", "Two"), "Song", "Artist"))
         assertEquals("One\n\n“Song”", shareText(listOf("One"), "Song", "Unknown artist"))

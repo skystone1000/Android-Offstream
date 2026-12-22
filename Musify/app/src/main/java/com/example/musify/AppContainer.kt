@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** The app's long-lived objects, made once per process and shared by the UI and the playback service. */
 class AppContainer(app: Application) {
@@ -57,6 +58,10 @@ class AppContainer(app: Application) {
 
     val artwork = ArtworkLoader(app)
     val lyrics = LyricsLoader(app)
+
+    init {
+        scope.launch { library.index.collect { lyrics.clear() } } // After each scan.
+    }
 
     /** The library combined with what the user did with it, made off the main thread. Null until both have been read. */
     val repository: StateFlow<LocalMusicRepository?> = combine(

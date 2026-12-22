@@ -13,9 +13,9 @@ It is not affiliated with Spotify and uses none of Spotify's names, logos or art
 |:-:|:-:|:-:|:-:|
 | <img src="docs/screenshots/onboarding.png" width="200" alt="Asking for media access"> | <img src="docs/screenshots/home.png" width="200" alt="Home"> | <img src="docs/screenshots/search.png" width="200" alt="Search and browse tiles"> | <img src="docs/screenshots/library.png" width="200" alt="Your Library"> |
 
-| Playlist | Artist | Now Playing | Queue |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/playlist.png" width="200" alt="A playlist"> | <img src="docs/screenshots/artist.png" width="200" alt="Artist page"> | <img src="docs/screenshots/now-playing.png" width="200" alt="Now Playing"> | <img src="docs/screenshots/queue.png" width="200" alt="Play queue"> |
+| Playlist | Artist | Now Playing | Lyrics | Queue |
+|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/playlist.png" width="200" alt="A playlist"> | <img src="docs/screenshots/artist.png" width="200" alt="Artist page"> | <img src="docs/screenshots/now-playing.png" width="200" alt="Now Playing"> | <img src="docs/screenshots/lyrics.png" width="200" alt="Lyrics that follow the song"> | <img src="docs/screenshots/queue.png" width="200" alt="Play queue"> |
 
 | Videos | Video player | Picture-in-picture | Settings |
 |:-:|:-:|:-:|:-:|
@@ -25,13 +25,15 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 
 ## What's in the app
 
-- **Your files:** songs, albums, artists, folders and videos, with their artwork. New files show up by themselves.
+- **Your files:** songs, albums, artists, genres, folders and videos, with their artwork. New files show up by themselves.
 - **Background playback:** media notification, lock-screen and headset controls. The last queue comes back when you return.
 - **Video in the background:** picture-in-picture, sound only, or pause. You choose.
 - **One queue for songs and videos:** play next, reorder, swipe away, shuffle, repeat, save as playlist.
 - **Playlists, likes and history:** all stored on the phone.
-- **Video player:** full screen, gestures for skipping, brightness and volume, speed, audio tracks, subtitles, and resume.
-- **Extras:** sleep timer, playback speed, the phone's equalizer, share, delete, and "Open with Musify".
+- **Video player:** full screen, gestures for skipping, brightness and volume, speed, audio tracks, subtitles (also from separate files), and resume.
+- **Lyrics:** from `.lrc` files or the song's tags. They follow the song, and you can share lines.
+- **Colors from the cover** on album pages and in the players.
+- **Extras:** sleep timer, playback speed, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".
 
 [docs/FEATURES.md](docs/FEATURES.md) describes how each feature works, and [docs/BACKLOG.md](docs/BACKLOG.md) lists what isn't built yet.
 
@@ -86,7 +88,7 @@ Read these in order to go from an overview to the details:
 | [docs/CODEBASE.md](docs/CODEBASE.md) | What every folder and file is responsible for, entry points, build commands, conventions, and where to make common changes. |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every user-facing feature, end to end, with the files that implement it. |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Everything still missing. |
-| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Musify into an on-device music and video player with background video playback. [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md) is next: lyrics, subtitle files, genres, cover colors and volume leveling. |
+| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Musify into an on-device music and video player with background video playback. [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md) added lyrics, subtitle files, genres, cover colors and volume leveling. |
 | [docs/audits/](docs/audits/) | Numbered audits (`audit_<N>_<feature-slug>.md`). None yet. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, coding guidelines, and how to open a pull request. |
 | [CLAUDE.md](CLAUDE.md) | The standing protocol for Claude sessions working in this repo, including how docs are kept in sync. |
@@ -113,16 +115,14 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] **Phase 0:** modern build (Gradle 9, AGP 9, Kotlin, version catalog).
 - [x] **Phase 1:** Compose UI for every screen, a component library, Navigation 3, a Media3 player and video.
 - [x] **Phases 2 and 3**, replaced by [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md): play the music and videos on your phone, in the background too, with a mixed queue, playlists, a Videos tab and picture-in-picture.
-- [ ] **Next**, [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
-- [ ] **Phase 4:** artwork-based colors, shared-element player transition, tablet layouts, an accessibility pass, Android Auto.
+- [x] [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
+- [ ] **Phase 4:** shared-element player transition, tablet layouts, an accessibility pass, Android Auto.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 
 ### Known limitations
 
 - Tested on Android 16 only so far. It should run on Android 8.0 and newer, but the older versions haven't been tried.
-- Songs have no lyrics yet, so the synced lyrics screen can't be opened.
-- The queue comes back after the app was closed, but the app reopens on Home.
 - There are unit tests, but no UI tests.
 
 ## Contributing

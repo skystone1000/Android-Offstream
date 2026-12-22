@@ -227,24 +227,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /**
      * Replaces the queue with [tracks] and plays from [startIndex]. [contextLabel], [contextTitle] and [contextId]
      * say where it came from ("Playing from playlist", its name, its id). Shuffle stays as it is unless [shuffle]
-     * says otherwise; turning it on from the first track starts anywhere.
+     * says otherwise; turning it on from the first track starts anywhere. [startPositionMs] gives the place in the
+     * track it starts from.
      */
     fun play(
         tracks: List<Track>, startIndex: Int = 0, contextLabel: String = "", contextTitle: String = "",
-        shuffle: Boolean? = null, contextId: String? = null,
+        shuffle: Boolean? = null, contextId: String? = null, startPositionMs: (Track) -> Long = { 0 },
     ) {
         if (tracks.isEmpty()) return
         val start = if (shuffle == true && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
-        withPlayer { it.playQueue(tracks, start, PlayContext(contextLabel, contextTitle, contextId), shuffle) }
+        withPlayer { it.playQueue(tracks, start, PlayContext(contextLabel, contextTitle, contextId), shuffle, startPositionMs(tracks[start])) }
         if (contextId != null) userData.update { recordCollection(contextId) }
     }
 
-    private suspend fun MediaController.playQueue(tracks: List<Track>, start: Int, context: PlayContext, shuffle: Boolean? = null) {
+    private suspend fun MediaController.playQueue(
+        tracks: List<Track>, start: Int, context: PlayContext, shuffle: Boolean? = null, startPositionMs: Long = 0,
+    ) {
         val items = tracks.toMediaItems()
         val shuffled = shuffle ?: shuffleModeEnabled
         // Off and on again, so the service makes a new random order for the new queue.
         shuffleModeEnabled = false
-        setMediaItems(items, start, C.TIME_UNSET)
+        setMediaItems(items, start, startPositionMs)
         shuffleModeEnabled = shuffled
         playlistMetadata = context.toMetadata()
         prepare()
@@ -259,9 +262,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         playVideo(video.asTrack(), PlayContext("Playing from videos", folderName(video.folder), "f:${video.folder}"), startPositionMs)
 
     /** Plays a file another app opened: a video like any other, a song as a queue of its own. */
-    fun playExternal(track: Track) {
+    fun playExternal(track: Track, startPositionMs: Long = 0) {
         val context = PlayContext("Playing from another app", track.title)
-        if (track.isVideo) playVideo(track, context, 0) else play(listOf(track), 0, context.label, context.title)
+        if (track.isVideo) playVideo(track, context, startPositionMs) else play(listOf(track), 0, context.label, context.title)
     }
 
     private fun playVideo(video: Track, context: PlayContext, startPositionMs: Long) = withPlayer { player ->

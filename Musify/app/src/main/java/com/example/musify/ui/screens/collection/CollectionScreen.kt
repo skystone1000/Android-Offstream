@@ -159,7 +159,7 @@ fun CollectionScreen(
             if (tracks.isEmpty()) {
                 item {
                     Text(
-                        if (collection.id == LIKED_ID) "Songs you like will show up here." else "Nothing here yet.",
+                        if (collection.id == LIKED_ID) "Songs and videos you like will show up here." else "Nothing here yet.",
                         style = MaterialTheme.typography.bodyLarge, color = MusifyColors.TextMuted,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp),
                     )

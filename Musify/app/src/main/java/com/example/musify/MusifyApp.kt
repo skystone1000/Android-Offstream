@@ -87,6 +87,7 @@ import com.example.musify.userdata.UserData
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.forget
 import com.example.musify.userdata.movePlaylistItem
+import com.example.musify.userdata.startPosition
 import com.example.musify.userdata.toggleSaved
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -191,14 +192,14 @@ private fun MusifyShell(
         )
     }
     fun play(tracks: List<Track>, start: Int, label: String, title: String, id: String? = null, shuffle: Boolean? = null) =
-        playerViewModel.play(tracks, start, label, title, shuffle, id)
+        playerViewModel.play(tracks, start, label, title, shuffle, id) { user.startPosition(it.id, settings.resumeVideos) }
     val openCollection: (String) -> Unit = { navigator.push(Route.Collection(it)) }
     val openArtist: (String) -> Unit = { navigator.push(Route.Artist(it)) }
     val trackOptions: (Track) -> Unit = { sheet = AppSheet.TrackOptions(it) }
     val openSettings = { navigator.push(Route.Settings) }
     val openVideos = { navigator.select(Tab.Videos) }
     val videoOptions: (Video) -> Unit = { sheet = AppSheet.TrackOptions(it.asTrack()) }
-    val resumePosition: (Video) -> Long = { if (settings.resumeVideos) user.videoPositions[it.id] ?: 0 else 0 }
+    val resumePosition: (Video) -> Long = { user.startPosition(it.id, settings.resumeVideos) }
     val playVideo: (Video) -> Unit = {
         playerViewModel.playVideo(it, resumePosition(it))
         navigator.push(Route.VideoPlayer)
@@ -220,7 +221,7 @@ private fun MusifyShell(
         // A file that is in the library anyway plays as that song or video, with everything that goes with it.
         val track = libraryIdOf(opened.media.uri)?.let(repository::track) ?: opened.media.withDetails(resolver).toTrack()
         while (navigator.top.isFullScreen) navigator.pop()
-        playerViewModel.playExternal(track)
+        playerViewModel.playExternal(track, user.startPosition(track.id, settings.resumeVideos))
         navigator.push(if (track.isVideo) Route.VideoPlayer else Route.NowPlaying)
         snapshotFlow { navigator.top.isFullScreen }.first { !it }
         onOpenedClosed()
@@ -375,7 +376,7 @@ private fun MusifyShell(
                 }
                 entry<Route.NowPlaying> {
                     NowPlayingScreen(
-                        player, positionMs, rememberLyrics(currentInLibrary), actions,
+                        player, positionMs, rememberLyrics(currentInLibrary).lyrics, actions,
                         onClose = { navigator.pop() },
                         onOpenArtist = { id -> navigator.pop(); openArtist(id) },
                         onOpenQueue = { navigator.push(Route.Queue) },
@@ -395,9 +396,9 @@ private fun MusifyShell(
                     )
                 }
                 entry<Route.Lyrics> {
-                    val lyrics = rememberLyrics(currentInLibrary)
+                    val (lyrics, loading) = rememberLyrics(currentInLibrary)
                     LyricsScreen(
-                        player, positionMs, lyrics, actions,
+                        player, positionMs, lyrics, actions, loading,
                         onClose = { navigator.pop() },
                         onShare = { if (currentInLibrary != null && lyrics != null) sheet = AppSheet.ShareLyrics(currentInLibrary, lyrics, position.value) },
                     )

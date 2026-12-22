@@ -24,6 +24,9 @@ fun UserData.saveVideoPosition(videoId: String, positionMs: Long, durationMs: Lo
     return copy(videoPositions = if (worthKeeping) videoPositions + (videoId to positionMs) else videoPositions - videoId)
 }
 
+/** Where [id] starts playing: where a video was left, unless resuming is turned off. */
+fun UserData.startPosition(id: String, resumeVideos: Boolean): Long = if (resumeVideos) videoPositions[id] ?: 0 else 0
+
 /** Only for a file the user deleted. A file that merely isn't found keeps its place, because it may come back. */
 fun UserData.forget(id: String) = copy(
     likedTrackIds = likedTrackIds - id,

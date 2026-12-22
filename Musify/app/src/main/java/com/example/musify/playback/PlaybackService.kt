@@ -129,6 +129,8 @@ class PlaybackService : MediaSessionService() {
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             countPlay()
+            // Here and not in the UI, which does nothing while the app is in the background.
+            updateVolume { onItem(isVideo = mediaItem?.toStoredItem()?.isVideo == true) }
             counted = mediaItem?.toStoredItem()
             countedDurationMs = 0
         }
@@ -160,6 +162,11 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            // While it plays, the ticker saves the place. After a seek in a paused item, nothing else would.
+            if (reason == Player.DISCONTINUITY_REASON_SEEK && old.windowUid == new.windowUid && !player.isPlaying) {
+                savePosition()
+                saveSession()
+            }
             // The queue moves on from a video: remember where it was left.
             val left = old.mediaItem?.toStoredItem() ?: return
             if (left.isVideo && old.windowUid != new.windowUid) {

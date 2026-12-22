@@ -30,8 +30,11 @@ class LyricsLoader(private val context: Context) {
 
     private val recent = LruCache<String, Found>(20)
 
-    /** What [load] found before, or null when it has to read the file first. */
-    fun cached(track: Track): Lyrics? = recent.get(key(track))?.lyrics
+    /** What [load] would give, as far as it's known without reading a file. */
+    fun cached(track: Track): SongLyrics = recent.get(key(track)).let { SongLyrics(it?.lyrics, loading = it == null) }
+
+    /** Reads the files again from now on, because they may have been edited. */
+    fun clear() = recent.evictAll()
 
     /** From the `.lrc` file next to [track], else from its tags. Null for videos and files from other apps. */
     suspend fun load(track: Track): Lyrics? {
@@ -84,12 +87,15 @@ class LyricsLoader(private val context: Context) {
     }
 }
 
-/** The lyrics of [track], or null while they load and when there are none. Never the lyrics of the song before it. */
+/** [lyrics] is null while they load, and when there are none. */
+data class SongLyrics(val lyrics: Lyrics?, val loading: Boolean)
+
+/** The lyrics of [track], and never those of the song before it. */
 @Composable
-fun rememberLyrics(track: Track?): Lyrics? {
+fun rememberLyrics(track: Track?): SongLyrics {
     val loader = LocalContext.current.appContainer?.lyrics
-    if (track == null || loader == null) return null
-    return key(track.uri, track.lyricsUri) { produceState(loader.cached(track)) { value = loader.load(track) }.value }
+    if (track == null || loader == null) return SongLyrics(null, loading = false)
+    return key(track.uri, track.lyricsUri) { produceState(loader.cached(track)) { value = SongLyrics(loader.load(track), loading = false) }.value }
 }
 
 @OptIn(UnstableApi::class)

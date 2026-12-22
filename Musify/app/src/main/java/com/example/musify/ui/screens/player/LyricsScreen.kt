@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,12 +47,11 @@ import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.UpcomingLyrics
-import kotlinx.coroutines.delay
 
 /**
  * 10 Lyrics: on the color of the cover. With times, the lines follow the song and a tap on one jumps there.
  *
- * @param lyrics null while they load, and for a song without any.
+ * @param lyrics null while they are [loading], and for a song without any.
  */
 @Composable
 fun LyricsScreen(
@@ -61,6 +59,7 @@ fun LyricsScreen(
     positionMs: () -> Long,
     lyrics: Lyrics?,
     actions: PlayerActions,
+    loading: Boolean,
     onClose: () -> Unit,
     onShare: () -> Unit = {},
 ) {
@@ -69,14 +68,6 @@ fun LyricsScreen(
     val current = if (lyrics?.synced == true) currentLineIndex(lyrics.lines, positionMs()) else -1
     val listState = remember(lyrics) { LazyListState() }
     LaunchedEffect(listState, current) { if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0)) }
-    // Reading them takes a moment, and until then nobody knows whether there are any.
-    val noLyrics by produceState(false, track?.id, lyrics) {
-        value = false
-        if (lyrics == null) {
-            delay(LOADING_MS)
-            value = true
-        }
-    }
 
     Box(Modifier.fillMaxSize().background(background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -94,7 +85,7 @@ fun LyricsScreen(
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 160.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (noLyrics) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = UpcomingLyrics) }
+                if (lyrics == null && !loading) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = UpcomingLyrics) }
                 if (lyrics != null) itemsIndexed(lyrics.lines) { i, line ->
                     if (line.text.isEmpty()) {
                         Spacer(Modifier.height(18.dp))
@@ -132,11 +123,9 @@ fun LyricsScreen(
     }
 }
 
-private const val LOADING_MS = 500L
-
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun LyricsPreview() = MusifyTheme {
     val t = PreviewData.repository.allTracks.first()
-    LyricsScreen(PlayerState(queue = listOf(t), index = 0, durationMs = 227_000), { 26_000 }, PreviewData.lyrics, PlayerActions(), {})
+    LyricsScreen(PlayerState(queue = listOf(t), index = 0, durationMs = 227_000), { 26_000 }, PreviewData.lyrics, PlayerActions(), loading = false, onClose = {})
 }

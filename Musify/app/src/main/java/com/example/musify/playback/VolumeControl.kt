@@ -21,4 +21,7 @@ data class VolumeControl(
             level && gainDb != null -> 10f.pow(gainDb.coerceIn(QUIETEST_DB, 0f) / 20f)
             else -> 1f
         }
+
+    /** When the next item starts. Mute belongs to the video that is watched, so a song after it is always heard. */
+    fun onItem(isVideo: Boolean) = copy(muted = muted && isVideo)
 }

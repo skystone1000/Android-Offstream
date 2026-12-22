@@ -56,16 +56,20 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
 | `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, mini player, bottom bar, snackbar. **The only place screens are wired to the player, user data and navigator.** |
 | `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
-| `DeviceActions.kt` | Sharing files and deleting them from the phone. |
+| `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
 | `navigation/Navigator.kt` | `Route`, `BrowseKind`, `Tab`, `Navigator`, `playerRouteFor`. |
+| `navigation/NavigatorState.kt` | Saving and restoring the tabs and their pages. |
 | `media/MediaAccess.kt` | Permission rules per Android version, and asking for them. |
 | `media/MediaStoreScanner.kt`, `MediaRows.kt` | Reading MediaStore into rows; folder and title helpers. |
-| `media/MediaIndex.kt` | The immutable index: albums, artists, folders, search. |
+| `media/MediaIndex.kt` | The immutable index: albums, artists, folders, genres, search. |
+| `media/Genres.kt`, `Sidecars.kt` | Splitting genre tags; matching lyrics and subtitle files to their song or video. |
+| `media/LyricsLoader.kt`, `Tags.kt` | Reading lyrics (and `rememberLyrics`); lyrics and ReplayGain in a file's tags. |
 | `media/LocalMediaLibrary.kt` | Scanning, and following changes. |
-| `media/ArtworkLoader.kt` | Cover art and video frames. |
+| `media/ArtworkLoader.kt` | Cover art, video frames, and the color of a cover (`rememberArtwork`, `rememberBackdrop`). |
 | `media/ExternalMedia.kt` | Files opened from other apps. |
 | `data/model/Models.kt` | `Artist`, `Track`, `MediaCollection`, `LibraryItem`, `Video`, `LyricLine`, and the formatting helpers. |
 | `data/MusicRepository.kt`, `LocalMusicRepository.kt` | The read interface for the screens, and its implementation. |
+| `data/Lyrics.kt` | Reading LRC text, finding the current line, picking and formatting lines to share. |
 | `data/DemoMedia.kt` | The bundled demo song and video. |
 | `data/PreviewData.kt` | Invented content for `@Preview`s only. |
 | `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
@@ -74,20 +78,21 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `playback/PlaybackPolicies.kt` | Rules for errors, counting plays, the sleep timer and restoring the queue. |
 | `playback/SessionRepository.kt` | Saving and loading the last queue. |
 | `playback/VideoQueue.kt`, `QueueShuffleOrder.kt` | Where a tapped video goes in the queue; shuffle that respects "play next". |
+| `playback/VolumeControl.kt` | The player's volume from mute and leveling. |
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
-| `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, typography, `Spacing`, `Radii`, `MusifyTheme`. |
+| `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `MusifyTheme`. |
 | `ui/pip/Pip.kt` | `PipHost`, `rememberIsInPipMode`, `pipAspect`. |
 | `ui/components/Buttons.kt`, `Chips.kt`, `SearchField.kt`, `SortBar.kt`, `Banner.kt` | Buttons, filter chips, search inputs, the sort and grid bar, message banners. |
 | `ui/components/Cards.kt`, `Rows.kt`, `VideoItems.kt` | Tiles, cards, shelves, `TrackRow`, `LibraryRow`, `VideoCard`, `VideoRow`. |
 | `ui/components/CoverArt.kt`, `MusifyLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
 | `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport, mini player and bottom bar, headers. |
-| `ui/components/Sheets.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
+| `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
 | `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
 | `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |
 | `ui/screens/onboarding/` | `OnboardingScreen`: asks for media access |
-| `ui/screens/home/`, `search/`, `browse/`, `library/` | Home; Search and its results; Songs, Albums, Artists, Folders and Playlists; Your Library |
-| `ui/screens/collection/`, `artist/` | Album, playlist and folder pages; artist pages |
+| `ui/screens/home/`, `search/`, `browse/`, `library/` | Home; Search and its results; Songs, Albums, Artists, Genres, Folders and Playlists; Your Library |
+| `ui/screens/collection/`, `artist/` | Album, playlist, folder and genre pages; artist pages |
 | `ui/screens/player/` | Now Playing (also `PlayerActions`, `PlayerTopBar`), Queue, Lyrics |
 | `ui/screens/videos/` | The Videos tab |
 | `ui/screens/video/` | The video player: `VideoPlayerScreen` (layout and lifecycle), `VideoArea` (picture, controls, gestures), `TracksSheet`, `VideoPolicies` |
@@ -128,7 +133,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 - Callbacks are named `on<Verb><Thing>` (`onOpenCollection`, `onPlayTracks`, `onBack`).
 - Components carry the `Musify` prefix only where a Material name would clash (`MusifyButton`,
   `MusifyFilterChip`, `MusifyIconButton`, `MusifySeekBar`, `MusifyBottomBar`).
-- Ids start with their kind: `t` song, `v` video, `al` album, `ar` artist, `f:` folder, `p` playlist, `ext:` a file from another app.
+- Ids start with their kind: `t` song, `v` video, `al` album, `ar` artist, `f:` folder, `g:` genre, `p` playlist, `ext:` a file from another app.
 
 ### Code
 - Kotlin official code style (`kotlin.code.style=official` in `gradle.properties`).
@@ -164,7 +169,8 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Change content in previews | `data/PreviewData.kt`. |
 | Change colors, fonts, spacing, radii | `ui/theme/Color.kt`, `Type.kt`, `Theme.kt`. Mirror token changes in the design canvas. |
 | Change a shared UI piece | `ui/components/` (see the table above), then check its `@Preview` and every screen that uses it. |
-| Change lyric sync | `fittedTo` and `currentLineIndex` in `ui/screens/player/NowPlayingScreen.kt`, used by `LyricsCard` and `LyricsScreen`. |
+| Change how lyrics are read or followed | `parseLyrics` and `currentLineIndex` in `data/Lyrics.kt`; where they come from: `media/LyricsLoader.kt`. |
+| Change colors taken from covers | `ui/theme/ArtColor.kt`. |
 | Change what happens when leaving a video | `VideoPolicies.kt` and `rememberVideoPlayback` in `VideoPlayerScreen.kt`. |
 | Change the demo song or video | `Musify/tools/`, then `data/DemoMedia.kt` if the length changes. |
 | Change the launcher icon | `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/`. |

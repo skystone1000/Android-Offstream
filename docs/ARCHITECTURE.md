@@ -60,22 +60,26 @@ without Android types, and have unit tests. The Android classes around them are 
 
 ### AppContainer (`AppContainer.kt`)
 Made once by `MusifyApplication` and shared by the UI and the service: `settings`, `userData`, `session` (the last
-queue), `library`, `artwork` and `repository`, plus the coroutine scope they run in. There is no dependency injection framework.
+queue), `library`, `artwork`, `lyrics` and `repository`, plus the coroutine scope they run in. There is no dependency injection framework.
 
 ### Media on the phone (`media/`)
 - `MediaAccess.kt` has the permission rules per Android version (`requiredPermissions`, `mediaAccess`,
   `onboardingAction`) and the composables that ask (`rememberMediaRequest`, `rememberGrantedMedia`).
 - `MediaStoreScanner` reads every song (`IS_MUSIC`) and video into `AudioRow` and `VideoRow`.
 - `MediaIndex.build(...)` turns the rows into an immutable, pure-Kotlin index: songs, videos, albums (kept apart by
-  `ALBUM_ID`), artists, folders and search. It applies the "hide short audio" and hidden-folder settings, and gives
+  `ALBUM_ID`), artists, folders, genres and search. It applies the "hide short audio" and hidden-folder settings, and gives
   files without tags readable names.
 - `LocalMediaLibrary` runs the scans one at a time, scans again when MediaStore changes (debounced by 1 s), rebuilds
   the index when the settings change, and exposes `index` (null until the first scan is done), `scanning` and `allFolders`.
   When a scan fails, it keeps the rows from the one before.
-- `ArtworkLoader` loads cover art and video frames off the main thread, with a memory cache and at most a few loads at once.
+- `Sidecars` matches lyrics and subtitle files to the song or video with the same folder and name. The scanner lists them in
+  a query of its own, so a failure there doesn't lose the media.
+- `ArtworkLoader` loads cover art and video frames off the main thread, with a memory cache and at most a few loads at once. It
+  also finds a cover's color with Palette; `ui/theme/ArtColor.kt` decides which one and how dark it gets.
+- `LyricsLoader` reads the lyrics of one song when a player screen asks, from the `.lrc` file or the tags (`Tags.kt`), and keeps the last 20.
 - `ExternalMedia.kt` describes a file another app asked Musify to open.
 
-Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar…`, folders `f:<path>`, playlists
+Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar…`, folders `f:<path>`, genres `g:<name>`, playlists
 `p<time>`, files from other apps `ext:<hash>`. The demo pair is `t-1` and `v-1` (`data/DemoMedia.kt`).
 
 ### The repository (`data/`)
@@ -93,7 +97,7 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 - `Stores.kt` has the shared JSON serializer and error handling. Failed reads are tried again, and a failed save is
   reported instead of crashing: creating a playlist then shows a message.
 - `Settings` is kept in a Preferences DataStore: background video mode, resume videos, hide short audio, hidden
-  folders, and whether the media permission was ever denied.
+  folders, leveling the volume, and whether the media permission was ever denied.
 - Backup and device transfer are off (`res/xml/data_extraction_rules.xml`), because media ids mean other files on another phone.
 
 ### PlaybackService (`playback/PlaybackService.kt`)
@@ -105,6 +109,7 @@ A Media3 `MediaSessionService` that owns the app's **one** `ExoPlayer`, for song
 - **Errors:** an unplayable item is skipped and a message is sent to the UI as a custom session command. After 3 failures in a row it stops (`ErrorPolicy`).
 - **History:** counts a play once 30 s or half of a song was heard (`PlayTimeTracker`, `countsAsPlay`), and saves a video's position every 5 s.
 - **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button works after the app was closed.
+- **Volume:** only the service sets it. `VolumeControl` combines mute (a session command from the video screen) and leveling (the `levelVolume` setting and the song's ReplayGain tag). A song always ends mute, also in the background.
 - **Sleep timer** (minutes or end of track), and the broadcasts that let the system equalizer find the player.
 
 Other files: `MediaItems.kt` maps between `Track`, `StoredItem` and `MediaItem` and turns a `PlayerSnapshot` into
@@ -126,6 +131,7 @@ the mini player's progress line and similar pieces redraw. Commands run in order
 ### Navigator (`navigation/Navigator.kt`)
 `Route` lists every destination, and `Tab` the four tabs: Home, Search, Videos and Library. Each tab has its own back
 stack. `push` ignores a route that is already on top, `replace` swaps the top one, and `pop` at a tab's root goes to Home.
+`NavigatorState.kt` writes the tabs and pages as JSON into the saved state, so they survive Android closing the app. Player screens are left out.
 
 ### UI (`ui/`)
 - `theme/` has the design tokens. The app is dark-only.
@@ -175,7 +181,8 @@ Versions come from `Musify/gradle/libs.versions.toml`.
 | `material-icons-extended` | 1.7.8 | Icons |
 | Navigation 3 | 1.2.1 | `NavDisplay`, `entryProvider` |
 | Lifecycle | 2.11.0 | `viewModel()`, lifecycle-aware state |
-| Media3 (`exoplayer`, `session`, `ui`) | 1.11.1 | Playback, the media session and notification, `PlayerView` |
+| Media3 (`exoplayer`, `session`, `ui`, `inspector`) | 1.11.1 | Playback, the media session and notification, `PlayerView`, reading lyrics from tags |
+| Palette | 1.1.0 | The main colors of a cover |
 | DataStore (typed and preferences) | 1.3.0 | User data and settings |
 | kotlinx-serialization-json | 1.9.0 | The user data and last queue files |
 | kotlinx-coroutines | 1.10.2 | Scans, tickers, flows |
@@ -207,10 +214,8 @@ At runtime:
 ## 6. Known gaps
 
 - Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
-- The navigator isn't saved, so a closed app reopens on Home, with its queue.
 - MediaStore can give files new ids, for example after its data is cleared. Playlists and likes then lose those files.
 - There are no UI tests.
-- `lyrics()` returns nothing, so the lyrics screen and card aren't reachable yet (B-14).
 
 ### Where the code differs from the plan
 

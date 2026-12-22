@@ -1,6 +1,6 @@
 ---
 title: Richer local library - lyrics, subtitles, genres, cover colors and volume leveling
-status: active
+status: completed
 last_updated: 2026-12-22
 scope: The next set of backlog features, all of them working without internet. Reads more from the files already on the phone (genres, lyrics, separate subtitle files, ReplayGain, cover colors), lets videos be liked, brings back the screen you left, and recognises library files opened from another app. Covers B-06, B-13 to B-17, B-22, B-25 and B-58. Everything else stays in docs/BACKLOG.md.
 ---

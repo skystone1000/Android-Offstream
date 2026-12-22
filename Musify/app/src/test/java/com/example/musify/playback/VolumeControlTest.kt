@@ -21,5 +21,11 @@ class VolumeControlTest {
     /** The rest of the app reads a volume of 0 as muted, so a broken tag stops at -24 dB. */
     @Test fun aBrokenTag_neverMutes() = assertEquals(volume(gainDb = -24f), volume(gainDb = -200f), 0f)
 
+    @Test fun mute_staysForTheNextVideo_butEndsAtASong() {
+        val muted = VolumeControl(muted = true, level = true, gainDb = -6f)
+        assertEquals(0f, muted.onItem(isVideo = true).volume, 0f)
+        assertEquals(0.5012f, muted.onItem(isVideo = false).volume, 0.001f)
+    }
+
     @Test fun startsAtFullVolume() = assertTrue(VolumeControl().volume == 1f)
 }

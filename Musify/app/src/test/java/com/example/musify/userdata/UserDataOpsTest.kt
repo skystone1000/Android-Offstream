@@ -37,6 +37,13 @@ class UserDataOpsTest {
         assertEquals(emptyMap<String, Long>(), saved.saveVideoPosition("v1", 58_000, 60_000).videoPositions)
     }
 
+    @Test fun startPosition_isTheSavedOne_unlessResumingIsOff() {
+        val saved = UserData(videoPositions = mapOf("v1" to 30_000))
+        assertEquals(30_000L, saved.startPosition("v1", resumeVideos = true))
+        assertEquals(0L, saved.startPosition("v1", resumeVideos = false))
+        assertEquals(0L, saved.startPosition("t1", resumeVideos = true))
+    }
+
     @Test fun saveVideoPosition_unknownDuration_stores() = assertEquals(mapOf("v1" to 30_000L), UserData().saveVideoPosition("v1", 30_000, 0).videoPositions)
 
     @Test fun forget_removesIdEverywhere() {
