@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -35,6 +39,9 @@ import com.example.musify.media.OnboardingAction
 import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.MusifyButton
 import com.example.musify.ui.components.MusifyLogo
+import com.example.musify.ui.layout.LOW_WINDOW_DP
+import com.example.musify.ui.layout.isSideBySide
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
@@ -43,41 +50,44 @@ import com.example.musify.ui.theme.Radii
 @Composable
 fun OnboardingScreen(action: OnboardingAction, onAllow: () -> Unit, onOpenSettings: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Background)) {
-        // Collage of covers and video frames, rotated, bleeding off the top.
-        Column(
-            Modifier
-                .requiredWidth(560.dp)
-                .align(Alignment.TopCenter)
-                .offset(y = (-24).dp)
-                .rotate(-12f)
-                .clearAndSetSemantics { },
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            COLLAGE.forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { tile -> CoverArt(tile.color, Modifier.height(112.dp).aspectRatio(if (tile.wide) 16f / 9f else 1f), shape = Radii.tile) }
+        val sideBySide = isSideBySide(maxWidth.value, maxHeight.value)
+        val low = maxHeight.value < LOW_WINDOW_DP
+        // Collage of covers and video frames, rotated, bleeding off the top, or filling the left half.
+        Box(if (sideBySide) Modifier.fillMaxHeight().fillMaxWidth(0.5f).clipToBounds() else Modifier.fillMaxWidth(), contentAlignment = if (sideBySide) Alignment.Center else Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .wrapContentHeight(unbounded = true)
+                    .requiredWidth(if (sideBySide) 1160.dp else 560.dp)
+                    .offset(y = if (sideBySide) 0.dp else (-24).dp)
+                    .rotate(-12f)
+                    .clearAndSetSemantics { },
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                (if (sideBySide) COLLAGE + COLLAGE.asReversed() + COLLAGE else COLLAGE).map { if (sideBySide) it + it else it }.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { tile -> CoverArt(tile.color, Modifier.height(112.dp).aspectRatio(if (tile.wide) 16f / 9f else 1f), shape = Radii.tile) }
+                    }
                 }
             }
+            val shade = arrayOf(0f to MusifyColors.Background.copy(alpha = 0.25f), 0.92f to MusifyColors.Background)
+            Box(if (sideBySide) Modifier.matchParentSize().background(Brush.horizontalGradient(*shade)) else Modifier.fillMaxWidth().height(500.dp).background(Brush.verticalGradient(*shade)))
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(500.dp)
-                .background(Brush.verticalGradient(0f to MusifyColors.Background.copy(alpha = 0.25f), 0.92f to MusifyColors.Background)),
-        )
         Column(
             Modifier
-                .fillMaxSize()
+                .align(Alignment.TopEnd)
+                .fillMaxWidth(if (sideBySide) 0.5f else 1f)
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = maxHeight)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
+                .sideInsets()
+                .padding(start = 24.dp, end = 24.dp, top = if (low) 8.dp else 24.dp, bottom = if (low) 8.dp else 32.dp),
+            verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 16.dp, if (sideBySide) Alignment.CenterVertically else Alignment.Bottom),
         ) {
-            MusifyLogo(size = 56.dp)
+            MusifyLogo(size = if (low) 40.dp else 56.dp)
             Text(
                 "Your music and videos, all in one place.",
-                style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() },
+                style = if (low) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() },
             )
             Text(
                 when (action) {

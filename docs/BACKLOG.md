@@ -1,12 +1,12 @@
 ---
 title: Musify backlog
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 scope: Every feature, screen and control that is missing from the app today. Checked against the code on 2026-12-22.
 ---
 
 # Musify backlog
 
-No row has a plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
+[plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) covers B-23 and B-26, which aren't built yet, and B-24 and the screen tests of B-28, which are. The other rows have no plan. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
 B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58) and
 [plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60) finished is gone from this list and described in [FEATURES.md](FEATURES.md).
 
@@ -50,7 +50,6 @@ These need an online music source.
 | Id | Feature | Today |
 |---|---|---|
 | B-23 | **Mini player grows into Now Playing** (shared-element transition) | Slides up |
-| B-24 | **Tablet, foldable and landscape layouts** | Only the video player handles landscape |
 | B-26 | **Accessibility pass**: TalkBack, large text, 48 dp targets | Labels are in place, but no full check has been done |
 
 ### Project and release
@@ -58,7 +57,7 @@ These need an online music source.
 | Id | Item | Today |
 |---|---|---|
 | B-27 | **Automatic checks on GitHub** (build, lint, tests) | None |
-| B-28 | **Screen and screenshot tests** | None. There are unit tests, and one test on a device that reads the library through the service (`BrowseServiceTest`). |
+| B-28 | **Screenshot tests** | None. `ScreensTest` checks what is visible in five window shapes, but doesn't compare pictures. |
 | B-29 | **Signed release build** and baseline profile | The release APK is unsigned |
 | B-30 | **License for the repository** | None, so others can't legally reuse the code |
 | B-61 | **Check Android Auto for real**, in a car or with Google's desktop simulator | Only an automated test reads the lists. The look, voice search and covers in a car are unchecked. So are long lists in a car that asks for all of one at once: Media3 cuts them at 262 KB. Cars with their own Android system get no covers, because `ArtworkProvider` doesn't know them. |

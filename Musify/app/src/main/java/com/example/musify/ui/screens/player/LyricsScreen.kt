@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,9 @@ import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.MusifySeekBar
 import com.example.musify.ui.components.PlayButton
+import com.example.musify.ui.layout.LOW_WINDOW_DP
+import com.example.musify.ui.layout.sideInsets
+import com.example.musify.ui.layout.sideRoom
 import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
@@ -69,8 +73,10 @@ fun LyricsScreen(
     val listState = remember(lyrics) { LazyListState() }
     LaunchedEffect(listState, current) { if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0)) }
 
-    Box(Modifier.fillMaxSize().background(background)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(background)) {
+        val side = sideRoom(maxWidth, MAX_PLAYER_WIDTH) + 24.dp
+        val low = maxHeight.value < LOW_WINDOW_DP
+        Column(Modifier.fillMaxSize().statusBarsPadding().sideInsets()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusifyIconButton(Icons.Rounded.KeyboardArrowDown, "Close lyrics", onClose, tint = Color.White, iconSize = 30.dp)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -82,7 +88,7 @@ fun LyricsScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 160.dp),
+                contentPadding = PaddingValues(start = side, end = side, top = if (low) 8.dp else 24.dp, bottom = if (low) 110.dp else 160.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (lyrics == null && !loading) item { Text("No lyrics for this song.", style = LyricsTextStyle, color = UpcomingLyrics) }
@@ -105,20 +111,30 @@ fun LyricsScreen(
                 }
             }
         }
-        Column(
+        val seekBar = @Composable { modifier: Modifier ->
+            MusifySeekBar(
+                positionMs, state.durationMs, actions.seekTo, modifier,
+                activeColor = Color.White, inactiveColor = Color.White.copy(alpha = 0.3f), timeColor = Color(0xFFFBE3DA),
+            )
+        }
+        val playButton = @Composable { PlayButton(state.isPlaying, actions.togglePlay, size = 56.dp, containerColor = Color.White, contentColor = MusifyColors.Background) }
+        Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(0f to background.copy(alpha = 0f), 0.35f to background))
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .sideInsets()
+                .padding(start = side, end = side, top = if (low) 16.dp else 40.dp, bottom = if (low) 4.dp else 16.dp),
         ) {
-            MusifySeekBar(
-                positionMs, state.durationMs, actions.seekTo, Modifier.fillMaxWidth(),
-                activeColor = Color.White, inactiveColor = Color.White.copy(alpha = 0.3f), timeColor = Color(0xFFFBE3DA),
-            )
-            PlayButton(state.isPlaying, actions.togglePlay, size = 56.dp, containerColor = Color.White, contentColor = MusifyColors.Background)
+            // A low window needs its height for the lyrics.
+            if (low) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                playButton()
+                seekBar(Modifier.weight(1f))
+            } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                seekBar(Modifier.fillMaxWidth())
+                playButton()
+            }
         }
     }
 }

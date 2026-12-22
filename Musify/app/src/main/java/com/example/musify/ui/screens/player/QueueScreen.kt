@@ -3,6 +3,7 @@ package com.example.musify.ui.screens.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,11 +53,16 @@ import com.example.musify.ui.components.TransportControls
 import com.example.musify.ui.components.next
 import com.example.musify.ui.components.rememberReorderState
 import com.example.musify.ui.components.reorderable
+import com.example.musify.ui.layout.sideInsets
+import com.example.musify.ui.layout.sideRoom
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
 import com.example.musify.ui.theme.shade
 import kotlinx.coroutines.launch
+
+/** Queue and Lyrics stay one column, no wider than this. */
+internal val MAX_PLAYER_WIDTH = 720.dp
 
 /** 09 Queue: now playing, then what plays next, in play order. Swipe a row to remove it, drag it to move it. */
 @Composable
@@ -72,8 +78,9 @@ fun QueueScreen(
 ) {
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(listState, state.upNext, QueuedTrack::key) { from, to -> onMove(state.upNext[from].mediaIndex, state.upNext[to].mediaIndex) }
-    Box(Modifier.fillMaxSize().background(MusifyColors.Surface)) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), listState, contentPadding = PaddingValues(bottom = 140.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Surface)) {
+        val side = sideRoom(maxWidth, MAX_PLAYER_WIDTH)
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding().sideInsets(), listState, contentPadding = PaddingValues(start = side, end = side, bottom = 140.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     MusifyIconButton(Icons.Rounded.KeyboardArrowDown, "Close queue", onClose, tint = MusifyColors.Text, iconSize = 30.dp)
@@ -123,7 +130,8 @@ fun QueueScreen(
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(0f to MusifyColors.Surface.copy(alpha = 0f), 0.3f to MusifyColors.Surface))
                 .navigationBarsPadding()
-                .padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = 12.dp),
+                .sideInsets()
+                .padding(start = side + 40.dp, end = side + 40.dp, top = 24.dp, bottom = 12.dp),
         ) {
             TransportControls(
                 isPlaying = state.isPlaying, shuffle = state.shuffle, repeat = state.repeat,

@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -53,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -60,6 +59,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.util.Consumer
@@ -87,6 +87,9 @@ import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.VideoRow
+import com.example.musify.ui.layout.LOW_WINDOW_DP
+import com.example.musify.ui.layout.isSideBySide
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.pip.LocalPipHost
 import com.example.musify.ui.pip.pipAspect
 import com.example.musify.ui.pip.rememberIsInPipMode
@@ -143,7 +146,9 @@ fun VideoPlayerScreen(
     BackHandler { if (fullscreen) fullscreen = false else leave() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Background)) {
-        val sideways = maxWidth > maxHeight && maxHeight < 480.dp
+        val low = maxHeight.value < LOW_WINDOW_DP
+        val sideways = maxWidth > maxHeight && low
+        val sideBySide = isSideBySide(maxWidth.value, maxHeight.value) && !low
         val full = fullscreen || sideways
         FullscreenEffect(full && !inPip, orientation = when {
             fullscreen -> if (playback.isTall) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -154,27 +159,45 @@ fun VideoPlayerScreen(
             val backdrop = rememberBackdrop(track?.artworkUri, track?.color ?: MusifyColors.Surface)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to backdrop.shade(0.22f), 0.7f to MusifyColors.Background)))
         }
-        // One Column for every layout, so the video view stays the same one and doesn't go black in between.
-        Column(Modifier.fillMaxSize()) {
+        Column(if (full || inPip) Modifier.fillMaxSize() else Modifier.fillMaxSize().sideInsets()) {
             if (!full && !inPip) {
                 PlayerTopBar(state.contextLabel, state.contextTitle, "Close video", leave, Modifier.statusBarsPadding()) {
                     MusifyIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onOpenQueue, tint = MusifyColors.Text)
                 }
             }
-            VideoArea(
-                player, state, positionMs, playback, actions, controls = !inPip, fullscreen = full, title = track?.title.orEmpty(), onSpeed, onMuted,
-                onToggleFullscreen = {
-                    stayUpright = full && sideways && !playback.isTall
-                    fullscreen = !full
-                },
-                onBack = { if (fullscreen) fullscreen = false else leave() },
-                subtitles,
-                if (full || inPip) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            )
-            if (!full && !inPip && track != null) {
-                Details(track, video, state.isLiked(track), actions.toggleLike, state.upNext.firstOrNull(), moreFromFolder, onSkipTo, onPlayVideo, onAddToPlaylist, onVideoOptions, onShare)
+            // One layout for every shape, so the video view stays the same one and doesn't go black in between.
+            PictureAndDetails(filled = full || inPip, sideBySide, Modifier.weight(1f)) {
+                VideoArea(
+                    player, state, positionMs, playback, actions, controls = !inPip, fullscreen = full, title = track?.title.orEmpty(), onSpeed, onMuted,
+                    onToggleFullscreen = {
+                        stayUpright = full && sideways && !playback.isTall
+                        fullscreen = !full
+                    },
+                    onBack = { if (fullscreen) fullscreen = false else leave() },
+                    subtitles,
+                )
+                if (!full && !inPip && track != null) {
+                    Details(track, video, state.isLiked(track), actions.toggleLike, state.upNext.firstOrNull(), moreFromFolder, onSkipTo, onPlayVideo, onAddToPlaylist, onVideoOptions, onShare)
+                }
             }
         }
+    }
+}
+
+/** The picture [filled], or above its details, or at 62% of the width [sideBySide] with them. */
+@Composable
+private fun PictureAndDetails(filled: Boolean, sideBySide: Boolean, modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier.fillMaxSize()) { parts, window ->
+    val width = window.maxWidth
+    val height = window.maxHeight
+    val pictureWidth = if (sideBySide && !filled) (width * 0.62f).toInt() else width
+    val pictureHeight = if (filled) height else (pictureWidth * 9 / 16).coerceAtMost(height)
+    val picture = parts.first().measure(Constraints.fixed(pictureWidth, pictureHeight))
+    val details = parts.getOrNull(1)?.measure(
+        if (sideBySide) Constraints.fixed(width - pictureWidth, height) else Constraints.fixed(width, height - pictureHeight),
+    )
+    layout(width, height) {
+        picture.placeRelative(0, if (sideBySide) (height - pictureHeight) / 2 else 0)
+        details?.placeRelative(if (sideBySide) pictureWidth else 0, if (sideBySide) 0 else pictureHeight)
     }
 }
 

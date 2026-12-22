@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -19,10 +18,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musify.navigation.BrowseKind
 import com.example.musify.ui.components.CategoryTile
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.SearchLauncher
 import com.example.musify.ui.components.SectionHeader
-import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.TabHeader
+import com.example.musify.ui.layout.FittingColumns
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
@@ -44,22 +45,22 @@ private val VideosTile = BrowseTile(Color(0xFFB23A64), MusifyColors.Ember)
 /** 03 Search: the search bar, and a tile for every kind of media on the phone. */
 @Composable
 fun SearchScreen(onOpenSearch: () -> Unit, onBrowse: (BrowseKind) -> Unit, onOpenVideos: () -> Unit, onOpenSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
         TabHeader("Search", onOpenSettings)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = FittingColumns(200.dp, 2, Spacing.screen * 2),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = Spacing.screen),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(span = { GridItemSpan(2) }) { SearchLauncher(onClick = onOpenSearch) }
-            item(span = { GridItemSpan(2) }) { SectionHeader("Browse all", Modifier.padding(top = 12.dp), large = false) }
+            item(span = { GridItemSpan(maxLineSpan) }) { SearchLauncher(onClick = onOpenSearch) }
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Browse all", Modifier.padding(top = 12.dp), large = false) }
             items(BrowseKind.entries, key = { it.name }) { kind ->
                 CategoryTile(kind.label, kind.tile.color, kind.tile.artColor, { onBrowse(kind) }, darkText = kind.tile.darkText)
             }
             item { CategoryTile("Videos", VideosTile.color, VideosTile.artColor, onOpenVideos) }
-            item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(ShellBottomClearance)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(LocalShellClearance.current)) }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.example.musify.ui.screens.artist
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,14 +43,15 @@ import com.example.musify.ui.components.ButtonSize
 import com.example.musify.ui.components.ButtonVariant
 import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.IconToggle
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.MediaShelf
 import com.example.musify.ui.components.MusifyButton
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.ShelfItem
-import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.TrackRow
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
@@ -75,88 +77,92 @@ fun ArtistScreen(
     val discography = remember(repository, artist.id) { repository.discography(artist.id) }
     val isThisPlaying = player.contextId == artist.id && player.current != null
 
-    LazyColumn(Modifier.fillMaxSize().background(MusifyColors.Background)) {
-        item {
-            Box(Modifier.fillMaxWidth().height(320.dp)) {
-                CoverArt(artist.color, Modifier.fillMaxSize(), shape = RectangleShape, artworkUri = artist.artworkUri, artworkPx = ArtworkSize.FULL)
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.verticalGradient(0.5f to MusifyColors.Background.copy(alpha = 0f), 1f to MusifyColors.Background.copy(alpha = 0.85f))),
-                )
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.statusBarsPadding().padding(8.dp),
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = MusifyColors.Background.copy(alpha = 0.5f), contentColor = MusifyColors.Text),
-                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                Text(
-                    artist.name,
-                    style = MaterialTheme.typography.displayLarge,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = Spacing.screen, vertical = 12.dp).semantics { heading() },
-                )
-            }
-        }
-        item {
-            Text(
-                listOf(artist.trackCount.counted("song"), discography.size.counted("album")).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MusifyColors.TextMuted,
-                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = 4.dp),
-            )
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                MusifyButton(
-                    if (following) "Following" else "Follow",
-                    onToggleFollow,
-                    variant = ButtonVariant.Outline, size = ButtonSize.Small,
-                    borderColor = if (following) MusifyColors.Accent else MusifyColors.OutlineStrong,
-                )
-                MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions, Modifier.padding(start = 4.dp))
-                Spacer(Modifier.weight(1f))
-                IconToggle(Icons.Rounded.Shuffle, "Shuffle", player.shuffle, onToggleShuffle, iconSize = 26.dp)
-                Spacer(Modifier.size(8.dp))
-                PlayButton(
-                    isPlaying = isThisPlaying && player.isPlaying,
-                    onClick = { if (isThisPlaying) onTogglePlay() else onPlay(allTracks, 0, player.shuffle) },
-                    label = artist.name,
-                )
-            }
-        }
-        item { SectionHeader("Popular", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp)) }
-        itemsIndexed(popular, key = { _, t -> t.id }) { i, t ->
-            TrackRow(
-                t,
-                onClick = { onPlay(popular, i, null) },
-                subtitle = if (t.plays > 0) t.plays.toInt().counted("play") else t.albumTitle,
-                isCurrent = player.current?.id == t.id,
-                isPlaying = player.isPlaying,
-                number = i + 1,
-                artSize = 44.dp,
-                onMore = { onTrackOptions(t) },
-            )
-        }
-        if (discography.isNotEmpty()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        val picture = minOf(320.dp, maxHeight * 0.45f)
+        LazyColumn(Modifier.fillMaxSize()) {
             item {
-                MediaShelf(
-                    "Albums",
-                    discography.map { ShelfItem(it.id, it.title, listOfNotNull(it.year?.toString(), "Album").joinToString(" · "), it.color, artworkUri = it.artworkUri) },
-                    onItemClick = { onOpenCollection(it.key) },
-                    modifier = Modifier.padding(top = 24.dp),
+                Box(Modifier.fillMaxWidth().height(picture)) {
+                    CoverArt(artist.color, Modifier.fillMaxSize(), shape = RectangleShape, artworkUri = artist.artworkUri, artworkPx = ArtworkSize.FULL)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Brush.verticalGradient(0.5f to MusifyColors.Background.copy(alpha = 0f), 1f to MusifyColors.Background.copy(alpha = 0.85f))),
+                    )
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.statusBarsPadding().sideInsets().padding(8.dp),
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = MusifyColors.Background.copy(alpha = 0.5f), contentColor = MusifyColors.Text),
+                    ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.displayLarge,
+                        modifier = Modifier.align(Alignment.BottomStart).sideInsets().padding(horizontal = Spacing.screen, vertical = 12.dp).semantics { heading() },
+                    )
+                }
+            }
+            item {
+                Text(
+                    listOf(artist.trackCount.counted("song"), discography.size.counted("album")).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MusifyColors.TextMuted,
+                    modifier = Modifier.sideInsets().padding(horizontal = Spacing.screen, vertical = 4.dp),
                 )
             }
-        }
-        if (allTracks.size > popular.size) {
-            item { SectionHeader("All songs", Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = 24.dp, bottom = 4.dp)) }
-            itemsIndexed(allTracks, key = { _, t -> "all-" + t.id }) { i, t ->
+            item {
+                Row(Modifier.fillMaxWidth().sideInsets().padding(start = Spacing.screen, end = Spacing.screen, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MusifyButton(
+                        if (following) "Following" else "Follow",
+                        onToggleFollow,
+                        variant = ButtonVariant.Outline, size = ButtonSize.Small,
+                        borderColor = if (following) MusifyColors.Accent else MusifyColors.OutlineStrong,
+                    )
+                    MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions, Modifier.padding(start = 4.dp))
+                    Spacer(Modifier.weight(1f))
+                    IconToggle(Icons.Rounded.Shuffle, "Shuffle", player.shuffle, onToggleShuffle, iconSize = 26.dp)
+                    Spacer(Modifier.size(8.dp))
+                    PlayButton(
+                        isPlaying = isThisPlaying && player.isPlaying,
+                        onClick = { if (isThisPlaying) onTogglePlay() else onPlay(allTracks, 0, player.shuffle) },
+                        label = artist.name,
+                    )
+                }
+            }
+            item { SectionHeader("Popular", Modifier.sideInsets().padding(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = 4.dp)) }
+            itemsIndexed(popular, key = { _, t -> t.id }) { i, t ->
                 TrackRow(
-                    t, onClick = { onPlay(allTracks, i, null) }, subtitle = t.albumTitle,
-                    isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                    t,
+                    modifier = Modifier.sideInsets(),
+                    onClick = { onPlay(popular, i, null) },
+                    subtitle = if (t.plays > 0) t.plays.toInt().counted("play") else t.albumTitle,
+                    isCurrent = player.current?.id == t.id,
+                    isPlaying = player.isPlaying,
+                    number = i + 1,
+                    artSize = 44.dp,
                     onMore = { onTrackOptions(t) },
                 )
             }
+            if (discography.isNotEmpty()) {
+                item {
+                    MediaShelf(
+                        "Albums",
+                        discography.map { ShelfItem(it.id, it.title, listOfNotNull(it.year?.toString(), "Album").joinToString(" · "), it.color, artworkUri = it.artworkUri) },
+                        onItemClick = { onOpenCollection(it.key) },
+                        modifier = Modifier.padding(top = 24.dp),
+                    )
+                }
+            }
+            if (allTracks.size > popular.size) {
+                item { SectionHeader("All songs", Modifier.sideInsets().padding(start = Spacing.screen, end = Spacing.screen, top = 24.dp, bottom = 4.dp)) }
+                itemsIndexed(allTracks, key = { _, t -> "all-" + t.id }) { i, t ->
+                    TrackRow(
+                        t, onClick = { onPlay(allTracks, i, null) }, modifier = Modifier.sideInsets(), subtitle = t.albumTitle,
+                        isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                        onMore = { onTrackOptions(t) },
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(LocalShellClearance.current)) }
         }
-        item { Spacer(Modifier.height(ShellBottomClearance)) }
     }
 }
 

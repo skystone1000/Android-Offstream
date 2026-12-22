@@ -1,13 +1,13 @@
 ---
 title: Musify features
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 scope: Every user-facing feature of the app as it is implemented today, how each works end to end, and which files implement it. What isn't built is in BACKLOG.md.
 ---
 
 # Musify features
 
 Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" means the matching
-`entry<Route.…>` block in `MusifyApp.kt`, which connects a screen's callbacks to the `Navigator`, `PlayerViewModel` and user data.
+`page<Route.…>` or `entry<Route.…>` block in `MusifyApp.kt`, which connects a screen's callbacks to the `Navigator`, `PlayerViewModel` and user data.
 
 ## Access to your media (onboarding)
 - **What it does:** on the first start, asks for access to the music and videos on the phone. After access was turned
@@ -25,11 +25,19 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **Files:** `media/`, `data/DemoMedia.kt`, `data/LocalMusicRepository.kt`.
 
 ## Tabs, back stacks and the app shell
-- **What it does:** the bottom bar has Home, Search, Videos and Your Library. Each tab remembers where you were.
+- **What it does:** the tabs are Home, Search, Videos and Your Library, at the bottom, or at the left in a wide window. Each tab remembers where you were.
   Tapping the active tab returns it to its root. Back pops the current tab, then goes to Home, then leaves the app.
   After Android closed the app in the background, it opens again on the same tab and page, with the player in the mini player.
-  The mini player and bottom bar sit over every screen except the player screens.
+  The mini player and the tabs sit over every screen except the player screens.
 - **Files:** `navigation/Navigator.kt`, `NavigatorState.kt`, `MusifyApp.kt`, `ui/components/Shell.kt`.
+
+## Tablets, foldables and sideways phones
+- **What it does:** from 600 dp of width the tabs move to a bar on the left, lists get more columns, and album, playlist and folder
+  pages put the cover beside the title. In a window that is also wider than high, Now Playing puts the cover beside the controls, and
+  "Allow access" its pictures beside the text. The video player shows the details beside the picture on a tablet; on a sideways phone the picture fills the screen.
+  Queue, Lyrics and Settings stay one centered column. Turning the phone or resizing the window doesn't interrupt a song or video.
+- **How it works:** the rules look at the window, so split screen follows them too.
+- **Files:** `ui/layout/WindowLayout.kt`, `ui/components/Shell.kt` (`MusifySideBar`, `ShellLayout`), and the screens themselves.
 
 ## Home
 - **What it does:** a greeting by time of day, quick picks (Liked, then recently played and added), and the

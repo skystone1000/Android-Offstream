@@ -47,14 +47,15 @@ import com.example.musify.ui.components.ChipStyle
 import com.example.musify.ui.components.CoverArt
 import com.example.musify.ui.components.FilterChipRow
 import com.example.musify.ui.components.LibraryRow
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.components.SearchField
 import com.example.musify.ui.components.SectionHeader
-import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.VideoRow
 import com.example.musify.ui.components.subtitleOf
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
@@ -100,6 +101,7 @@ fun SearchResultsScreen(
                 .fillMaxWidth()
                 .background(MusifyColors.Surface)
                 .statusBarsPadding()
+                .sideInsets()
                 .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -114,7 +116,7 @@ fun SearchResultsScreen(
             )
         }
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().sideInsets(), contentPadding = PaddingValues(top = 12.dp)) {
             when {
                 query.isBlank() -> item { EmptyHint("Find it on your phone", "Search for songs, artists, albums and videos.") }
                 results.query.isEmpty() -> Unit // The first search is still on its way.
@@ -171,7 +173,7 @@ fun SearchResultsScreen(
                     }
                 }
             }
-            item { Spacer(Modifier.height(ShellBottomClearance)) }
+            item { Spacer(Modifier.height(LocalShellClearance.current)) }
         }
     }
 }

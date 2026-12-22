@@ -3,6 +3,7 @@ package com.example.musify.ui.screens.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,15 +46,18 @@ import com.example.musify.data.model.watched
 import com.example.musify.ui.components.Banner
 import com.example.musify.ui.components.ButtonVariant
 import com.example.musify.ui.components.FilterChipRow
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.MediaShelf
 import com.example.musify.ui.components.MusifyButton
 import com.example.musify.ui.components.QuickPickTile
 import com.example.musify.ui.components.SectionHeader
 import com.example.musify.ui.components.ShelfItem
-import com.example.musify.ui.components.ShellBottomClearance
 import com.example.musify.ui.components.TabHeader
 import com.example.musify.ui.components.VideoCard
 import com.example.musify.ui.components.subtitleOf
+import com.example.musify.ui.layout.LOW_WINDOW_DP
+import com.example.musify.ui.layout.columns
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Radii
@@ -82,14 +86,15 @@ fun HomeScreen(
     hour: Int = LocalTime.now().hour,
 ) {
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
-    Box(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+        val low = maxHeight.value < LOW_WINDOW_DP
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(260.dp)
                 .background(Brush.verticalGradient(listOf(Color(0xFF2A1A14), MusifyColors.Background.copy(alpha = 0f)))),
         )
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().sideInsets()) {
             item {
                 TabHeader(title = null, onSettings = onOpenSettings) {
                     FilterChipRow(HomeFilter.entries, filter, { filter = it }, Modifier.weight(1f))
@@ -109,7 +114,7 @@ fun HomeScreen(
                 item { NothingFoundCard(hasDemo = repository.allTracks.isNotEmpty() || repository.videos.isNotEmpty(), onRescan) }
             }
             if (filter != HomeFilter.Videos) {
-                if (repository.hasDeviceMedia) item { QuickPicks(repository.quickPicks, onOpenCollection) }
+                if (repository.hasDeviceMedia) item { QuickPicks(repository.quickPicks, onOpenCollection, maxRows = if (low) 2 else Int.MAX_VALUE) }
                 shelf("Recently played", repository.recentlyPlayed.map { it.toShelfItem(repository) }, onOpenCollection, onShowAll = onOpenLibrary)
                 shelf("Recently added", repository.recentlyAdded.map { it.toShelfItem(repository) }, onOpenCollection)
                 shelf(
@@ -129,7 +134,7 @@ fun HomeScreen(
                     )
                 }
             }
-            item { Spacer(Modifier.height(ShellBottomClearance)) }
+            item { Spacer(Modifier.height(LocalShellClearance.current)) }
         }
     }
 }
@@ -145,12 +150,13 @@ private fun LazyListScope.shelf(title: String, items: List<ShelfItem>, onOpen: (
 }
 
 @Composable
-private fun QuickPicks(picks: List<MediaCollection>, onOpen: (String) -> Unit) {
+private fun QuickPicks(picks: List<MediaCollection>, onOpen: (String) -> Unit, maxRows: Int) = BoxWithConstraints {
+    val columns = columns(maxWidth.value, 300f, 2)
     Column(Modifier.padding(horizontal = Spacing.screen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        picks.chunked(2).forEach { pair ->
+        picks.chunked(columns).take(maxRows).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { c -> QuickPickTile(c.title, c.color, { onOpen(c.id) }, Modifier.weight(1f), artworkUri = c.artworkUri) }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                row.forEach { c -> QuickPickTile(c.title, c.color, { onOpen(c.id) }, Modifier.weight(1f), artworkUri = c.artworkUri) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

@@ -1,12 +1,17 @@
 package com.example.musify.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -38,10 +43,12 @@ import com.example.musify.settings.BackgroundVideoMode
 import com.example.musify.settings.Settings
 import com.example.musify.ui.components.BackBar
 import com.example.musify.ui.components.ChoiceRow
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.SettingDivider
 import com.example.musify.ui.components.SettingRow
 import com.example.musify.ui.components.SettingsSection
-import com.example.musify.ui.components.ShellBottomClearance
+import com.example.musify.ui.layout.sideInsets
+import com.example.musify.ui.layout.sideRoom
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
@@ -56,6 +63,8 @@ private val LEAVING_VIDEO = listOf(
     BackgroundVideoMode.PlayAudio to "Keep playing the sound",
     BackgroundVideoMode.Pause to "Pause",
 )
+
+private val MAX_WIDTH = 640.dp
 
 /**
  * 19 Settings: the library, playback, videos, and about the app.
@@ -74,9 +83,9 @@ fun SettingsScreen(
     onOpenEqualizer: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
         BackBar(onBack)
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = MAX_WIDTH).padding(horizontal = Spacing.screen)) {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             LibrarySection(settings, library, onUpdate, onRescan, onOpenFolders)
             SettingsSection("Playback") {
@@ -91,7 +100,7 @@ fun SettingsScreen(
             }
             VideoSection(settings, pipSupported, onUpdate)
             SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }
-            Spacer(Modifier.height(ShellBottomClearance))
+            Spacer(Modifier.height(LocalShellClearance.current))
         }
     }
 }
@@ -147,9 +156,9 @@ private fun VideoSection(settings: Settings, pipSupported: Boolean, onUpdate: ((
 /** 19b Folders: turn a folder off to hide what's in it. */
 @Composable
 fun FoldersScreen(settings: Settings, folders: List<FolderSummary>, onUpdate: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
         BackBar(onBack, title = "Folders")
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
+        BoxWithConstraints { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sideRoom(maxWidth, MAX_WIDTH) + Spacing.screen)) {
             item {
                 Text(
                     "Turn a folder off to hide its songs and videos.", style = MaterialTheme.typography.bodyMedium,
@@ -174,8 +183,8 @@ fun FoldersScreen(settings: Settings, folders: List<FolderSummary>, onUpdate: ((
                     },
                 )
             }
-            item { Spacer(Modifier.height(ShellBottomClearance)) }
-        }
+            item { Spacer(Modifier.height(LocalShellClearance.current)) }
+        } }
     }
 }
 

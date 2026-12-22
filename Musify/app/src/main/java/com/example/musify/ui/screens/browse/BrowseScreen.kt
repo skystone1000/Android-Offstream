@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,12 +33,14 @@ import com.example.musify.player.PlayerState
 import com.example.musify.ui.components.BackBar
 import com.example.musify.ui.components.FolderRow
 import com.example.musify.ui.components.LibraryRow
-import com.example.musify.ui.components.ShellBottomClearance
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.SortBar
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.contentsOf
 import com.example.musify.ui.components.folderSubtitle
 import com.example.musify.ui.components.next
+import com.example.musify.ui.layout.FittingColumns
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 
@@ -56,7 +59,7 @@ fun BrowseScreen(
     onOpenArtist: (String) -> Unit,
     onTrackOptions: ((Track) -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
         BackBar(onBack, title = kind.label)
         when (kind) {
             BrowseKind.Songs -> Songs(repository, player, onPlayTracks, onTrackOptions)
@@ -88,8 +91,8 @@ private fun Songs(repository: MusicRepository, player: PlayerState, onPlay: (Lis
         }
     }
     if (tracks.isNotEmpty()) SortBar(sort.label, { sort = sort.next() }) { Count(tracks.size.counted("song")) }
-    LazyColumn(Modifier.fillMaxSize()) {
-        if (tracks.isEmpty()) item { Empty() }
+    LazyVerticalGrid(FittingColumns(420.dp, 1), Modifier.fillMaxSize()) {
+        if (tracks.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty() }
         itemsIndexed(tracks, key = { _, t -> t.id }) { i, t ->
             TrackRow(
                 t, onClick = { onPlay(tracks, i) },
@@ -97,7 +100,7 @@ private fun Songs(repository: MusicRepository, player: PlayerState, onPlay: (Lis
                 onMore = onOptions?.let { { it(t) } },
             )
         }
-        item { Spacer(Modifier.height(ShellBottomClearance)) }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(LocalShellClearance.current)) }
     }
 }
 
@@ -118,10 +121,10 @@ private fun Count(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(end = 12.dp))
 
 @Composable
-private fun <T> Items(items: List<T>, key: (T) -> Any, row: @Composable (T) -> Unit) = LazyColumn(Modifier.fillMaxSize()) {
-    if (items.isEmpty()) item { Empty() }
+private fun <T> Items(items: List<T>, key: (T) -> Any, row: @Composable (T) -> Unit) = LazyVerticalGrid(FittingColumns(420.dp, 1), Modifier.fillMaxSize()) {
+    if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty() }
     items(items, key = key) { row(it) }
-    item { Spacer(Modifier.height(ShellBottomClearance)) }
+    item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(LocalShellClearance.current)) }
 }
 
 @Composable

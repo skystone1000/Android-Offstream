@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -84,7 +85,7 @@ fun QuickPickTile(title: String, color: Color, onClick: () -> Unit, modifier: Mo
     }
 }
 
-/** MediaCard: square (album, playlist) or round (artist) art with a title and a subtitle. */
+/** MediaCard: square (album, playlist) or round (artist) art with a title and a subtitle. Without a [size] it fills its cell. */
 @Composable
 fun MediaCard(
     title: String,
@@ -93,17 +94,17 @@ fun MediaCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     circle: Boolean = false,
-    size: Dp = 140.dp,
+    size: Dp? = 140.dp,
     artworkUri: String? = null,
 ) {
     Column(
         modifier
-            .width(size)
+            .then(if (size == null) Modifier.fillMaxWidth() else Modifier.width(size))
             .clip(Radii.card)
             .clickable(onClick = onClick, role = Role.Button),
         horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        CoverArt(color, Modifier.size(size), shape = if (circle) CircleShape else Radii.card, artworkUri = artworkUri)
+        CoverArt(color, Modifier.fillMaxWidth().aspectRatio(1f), shape = if (circle) CircleShape else Radii.card, artworkUri = artworkUri)
         Text(
             title,
             style = MaterialTheme.typography.labelMedium,

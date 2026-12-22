@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -33,12 +32,14 @@ import com.example.musify.media.MediaAccess
 import com.example.musify.ui.components.Banner
 import com.example.musify.ui.components.FilterChipRow
 import com.example.musify.ui.components.GridToggle
-import com.example.musify.ui.components.ShellBottomClearance
+import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.SortBar
 import com.example.musify.ui.components.TabHeader
 import com.example.musify.ui.components.VideoCard
 import com.example.musify.ui.components.VideoRow
 import com.example.musify.ui.components.next
+import com.example.musify.ui.layout.FittingColumns
+import com.example.musify.ui.layout.sideInsets
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
 import com.example.musify.ui.theme.Spacing
@@ -71,7 +72,7 @@ fun VideosScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
         TabHeader("Videos", onOpenSettings)
         if (folders.size > 1) {
             FilterChipRow(
@@ -86,7 +87,7 @@ fun VideosScreen(
         }
         if (shown.isNotEmpty()) SortBar(sort.label, { sort = sort.next() }) { GridToggle(grid) { grid = !grid } }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(if (grid) 2 else 1),
+            columns = if (grid) FittingColumns(240.dp, 2, Spacing.screen * 2) else FittingColumns(420.dp, 1),
             modifier = Modifier.fillMaxSize(),
             contentPadding = if (grid) PaddingValues(horizontal = Spacing.screen) else PaddingValues(0.dp),
             horizontalArrangement = Arrangement.spacedBy(if (grid) 14.dp else 0.dp),
@@ -105,7 +106,7 @@ fun VideosScreen(
                 if (grid) VideoCard(v, { onPlay(v) }, watched = watched, onMore = { onVideoOptions(v) })
                 else VideoRow(v, { onPlay(v) }, watched = watched, onMore = { onVideoOptions(v) })
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(ShellBottomClearance)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(LocalShellClearance.current)) }
         }
     }
 }

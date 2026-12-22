@@ -3,7 +3,7 @@ package com.example.musify.ui.screens.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.example.musify.data.Lyrics
 import com.example.musify.data.PreviewData
 import com.example.musify.data.currentLineIndex
+import com.example.musify.data.model.Track
 import com.example.musify.media.isExternalId
 import com.example.musify.media.rememberBackdrop
 import com.example.musify.player.PlayerState
@@ -51,6 +54,10 @@ import com.example.musify.ui.components.IconToggle
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.MusifySeekBar
 import com.example.musify.ui.components.TransportControls
+import com.example.musify.ui.layout.LOW_WINDOW_DP
+import com.example.musify.ui.layout.isSideBySide
+import com.example.musify.ui.layout.sideInsets
+import com.example.musify.ui.layout.stackedCoverSize
 import com.example.musify.ui.theme.LyricsTextStyle
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
@@ -87,74 +94,94 @@ fun NowPlayingScreen(
 ) {
     val track = state.current
     val backdrop = rememberBackdrop(track?.artworkUri, track?.color ?: MusifyColors.Surface)
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(0f to backdrop, 0.45f to backdrop.shade(0.48f), 1f to MusifyColors.Background)),
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
+        val width = maxWidth
+        val height = maxHeight
+        val topBar = @Composable {
             PlayerTopBar(state.contextLabel, state.contextTitle, "Close player", onClose) {
                 if (track == null) Spacer(Modifier.size(48.dp)) else MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onMore, tint = MusifyColors.Text)
             }
-            if (track == null) {
+        }
+        val controls = @Composable { modifier: Modifier -> if (track != null) Controls(track, state, positionMs, actions, onOpenArtist, onOpenQueue, modifier) }
+        val lyricsCard = @Composable { modifier: Modifier -> if (lyrics != null) LyricsCard(lyrics, positionMs, backdrop, onOpenLyrics, modifier) }
+        when {
+            track == null -> Column(Modifier.statusBarsPadding().sideInsets()) {
+                topBar()
                 Text("Nothing playing", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(48.dp))
-                return@Column
             }
-            CoverArt(
-                track.color,
-                Modifier
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                shape = Radii.tile,
-                elevation = 24.dp,
-                artworkUri = track.artworkUri,
-                artworkPx = ArtworkSize.FULL,
-            )
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                        Text(
-                            track.artistNames,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal),
-                            color = PlayerSecondary,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) },
-                        )
+            isSideBySide(width.value, height.value) -> Column(Modifier.fillMaxSize().statusBarsPadding().sideInsets()) {
+                val low = height.value < LOW_WINDOW_DP
+                topBar()
+                Row(
+                    Modifier.weight(1f).padding(horizontal = if (low) 40.dp else 56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (low) 48.dp else 72.dp),
+                ) {
+                    Cover(track, Modifier.navigationBarsPadding().padding(vertical = 8.dp).widthIn(max = width * 0.45f).aspectRatio(1f))
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+                        controls(Modifier)
+                        lyricsCard(Modifier.padding(top = 16.dp, bottom = 16.dp))
                     }
-                    if (!isExternalId(track.id)) IconToggle(
-                        Icons.Rounded.FavoriteBorder, "Like", state.isLiked(track), actions.toggleLike,
-                        activeIcon = Icons.Rounded.Favorite, inactiveTint = MusifyColors.Text, iconSize = 26.dp,
-                    )
-                }
-                MusifySeekBar(positionMs, state.durationMs, actions.seekTo, Modifier.padding(top = 14.dp), timeColor = PlayerSecondary)
-                TransportControls(
-                    isPlaying = state.isPlaying, shuffle = state.shuffle, repeat = state.repeat,
-                    onTogglePlay = actions.togglePlay, onPrevious = actions.previous, onNext = actions.next,
-                    onToggleShuffle = actions.toggleShuffle, onCycleRepeat = actions.cycleRepeat,
-                    modifier = Modifier.padding(top = 6.dp), inactiveTint = PlayerSecondary,
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
-                    MusifyIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onOpenQueue, tint = PlayerSecondary, iconSize = 22.dp)
                 }
             }
-            if (lyrics != null) LyricsCard(
-                lyrics = lyrics,
-                positionMs = positionMs,
-                color = backdrop,
-                onOpen = onOpenLyrics,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
+            else -> Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().sideInsets(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                topBar()
+                val cover = stackedCoverSize(width.value, height.value, LocalDensity.current.fontScale).dp
+                Cover(track, Modifier.padding(vertical = 20.dp).size(cover))
+                controls(Modifier.widthIn(max = MAX_CONTROLS).padding(horizontal = 24.dp))
+                lyricsCard(Modifier.widthIn(max = MAX_CONTROLS).padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp))
+            }
+        }
+    }
+}
+
+/** As wide as the largest cover above them. */
+private val MAX_CONTROLS = 608.dp
+
+@Composable
+private fun Cover(track: Track, modifier: Modifier) =
+    CoverArt(track.color, modifier, shape = Radii.tile, elevation = 24.dp, artworkUri = track.artworkUri, artworkPx = ArtworkSize.FULL)
+
+/** Title and artist, the seek bar, the transport buttons and the way to the queue. */
+@Composable
+private fun Controls(
+    track: Track, state: PlayerState, positionMs: () -> Long, actions: PlayerActions,
+    onOpenArtist: (String) -> Unit, onOpenQueue: () -> Unit, modifier: Modifier = Modifier,
+) = Column(modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            Text(
+                track.artistNames,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal),
+                color = PlayerSecondary,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .clickable(enabled = track.artistIds.isNotEmpty(), role = Role.Button) { track.artistIds.firstOrNull()?.let(onOpenArtist) },
             )
         }
+        if (!isExternalId(track.id)) IconToggle(
+            Icons.Rounded.FavoriteBorder, "Like", state.isLiked(track), actions.toggleLike,
+            activeIcon = Icons.Rounded.Favorite, inactiveTint = MusifyColors.Text, iconSize = 26.dp,
+        )
+    }
+    MusifySeekBar(positionMs, state.durationMs, actions.seekTo, Modifier.padding(top = 14.dp), timeColor = PlayerSecondary)
+    TransportControls(
+        isPlaying = state.isPlaying, shuffle = state.shuffle, repeat = state.repeat,
+        onTogglePlay = actions.togglePlay, onPrevious = actions.previous, onNext = actions.next,
+        onToggleShuffle = actions.toggleShuffle, onCycleRepeat = actions.cycleRepeat,
+        modifier = Modifier.padding(top = 6.dp), inactiveTint = PlayerSecondary,
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
+        MusifyIconButton(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onOpenQueue, tint = PlayerSecondary, iconSize = 22.dp)
     }
 }
 

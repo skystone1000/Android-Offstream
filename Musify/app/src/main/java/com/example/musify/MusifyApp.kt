@@ -35,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.example.musify.data.MusicRepository
@@ -62,6 +63,8 @@ import com.example.musify.settings.Settings
 import com.example.musify.ui.components.MiniPlayer
 import com.example.musify.ui.components.MusifyBottomBar
 import com.example.musify.ui.components.MusifyLogo
+import com.example.musify.ui.components.ShellLayout
+import com.example.musify.ui.components.ShellPage
 import com.example.musify.ui.pip.LocalPipHost
 import com.example.musify.ui.pip.rememberIsInPipMode
 import com.example.musify.ui.screens.artist.ArtistScreen
@@ -245,7 +248,28 @@ private fun MusifyShell(
     // At a tab's root, back returns to Home before leaving the app.
     BackHandler(enabled = navigator.backStack.size == 1 && navigator.tab != Tab.Home) { navigator.pop() }
 
-    Box(Modifier.fillMaxSize().background(MusifyColors.Background)) {
+    ShellLayout(
+        selected = navigator.tab,
+        onSelect = navigator::select,
+        showBars = !navigator.top.isFullScreen,
+        modifier = Modifier.background(MusifyColors.Background),
+        miniPlayer = { modifier ->
+            val current = player.current
+            if (current != null) {
+                MiniPlayer(
+                    track = current,
+                    isPlaying = player.isPlaying,
+                    progress = { if (player.durationMs > 0) (position.value.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f },
+                    onClick = { navigator.push(if (current.isVideo) Route.VideoPlayer else Route.NowPlaying) },
+                    onTogglePlay = playerViewModel::togglePlay,
+                    modifier = modifier,
+                )
+            }
+        },
+        snackbar = {
+            SnackbarHost(snackbar) { Snackbar(it, shape = Radii.tile, containerColor = MusifyColors.SurfaceInput, contentColor = MusifyColors.Text) }
+        },
+    ) {
         NavDisplay(
             backStack = navigator.backStack,
             onBack = { navigator.pop() },
@@ -265,7 +289,7 @@ private fun MusifyShell(
                 }
             },
             entryProvider = entryProvider {
-                entry<Route.Home> {
+                page<Route.Home> {
                     HomeScreen(
                         repository, videoPositions = user.videoPositions, canReadAudio = canReadAudio,
                         onOpenCollection = openCollection, onOpenArtist = openArtist, onOpenSettings = openSettings,
@@ -274,7 +298,7 @@ private fun MusifyShell(
                         onPlayVideo = playVideo, onVideoOptions = videoOptions, onRescan = library::rescan, onManageAccess = onManageAccess,
                     )
                 }
-                entry<Route.Search> {
+                page<Route.Search> {
                     SearchScreen(
                         onOpenSearch = { navigator.push(Route.SearchResults()) },
                         onBrowse = { navigator.push(Route.Browse(it)) },
@@ -282,7 +306,7 @@ private fun MusifyShell(
                         onOpenSettings = openSettings,
                     )
                 }
-                entry<Route.Browse> { key ->
+                page<Route.Browse> { key ->
                     BrowseScreen(
                         key.kind, repository, player,
                         onBack = { navigator.pop() },
@@ -290,7 +314,7 @@ private fun MusifyShell(
                         onOpenCollection = openCollection, onOpenArtist = openArtist, onTrackOptions = trackOptions,
                     )
                 }
-                entry<Route.SearchResults> { key ->
+                page<Route.SearchResults> { key ->
                     SearchResultsScreen(
                         repository, player, key.initialQuery,
                         onBack = { navigator.pop() },
@@ -302,10 +326,10 @@ private fun MusifyShell(
                         onTrackOptions = trackOptions,
                     )
                 }
-                entry<Route.Videos> {
+                page<Route.Videos> {
                     VideosScreen(repository.videos, user.videoPositions, access, playVideo, onManageAccess, videoOptions, openSettings)
                 }
-                entry<Route.Library> {
+                page<Route.Library> {
                     LibraryScreen(
                         repository,
                         currentCollectionId = player.contextId,
@@ -316,7 +340,7 @@ private fun MusifyShell(
                         onCreatePlaylist = { sheet = AppSheet.NewPlaylist() },
                     )
                 }
-                entry<Route.Collection> { key ->
+                page<Route.Collection> { key ->
                     val collection = repository.collection(key.id)
                     if (collection == null) {
                         LaunchedEffect(key) { navigator.pop() }
@@ -338,7 +362,7 @@ private fun MusifyShell(
                         )
                     }
                 }
-                entry<Route.Artist> { key ->
+                page<Route.Artist> { key ->
                     val artist = repository.artist(key.id)
                     if (artist == null) {
                         LaunchedEffect(key) { navigator.pop() }
@@ -357,7 +381,7 @@ private fun MusifyShell(
                         )
                     }
                 }
-                entry<Route.Settings> {
+                page<Route.Settings> {
                     val index by library.index.collectAsStateWithLifecycle()
                     val rows by library.allFolders.collectAsStateWithLifecycle()
                     val scanning by library.scanning.collectAsStateWithLifecycle()
@@ -371,7 +395,7 @@ private fun MusifyShell(
                         onBack = { navigator.pop() },
                     )
                 }
-                entry<Route.FolderSettings> {
+                page<Route.FolderSettings> {
                     val folders by library.allFolders.collectAsStateWithLifecycle()
                     FoldersScreen(settings, folders, updateSettings, onBack = { navigator.pop() })
                 }
@@ -427,38 +451,14 @@ private fun MusifyShell(
                 }
             },
         )
-
-        val showShell = !navigator.top.isFullScreen
-        AnimatedVisibility(
-            visible = showShell,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn(),
-            exit = fadeOut(tween(120)),
-        ) {
-            Column {
-                val current = player.current
-                if (current != null) {
-                    MiniPlayer(
-                        track = current,
-                        isPlaying = player.isPlaying,
-                        progress = { if (player.durationMs > 0) (position.value.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f },
-                        onClick = { navigator.push(if (current.isVideo) Route.VideoPlayer else Route.NowPlaying) },
-                        onTogglePlay = playerViewModel::togglePlay,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
-                }
-                MusifyBottomBar(selected = navigator.tab, onSelect = navigator::select)
-            }
-        }
-
-        SnackbarHost(
-            snackbar,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showShell) 128.dp else 16.dp),
-        ) { Snackbar(it, shape = Radii.tile, containerColor = MusifyColors.SurfaceInput, contentColor = MusifyColors.Text) }
     }
 
     MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, resumePosition, showMessage)
 }
+
+/** A screen between the bars, unlike the players, which cover them. */
+private inline fun <reified K : Route> EntryProviderScope<Route>.page(noinline content: @Composable (K) -> Unit) =
+    entry<K> { key -> ShellPage { content(key) } }
 
 private const val PLAYER_SETTLE_MS = 100L
 

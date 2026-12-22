@@ -1,6 +1,6 @@
 ---
 title: Musify architecture
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 scope: System design of the Musify Android app (Musify/app): layers, components, data and control flow, dependencies, and the reasons behind key decisions.
 ---
 
@@ -54,11 +54,11 @@ flowchart TD
 | Layer | Package | Responsibility |
 |---|---|---|
 | Host | `MainActivity.kt`, `MusifyApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
-| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and bottom bar, and the only place where screens and sheets are connected to state. |
+| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
 | Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
 | Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
 | Widget | `widget/` | The home-screen widget, drawn without Compose. |
-| UI | `ui/screens/`, `ui/components/`, `ui/pip/`, `ui/theme/` | Composables that take state and lambdas. |
+| UI | `ui/screens/`, `ui/components/`, `ui/layout/`, `ui/pip/`, `ui/theme/` | Composables that take state and lambdas. |
 
 The rules that decide something (what to ask for, what plays next, what to do in the background) are plain functions
 without Android types, and have unit tests. The Android classes around them are thin.
@@ -135,7 +135,7 @@ the mini player's progress line and similar pieces redraw. Commands run in order
 
 ### MusifyApp (`MusifyApp.kt`)
 - **Gate:** `OnboardingScreen` until Musify may read audio or video, unless a file from another app is open.
-- **Shell:** `NavDisplay` with one `entry<Route.X>` per destination, `MiniPlayer` and `MusifyBottomBar` over every route that isn't full screen, a snackbar, and the open `AppSheet`.
+- **Shell:** `ShellLayout` around a `NavDisplay`. Pages are `page<Route.X>` entries, which leave room for the side bar, and the player screens are plain `entry<Route.X>`. `MiniPlayer` and the tabs lie over every route that isn't full screen: `MusifyBottomBar`, or `MusifySideBar` in a window of 600 dp or more. The `NavDisplay` is the same one in both, so nothing restarts when the window changes. Then a snackbar and the open `AppSheet`.
 - **Player screens:** Now Playing shows songs and the video player shows videos. `playerRouteFor` swaps the open one when the queue moves from one kind to the other.
 - **Open with:** `MainActivity` passes on a `VIEW` intent as `ExternalMedia`; the shell plays it and opens the matching player.
 
@@ -147,8 +147,9 @@ stack. `push` ignores a route that is already on top, `replace` swaps the top on
 ### UI (`ui/`)
 - `theme/` has the design tokens. The app is dark-only.
 - `components/` has the reusable pieces, including the sheets and dialogs, drag-to-reorder and the settings rows.
+- `layout/` has the rules for the window's size as plain functions: side bar or not, picture beside or above the controls, how many columns.
 - `screens/` has one package per feature. Screens take state and callbacks and never use the navigator or a view model.
-- `screens/video/` holds the video player. `VideoPlayerScreen` turns the video track on while it is visible, applies
+- `screens/video/` holds the video player. The picture and its details share one `Layout` for every window shape, so the video view stays the same one and doesn't go black. `VideoPlayerScreen` turns the video track on while it is visible, applies
   the background mode when it stops being visible, and tells `PipHost` (the activity) whether leaving the app should
   shrink it. Its decisions are in `VideoPolicies.kt`.
 
@@ -219,6 +220,7 @@ At runtime:
 | No per-screen view models | Screens are functions of the repository, `PlayerState` and callbacks, so each one has a preview. |
 | Navigation 3 with a back stack per tab | The stacks are plain lists the app owns. |
 | Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |
+| Layouts depend on the window's size, not the device | The same rules then cover split screen, foldables, tablets and a turned phone. No library is needed for four functions. |
 | Dark-only theme with an original brand | Matches the design, and screenshots can be shared. |
 | `singleTask` and `configChanges` on the activity | "Open with" and the notification return to the running app, and rotation and picture-in-picture don't recreate it. |
 
@@ -226,7 +228,7 @@ At runtime:
 
 - Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
 - MediaStore may give files new ids, for example on a new phone. Playlists and likes then lose those files. On Android 16 the ids survived every test (B-57).
-- There are no UI tests. The only test on a device is `BrowseServiceTest`, which reads the library through the service.
+- `ScreensTest` draws the real screens in five window shapes and checks what must be visible. There are no screenshot tests (B-28).
 - Android Auto was only checked with that test, not in a car (B-61).
 
 ### Where the code differs from the plan

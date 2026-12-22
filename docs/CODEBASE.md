@@ -1,6 +1,6 @@
 ---
 title: Musify codebase guide
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 scope: Repository layout, what each folder and file is responsible for, entry points, build and run commands, conventions, and where to make common changes.
 ---
 
@@ -48,7 +48,8 @@ Android-Spotify-Clone/                 repository root
 
 Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
 the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. The tests in
-`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does.
+`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, and `ScreensTest` draws
+screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is.
 
 ### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)
 
@@ -56,7 +57,7 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 |---|---|
 | `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, last queue, library, artwork, and the repository made from them. Also what is playing, for the widget. |
 | `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
-| `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, mini player, bottom bar, snackbar. **The only place screens are wired to the player, user data and navigator.** |
+| `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, and what `ShellLayout` shows. **The only place screens are wired to the player, user data and navigator.** |
 | `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
 | `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
 | `navigation/Navigator.kt` | `Route`, `BrowseKind`, `Tab`, `Navigator`, `playerRouteFor`. |
@@ -89,11 +90,12 @@ the JVM without an emulator. `media/Rows.kt` there has helpers for building test
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
 | `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `MusifyTheme`. |
+| `ui/layout/WindowLayout.kt` | How screens arrange themselves by the window's size: `usesSideBar`, `isSideBySide`, `stackedCoverSize`, `columns` (`FittingColumns` for grids), `sideRoom`, `sideInsets`. |
 | `ui/pip/Pip.kt` | `PipHost`, `rememberIsInPipMode`, `pipAspect`. |
 | `ui/components/Buttons.kt`, `Chips.kt`, `SearchField.kt`, `SortBar.kt`, `Banner.kt` | Buttons, filter chips, search inputs, the sort and grid bar, message banners. |
 | `ui/components/Cards.kt`, `Rows.kt`, `VideoItems.kt` | Tiles, cards, shelves, `TrackRow`, `LibraryRow`, `VideoCard`, `VideoRow`. |
 | `ui/components/CoverArt.kt`, `MusifyLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
-| `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport, mini player and bottom bar, headers. |
+| `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport; the mini player, bottom bar, side bar and `ShellLayout` around the pages; headers. |
 | `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
 | `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
 | `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |
@@ -141,7 +143,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
   data classes carry ids.
 - Callbacks are named `on<Verb><Thing>` (`onOpenCollection`, `onPlayTracks`, `onBack`).
 - Components carry the `Musify` prefix only where a Material name would clash (`MusifyButton`,
-  `MusifyFilterChip`, `MusifyIconButton`, `MusifySeekBar`, `MusifyBottomBar`).
+  `MusifyFilterChip`, `MusifyIconButton`, `MusifySeekBar`, `MusifyBottomBar`, `MusifySideBar`).
 - Ids start with their kind: `t` song, `v` video, `al` album, `ar` artist, `f:` folder, `g:` genre, `p` playlist, `ext:` a file from another app.
 
 ### Code
@@ -155,8 +157,10 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 - Components take `modifier: Modifier = Modifier` and apply it to their root.
 - Use theme tokens (`MusifyColors`, `MaterialTheme.typography`, `Spacing`, `Radii`) rather than literal
   colors and sizes. Literal colors appear only for one-off gradient stops, such as the Home header gradient.
-- Scrolling screens under the shell end with `Spacer(Modifier.height(ShellBottomClearance))`, so the last
+- Scrolling screens under the shell end with `Spacer(Modifier.height(LocalShellClearance.current))`, so the last
   row clears the mini player and bottom bar.
+- Layouts ask for the window's size (`BoxWithConstraints` and `WindowLayout.kt`), never for the device or its orientation. Content uses
+  `sideInsets()` to stay clear of a camera cutout and Android's buttons; backgrounds don't.
 - Accessibility: icon buttons get a `contentDescription`, titles use `semantics { heading() }`, decorative
   art uses `clearAndSetSemantics {}` or a null description, and the seek bar exposes `progressBarRangeInfo` and `setProgress`.
 - Models are `@Immutable` data classes, and every library version lives in `gradle/libs.versions.toml`.
@@ -166,8 +170,8 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 
 | Task | Where |
 |---|---|
-| Add a screen | Create `ui/screens/<feature>/<Name>Screen.kt` (stateless, with a `@Preview`), add `Route.<Name>` in `navigation/Navigator.kt` (and to `isFullScreen` if it should hide the shell), and add an `entry<Route.<Name>>` in `MusifyApp.kt` that wires the callbacks. |
-| Add a bottom-bar tab | `Tab` in `navigation/Navigator.kt` and `Tabs` in `ui/components/Shell.kt`. |
+| Add a screen | Create `ui/screens/<feature>/<Name>Screen.kt` (stateless, with a `@Preview`), add `Route.<Name>` in `navigation/Navigator.kt` (and to `isFullScreen` if it should hide the shell), and add a `page<Route.<Name>>` (or an `entry<Route.<Name>>` if it is full screen) in `MusifyApp.kt` that wires the callbacks. |
+| Add a tab | `Tab` in `navigation/Navigator.kt` and `Tabs` in `ui/components/Shell.kt`. |
 | Change what happens on a tap | Find the callback in `MusifyApp.kt` first. Screens only raise events. |
 | Change what a car shows | `playback/BrowseTree.kt`, with a test in `BrowseTreeTest` |
 | Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
