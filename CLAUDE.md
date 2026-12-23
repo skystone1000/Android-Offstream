@@ -51,7 +51,7 @@ the doc's front matter to the date of the change.
   ---
   ```
 
-Current files: `docs/plans/plan_1_compose-revamp.md`, `docs/plans/plan_2_local-media-player.md`, `docs/plans/plan_3_richer-local-library.md`, `docs/plans/plan_4_beyond-the-app.md`, `docs/plans/plan_5_adaptive-and-accessible.md`, `docs/plans/plan_6_crossfade-and-tag-editing.md` and `docs/plans/plan_7_backup-and-move.md`, so the next plan is `plan_8_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
+Current files: `docs/plans/plan_1_compose-revamp.md`, `docs/plans/plan_2_local-media-player.md`, `docs/plans/plan_3_richer-local-library.md`, `docs/plans/plan_4_beyond-the-app.md`, `docs/plans/plan_5_adaptive-and-accessible.md`, `docs/plans/plan_6_crossfade-and-tag-editing.md`, `docs/plans/plan_7_backup-and-move.md` and `docs/plans/plan_8_rename-to-offstream.md`, so the next plan is `plan_9_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
 
 ## 5. The docs are the source of truth
 
