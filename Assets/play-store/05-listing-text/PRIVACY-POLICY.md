@@ -47,6 +47,7 @@ Only in these cases, and never to the publisher:
 
 - **You share something.** A song, a video or lines of lyrics go to the app you choose.
 - **You save a backup or a playlist file.** It goes to the place you choose. A backup holds your playlists, likes, play counts, recently played items, places in videos and settings, with the names and folders of the songs. It isn't encrypted, so anyone who can open the file can read it. If you save it in a cloud service, that service stores it under its own rules.
+- **You open this policy from the app.** Offstream gives your browser the address of this page. The browser then loads it from GitHub, which handles the visit under its own rules, like any other visit to a website.
 - **You set up a new phone from this one.** Android 12 and newer then copy your playlists, likes, history and settings to the new phone. Nothing goes into Google's cloud backup.
 - **Android shows what is playing** in the notification, on the lock screen, in the widget and on connected devices such as headphones. Android Auto, and apps that you gave access to your notifications, such as a watch's, can also see your library and control the playback. The phone's equalizer is told that Offstream plays sound, but not what.
 

@@ -195,7 +195,7 @@ The answer to every question is written out in [PLAY-CONSOLE-TEXT.md](../Assets/
 - [ ] **[Foreground service](https://support.google.com/googleplay/android-developer/answer/13392821):** type "media playback", with the uses "Media playback" and "Show Picture in Picture". **A link to a video is required,** and it isn't recorded yet. It has to show a user starting the playback and the small window: [shot list](../Assets/play-store/05-listing-text/PLAY-CONSOLE-TEXT.md#5-shot-list-for-the-required-video).
 - [ ] **[Photo and video permissions](https://support.google.com/googleplay/android-developer/answer/14115180):** `READ_MEDIA_VIDEO` is only for apps whose main purpose needs access to all videos. Offstream lists and plays every video on the phone, which a photo picker can't do. Google names galleries as an example, but not video players, so **it could be refused**.
 - [ ] **Data safety:** nothing is collected or shared.
-- [ ] **Privacy policy:** [written](../Assets/play-store/05-listing-text/PRIVACY-POLICY.md) and checked against the code. It has the publisher and the contact address. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file. Still open: **a link or the text inside the app, which Google [requires too](https://support.google.com/googleplay/android-developer/answer/10144311)** ([B-66](BACKLOG.md#project-and-release)). When the app starts to read, store or pass on something new, change the policy.
+- [ ] **Privacy policy:** [written](../Assets/play-store/05-listing-text/PRIVACY-POLICY.md) and checked against the code. It has the publisher and the contact address. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file. Google [requires a link or the text inside the app too](https://support.google.com/googleplay/android-developer/answer/10144311): Settings, "About", **Privacy policy** opens the same page. When the app starts to read, store or pass on something new, change the policy.
 - [ ] **Content rating, target audience, ads (none), app access (no login)**, and "no" for government, financial and health.
 
 ### Android Auto
@@ -248,10 +248,9 @@ Everything shown has to be original: no real artists, covers or lyrics.
 | 2 | Smoke test of the APK signed with your key, on a real phone | [§3](#smoke-test) | APK and Play |
 | 3 | Developer verification | [§7](#7-publish) | APK, in some countries |
 | 4 | Trademark search for the name (B-64) | [§6](#before-anything-else) | Play |
-| 5 | Privacy policy inside the app (B-66) | [§6](#declarations-monitor-and-improve--app-content) | Play |
-| 6 | Record the video of the background playback, and paste its link | [§6](#declarations-monitor-and-improve--app-content) | Play |
-| 7 | Android Auto: check it, or leave it out | [§6](#android-auto) | Play |
-| 8 | Upload the listing and answer the declarations. The files and texts are ready. | [§6](#store-listing) | Play |
+| 5 | Record the video of the background playback, and paste its link | [§6](#declarations-monitor-and-improve--app-content) | Play |
+| 6 | Android Auto: check it, or leave it out | [§6](#android-auto) | Play |
+| 7 | Upload the listing and answer the declarations. The files and texts are ready. | [§6](#store-listing) | Play |
 
 **Checked on 2026-12-24,** before the first release, with the settings of §1 and a test key:
 

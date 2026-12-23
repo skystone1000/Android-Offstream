@@ -16,7 +16,7 @@ There is no `04`: that number is for a promotional video, which is optional and 
 
 - [x] Put the publisher's name and the contact address into `PRIVACY-POLICY.md`.
 - [x] Publish the policy. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file.
-- [ ] Link it inside the app too (B-66).
+- [x] Link it inside the app too: Settings, "About", **Privacy policy**.
 - [ ] Record the video of background playback.
 - [ ] Search the trademark registers for the name (B-64). If the name changes, the feature graphic, phone picture 8, the texts and the policy change too.
 

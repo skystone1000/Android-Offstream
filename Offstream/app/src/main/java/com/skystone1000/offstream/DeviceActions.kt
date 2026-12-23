@@ -25,7 +25,12 @@ import com.skystone1000.offstream.media.isExternalId
 import com.skystone1000.offstream.ui.pip.LocalPipHost
 
 /** What can be done outside the app. [share] and [delete] give null for an item they can't handle. */
-class DeviceActions(val share: (Track) -> (() -> Unit)?, val delete: (Track) -> (() -> Unit)?, val shareText: (String) -> Unit)
+class DeviceActions(
+    val share: (Track) -> (() -> Unit)?, val delete: (Track) -> (() -> Unit)?, val shareText: (String) -> Unit, val openPage: (url: String) -> Unit,
+)
+
+/** The policy's page in our public repository. Google Play has the same address, so the file must stay where it is. */
+internal const val PRIVACY_POLICY_URL = "https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md"
 
 /** Deleting needs Android's own confirmation, which exists from Android 11. */
 private val canDelete = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -60,6 +65,7 @@ fun rememberDeviceActions(onDeleted: (id: String, title: String) -> Unit, onMess
                 pip?.beforeOwnScreen()
                 context.choose(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "No app can take this text", message)
             },
+            openPage = { url -> context.openPage(url, message) },
         )
     }
 }
@@ -77,8 +83,14 @@ private fun Context.share(track: Track, onMessage: (String) -> Unit) {
     choose(send, "No app can take this file", onMessage)
 }
 
-private fun Context.choose(send: Intent, noApp: String, onMessage: (String) -> Unit) = try {
-    startActivity(Intent.createChooser(send, null))
+/** Opens the browser, which loads the page. Offstream itself can't use the internet. */
+internal fun Context.openPage(url: String, onMessage: (String) -> Unit) =
+    start(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "No app can open this page", onMessage)
+
+private fun Context.choose(send: Intent, noApp: String, onMessage: (String) -> Unit) = start(Intent.createChooser(send, null), noApp, onMessage)
+
+private fun Context.start(intent: Intent, noApp: String, onMessage: (String) -> Unit) = try {
+    startActivity(intent)
 } catch (e: ActivityNotFoundException) {
     onMessage(noApp)
 }

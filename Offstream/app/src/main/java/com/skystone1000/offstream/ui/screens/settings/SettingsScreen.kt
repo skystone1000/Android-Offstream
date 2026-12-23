@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.JoinInner
 import androidx.compose.material.icons.rounded.PictureInPicture
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
@@ -89,6 +90,7 @@ fun SettingsScreen(
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
     onImportPlaylists: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(OffstreamColors.Background).sideInsets()) {
@@ -122,7 +124,11 @@ fun SettingsScreen(
                 SettingDivider()
                 SettingRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Import playlists", "From .m3u and .m3u8 files", onClick = onImportPlaylists)
             }
-            SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Offstream", "Version $versionName") }
+            SettingsSection("About") {
+                SettingRow(Icons.Rounded.Album, "Offstream", "Version $versionName")
+                SettingDivider()
+                SettingRow(Icons.Rounded.PrivacyTip, "Privacy policy", "Opens in your browser", onClick = onOpenPrivacyPolicy)
+            }
             Spacer(Modifier.height(LocalShellClearance.current))
         }
     }
@@ -216,7 +222,7 @@ private val PreviewFolders = listOf(FolderSummary("Demo/", 1, 1), FolderSummary(
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SettingsPreview() = OffstreamTheme {
-    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {}, {}, {}, {})
+    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(widthDp = 390, heightDp = 844)

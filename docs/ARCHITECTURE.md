@@ -235,7 +235,7 @@ At runtime:
 - **MediaStore** for the media, with `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` / `READ_MEDIA_VISUAL_USER_SELECTED`, or `READ_EXTERNAL_STORAGE` before Android 13.
 - **Foreground service** permissions of type `mediaPlayback`, and a wake lock.
 - **Google Fonts provider** downloads Space Grotesk and Inter. Without Google Play services, text uses the system font.
-- **The system's equalizer**, share sheet and delete confirmation (Android 11+).
+- **The system's equalizer**, share sheet and delete confirmation (Android 11+), and the browser for the privacy policy.
 - No internet permission. The manifest also removes `ACCESS_NETWORK_STATE`, which Media3 brings along for streaming. Media3 then takes the kind of network as unknown, which doesn't matter for files.
 
 ## 5. Key design decisions

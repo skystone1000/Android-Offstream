@@ -57,6 +57,9 @@ android {
 
 kotlin { jvmToolchain(17) }
 
+// PrivacyPolicyTest reads the policy that the app links to, so the tests run again when it changes or moves.
+tasks.withType<Test>().configureEach { inputs.files(rootProject.file("../Assets/play-store/05-listing-text/PRIVACY-POLICY.md")) }
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

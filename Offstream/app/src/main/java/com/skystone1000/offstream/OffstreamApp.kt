@@ -426,6 +426,7 @@ private fun OffstreamShell(
                             onBackUp = backupActions.save,
                             onRestore = backupActions.restore,
                             onImportPlaylists = { sheet = AppSheet.ImportPlaylists },
+                            onOpenPrivacyPolicy = { deviceActions.openPage(PRIVACY_POLICY_URL) },
                             onBack = { navigator.pop() },
                         )
                     }

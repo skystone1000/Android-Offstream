@@ -1,6 +1,6 @@
 ---
 title: Offstream features
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 scope: Every user-facing feature of the app as it is implemented today, how each works end to end, and which files implement it. What isn't built is in BACKLOG.md.
 ---
 
@@ -201,8 +201,9 @@ Paths are relative to `Offstream/app/src/main/java/com/skystone1000/offstream/`.
 
 ## Settings
 - **What it does:** rescan, hide short audio (off, 30 s, 1 min), hide folders, open the equalizer, level the volume, crossfade, choose what happens
-  when you leave a video, turn resuming on or off, and see the version. The gear on every tab opens it.
-- **Files:** `ui/screens/settings/SettingsScreen.kt`, `settings/Settings.kt`.
+  when you leave a video, turn resuming on or off, see the version, and read the privacy policy. The gear on every tab opens it.
+- **Privacy policy:** the row under "About" opens the policy's page on GitHub in the browser. Reading it needs a connection; Offstream itself still has no internet permission. Without an app that can open the page, a message says so.
+- **Files:** `ui/screens/settings/SettingsScreen.kt`, `settings/Settings.kt`, `DeviceActions.kt` (`openPage`, `PRIVACY_POLICY_URL`).
 
 ## Backup and a new phone
 - **What it does:** Settings, "Your data", **Back up** saves playlists, likes, saved albums and artists, play counts, recently played, places in videos and the settings in one file, wherever you

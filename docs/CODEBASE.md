@@ -66,7 +66,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
 | `OffstreamApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, and what `ShellLayout` shows. **The only place screens are wired to the player, user data and navigator.** |
 | `OffstreamSheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
-| `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
+| `DeviceActions.kt` | Sharing files and text, deleting files from the phone, and opening the privacy policy in the browser. |
 | `EditTags.kt` | The edit form for a song or album: its state, picking a cover, Android's question, and the offer to restore a song. |
 | `BackupActions.kt` | Saving and restoring a backup: the file picker, reading and writing the file, the question and the messages. |
 | `PlaylistFiles.kt` | Importing and saving playlist files: the file picker, reading and writing, the messages. |
@@ -212,6 +212,6 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Change what happens when leaving a video | `VideoPolicies.kt` and `rememberVideoPlayback` in `VideoPlayerScreen.kt`. |
 | Change the demo song or video | `Offstream/tools/`, then `data/DemoMedia.kt` if the length changes. |
 | Change the launcher icon | `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/`. The icon and the feature graphic in `Assets/play-store/` show it too. |
-| Read, store or pass on something new about the user | Also change `Assets/play-store/05-listing-text/PRIVACY-POLICY.md`, and the Data safety answers in `PLAY-CONSOLE-TEXT.md` next to it. Don't move or rename the policy: Google Play links to its page on GitHub. |
+| Read, store or pass on something new about the user | Also change `Assets/play-store/05-listing-text/PRIVACY-POLICY.md`, and the Data safety answers in `PLAY-CONSOLE-TEXT.md` next to it. Don't move or rename the policy: Google Play and the app (`PRIVACY_POLICY_URL` in `DeviceActions.kt`) link to its page on GitHub. `PrivacyPolicyTest` fails if it is gone. |
 | Add a dependency | `Offstream/gradle/libs.versions.toml`, then `app/build.gradle.kts`. |
 | Write a plan or audit | `docs/plans/plan_<N>_<slug>.md` or `docs/audits/audit_<N>_<slug>.md` (see `CLAUDE.md` for numbering). |

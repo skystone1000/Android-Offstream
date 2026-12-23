@@ -128,7 +128,7 @@ Paste the public web address of [`PRIVACY-POLICY.md`](PRIVACY-POLICY.md). Google
 https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md
 ```
 
-**The app needs it too.** Google asks for "a privacy policy link or text within the app itself", and Offstream has neither yet ([B-66](../../../docs/BACKLOG.md#project-and-release)). Do this before you send the first release for review.
+**The app needs it too.** Google asks for "a privacy policy link or text within the app itself", and Offstream has a link: Settings, "About", **Privacy policy** opens this page in the browser.
 
 ### Ads
 

@@ -158,7 +158,7 @@ object ScreenCatalog {
         }
         shell("artist") { ArtistScreen(repository.artists.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
         BrowseKind.entries.forEach { kind -> shell("browse $kind") { BrowseScreen(kind, repository, nothing, {}, { _, _ -> }, {}, {}, {}) } }
-        shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}, {}, {}, {}) }
+        shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
         shell("folders") { FoldersScreen(Settings(), FOLDERS, {}, {}) }
         put("onboarding") { OnboardingScreen(OnboardingAction.Request, {}, {}) }
         put("now playing") { NowPlaying() }
