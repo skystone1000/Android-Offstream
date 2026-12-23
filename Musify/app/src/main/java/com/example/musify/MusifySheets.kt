@@ -10,17 +10,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import com.example.musify.data.Lyrics
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Artist
+import com.example.musify.data.model.CollectionType
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.counted
 import com.example.musify.data.shareText
 import com.example.musify.media.isExternalId
+import com.example.musify.media.tags.SongEditing
 import com.example.musify.navigation.Navigator
 import com.example.musify.navigation.Route
 import com.example.musify.playback.sleepOption
@@ -62,7 +65,29 @@ sealed interface AppSheet {
     data class NewPlaylist(val tracks: List<Track> = emptyList(), val name: String = "") : AppSheet
     data class RenamePlaylist(val playlist: MediaCollection) : AppSheet
     data class DeletePlaylist(val playlist: MediaCollection) : AppSheet
+
+    /** The edit forms go by id, so that they can be saved and opened again (see [AppSheetSaver]). */
+    data class EditSong(val trackId: String) : AppSheet
+    data class EditAlbum(val albumId: String) : AppSheet
 }
+
+/** Only the edit forms are worth it: with them, what was typed would be lost. Any other sheet is opened again with a tap. */
+val AppSheetSaver = Saver<AppSheet?, List<String>>(
+    save = {
+        when (it) {
+            is AppSheet.EditSong -> listOf("song", it.trackId)
+            is AppSheet.EditAlbum -> listOf("album", it.albumId)
+            else -> emptyList()
+        }
+    },
+    restore = { saved ->
+        when (saved.firstOrNull()) {
+            "song" -> AppSheet.EditSong(saved[1])
+            "album" -> AppSheet.EditAlbum(saved[1])
+            else -> null
+        }
+    },
+)
 
 private const val COULD_NOT_SAVE = "Couldn’t save. Is the phone’s storage full?"
 
@@ -77,6 +102,7 @@ fun MusifySheets(
     userData: UserDataRepository,
     navigator: Navigator,
     deviceActions: DeviceActions,
+    editing: SongEditing,
     resumePosition: (Video) -> Long,
     onMessage: (String) -> Unit,
 ) {
@@ -99,6 +125,7 @@ fun MusifySheets(
         onGoToArtist = track.artistIds.firstOrNull { repository.artist(it) != null }?.let { { open(Route.Artist(it)) } },
         onShare = deviceActions.share(track),
         onDelete = deviceActions.delete(track),
+        onEdit = { onSheet(AppSheet.EditSong(track.id)) }.takeIf { canEdit(track) },
     )
     fun addTo(playlistId: String, name: String, tracks: List<Track>) = scope.launch {
         val added = userData.updateAndGet { addToPlaylist(playlistId, tracks.map { it.id }) }
@@ -128,11 +155,14 @@ fun MusifySheets(
         )
         is AppSheet.CollectionOptions -> {
             val c = sheet.collection
+            val songs = repository.tracksOf(c)
             CollectionOptionsSheet(
                 c.title, repository.subtitleOf(c), c.color, c.artworkUri,
-                actions(repository.tracksOf(c)).copy(
+                actions(songs).copy(
                     onRename = { onSheet(AppSheet.RenamePlaylist(c)) }.takeIf { c.isUserPlaylist },
                     onDeletePlaylist = { onSheet(AppSheet.DeletePlaylist(c)) }.takeIf { c.isUserPlaylist },
+                    // Changing only some of them would tear the album apart.
+                    onEdit = { onSheet(AppSheet.EditAlbum(c.id)) }.takeIf { c.type == CollectionType.Album && songs.isNotEmpty() && songs.all(::canEdit) },
                 ),
                 dismiss,
             )
@@ -185,6 +215,14 @@ fun MusifySheets(
             },
             onDismiss = dismiss,
         )
+        is AppSheet.EditSong -> {
+            val track = remember(sheet) { repository.track(sheet.trackId) }
+            if (track == null) LaunchedEffect(sheet) { dismiss() } else EditTags(listOf(track), null, editing, onMessage, dismiss)
+        }
+        is AppSheet.EditAlbum -> {
+            val album = remember(sheet) { repository.collection(sheet.albumId) }
+            if (album == null) LaunchedEffect(sheet) { dismiss() } else EditTags(remember(album) { repository.tracksOf(album) }, album, editing, onMessage, dismiss)
+        }
     }
 }
 

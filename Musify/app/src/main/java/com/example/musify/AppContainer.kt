@@ -18,6 +18,7 @@ import com.example.musify.media.MediaAccess
 import com.example.musify.media.MediaStoreScanner
 import com.example.musify.media.grantedMedia
 import com.example.musify.media.mediaAccess
+import com.example.musify.media.tags.SongEditing
 import com.example.musify.playback.SessionRepository
 import com.example.musify.settings.SettingsRepository
 import com.example.musify.userdata.JsonSerializer
@@ -30,6 +31,7 @@ import com.example.musify.widget.NowPlaying
 import com.example.musify.widget.PlayerWidget
 import com.example.musify.widget.WidgetButton
 import com.example.musify.widget.goingOn
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,6 +73,8 @@ class AppContainer(private val app: Application) {
 
     val artwork = ArtworkLoader(app)
     val lyrics = LyricsLoader(app)
+    // Its copies of songs are not in the cache, which Android may empty at any time.
+    val editing = SongEditing(app.contentResolver, File(app.filesDir, "edits"), library, userData, scope)
 
     /** Set by the playback service, for the widget. Null while the service has nothing to play or isn't running. */
     val nowPlaying = MutableStateFlow<NowPlaying?>(null)

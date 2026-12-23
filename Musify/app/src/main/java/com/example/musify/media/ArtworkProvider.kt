@@ -14,13 +14,13 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 
-private val MEDIA_URI = Regex("content://media/external/(audio|video)/media/(\\d+)")
-private val MEDIA_PATH = Regex("(audio|video)/(\\d+)")
+private val MEDIA_URI = Regex("content://media/external/(audio|video)/media/(\\d+)(?:#(\\d+))?")
+private val MEDIA_PATH = Regex("(audio|video)/(\\d+)(?:-(\\d+))?")
 private const val DEMO_SONG_PATH = "demo/song"
 private const val DEMO_VIDEO_PATH = "demo/video"
 
 /** The place of a cover in [ArtworkProvider], from the uri of the file it's in. Null for files of other apps. */
-fun artworkPath(artworkUri: String, packageName: String): String? = MEDIA_URI.matchEntire(artworkUri)?.destructured?.let { (kind, id) -> "$kind/$id" }
+fun artworkPath(artworkUri: String, packageName: String): String? = MEDIA_URI.matchEntire(artworkUri)?.destructured?.let { (kind, id, changed) -> "$kind/$id" + if (changed.isEmpty()) "" else "-$changed" }
     ?: when (artworkUri) {
         DemoMedia.audio(packageName).uri -> DEMO_SONG_PATH
         DemoMedia.video(packageName).uri -> DEMO_VIDEO_PATH
@@ -31,7 +31,7 @@ fun artworkPath(artworkUri: String, packageName: String): String? = MEDIA_URI.ma
 fun mediaUriOf(path: String, packageName: String): String? = when (path) {
     DEMO_SONG_PATH -> DemoMedia.audio(packageName).uri
     DEMO_VIDEO_PATH -> DemoMedia.video(packageName).uri
-    else -> MEDIA_PATH.matchEntire(path)?.destructured?.let { (kind, id) -> "content://media/external/$kind/media/$id" }
+    else -> MEDIA_PATH.matchEntire(path)?.destructured?.let { (kind, id, changed) -> "content://media/external/$kind/media/$id" + if (changed.isEmpty()) "" else "#$changed" }
 }
 
 /** Covers tell what music someone has, so only Musify, Android itself and Android Auto get them. */

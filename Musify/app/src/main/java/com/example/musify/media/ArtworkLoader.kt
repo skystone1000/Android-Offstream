@@ -36,7 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 
-/** Covers embedded in songs and frames of videos, by the item's own uri, with an in-memory cache. */
+/** Covers embedded in songs and frames of videos, by the item's uri (see [artworkUriOf]), with an in-memory cache. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtworkLoader(
     private val context: Context,
@@ -59,7 +59,7 @@ class ArtworkLoader(
         if (uri in withoutArtwork) return null
         return withContext(dispatcher) {
             cached(uri, sizePx) ?: try {
-                val bitmap = read(Uri.parse(uri), sizePx)?.asImageBitmap()
+                val bitmap = read(Uri.parse(uri).buildUpon().fragment(null).build(), sizePx)?.asImageBitmap()
                 if (bitmap != null) cache.put(key(uri, sizePx), bitmap) else withoutArtwork += uri
                 bitmap
             } catch (e: SecurityException) {

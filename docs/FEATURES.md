@@ -184,6 +184,16 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   out of the history, likes, playlists and the saved queue, because Musify can't open them again later.
 - **Files:** `DeviceActions.kt`, `media/ExternalMedia.kt`, `MainActivity.kt`.
 
+## Editing tags and covers
+- **What it does:** "Edit" in the `…` menu of a song changes its title, artist, album, track number, year, genre and cover. For an album it changes the name, year, genre and cover
+  of all its songs. Android asks before each edit. The changes are in the files themselves, so other apps see them too. It works for MP3, M4A and FLAC files on Android 11 and newer; other
+  songs have no "Edit", and an album only has it when all its songs can be edited.
+- **How it works:** only what was changed is written, and the sound stays the same to the byte. A song that is playing goes on at the same place. Likes, playlists and play
+  counts stay with the song, and a renamed album stays saved. Covers come from Android's photo picker, which needs no permission, and are saved as a square of at most 1000 pixels.
+  Musify keeps a copy of each song until the new file is written and checked. If that was interrupted, it offers to restore the song at the next start. A file with tags that
+  Musify doesn't fully understand is left as it is, with a message.
+- **Files:** `EditTags.kt`, `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `media/tags/`.
+
 ## Settings
 - **What it does:** rescan, hide short audio (off, 30 s, 1 min), hide folders, open the equalizer, level the volume, crossfade, choose what happens
   when you leave a video, turn resuming on or off, and see the version. The gear on every tab opens it.

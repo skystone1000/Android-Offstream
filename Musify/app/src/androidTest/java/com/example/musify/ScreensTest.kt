@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -42,6 +45,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -77,9 +81,12 @@ import com.example.musify.player.QueuedTrack
 import com.example.musify.settings.Settings
 import com.example.musify.ui.components.AddToPlaylistSheet
 import com.example.musify.ui.components.ArtworkSize
+import com.example.musify.ui.components.ButtonVariant
 import com.example.musify.ui.components.CategoryTile
 import com.example.musify.ui.components.CollectionOptionsSheet
 import com.example.musify.ui.components.ConfirmDialog
+import com.example.musify.ui.components.EditTagsSheet
+import com.example.musify.ui.components.FormCover
 import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.LibraryRow
 import com.example.musify.ui.components.LocalScreenReader
@@ -91,6 +98,7 @@ import com.example.musify.ui.components.ShareLyricsSheet
 import com.example.musify.ui.components.ShellLayout
 import com.example.musify.ui.components.ShellPage
 import com.example.musify.ui.components.SpeedSheet
+import com.example.musify.ui.components.TagField
 import com.example.musify.ui.components.TrackOptionsSheet
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.screens.artist.ArtistScreen
@@ -344,7 +352,36 @@ class ScreensTest {
         "share lyrics" to { ShareLyricsSheet(PreviewData.lyrics, 0, {}, {}) },
         "new playlist" to { PlaylistNameDialog("New playlist", "Create", "Road", {}, {}) },
         "delete playlist" to { ConfirmDialog("Delete “Road”?", "The playlist is deleted. Its songs and videos stay on your phone.", "Delete", {}, {}) },
+        "edit song" to { EditSong() },
+        "edit song with errors" to { EditSong(mapOf(TagField.Title to "A song needs a title", TagField.Year to "Use 1000 to 2999")) },
+        "edit album" to {
+            val fields = remember { listOf(TagField.Album, TagField.Year, TagField.Genre).associateWith { TextFieldState("Demo") } }
+            EditTagsSheet(12, FormCover(null, MusifyColors.Ember), fields, emptyMap(), canSave = true, {}, {}, {}, {})
+        },
+        "restore an edit" to { ConfirmDialog("Restore “Glass Highway”?", "Editing this song was interrupted, so its file may be damaged. Musify kept a copy from before the edit.", "Restore", {}, {}, ButtonVariant.Primary, "Not now") },
     )
+
+    @Composable
+    private fun EditSong(errors: Map<TagField, String> = emptyMap(), onSave: () -> Unit = {}) {
+        val fields = remember { TagField.entries.associateWith { TextFieldState(if (it.isNumber) "2021" else "Glass Highway") } }
+        EditTagsSheet(null, FormCover(null, MusifyColors.Ember), fields, errors, canSave = errors.isEmpty(), {}, {}, onSave, {})
+    }
+
+    /** In the lower half of a split screen, there is little room for the form. */
+    @Test fun editForm_saveCanBeReached_afterTheLastField() {
+        var saved = 0
+        show(SPLIT, 2f) { EditSong { saved++ } }
+        rule.onNodeWithContentDescription("Genre").performScrollTo().performClick()
+        rule.onNodeWithText("Save").assertIsDisplayed().performClick()
+        assertEquals(1, saved)
+    }
+
+    @Test fun editForm_saysWhatIsWrong() {
+        show(PHONE) { EditSong(mapOf(TagField.Year to "Use 1000 to 2999")) }
+        rule.onNodeWithText("Use 1000 to 2999").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Year").assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Use 1000 to 2999"))
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+    }
 
     @Test fun pages_canBeUsedByAll_onAPhone() = canBeUsedByAll(pages, PHONE, 1f)
     @Test fun pages_canBeUsedByAll_onAPhone_withLargeText() = canBeUsedByAll(pages, PHONE, 2f)
@@ -506,7 +543,7 @@ class ScreensTest {
 
     private companion object {
         val FOLDERS = listOf(FolderSummary("Music/Road", 12, 0), FolderSummary("Movies/Family", 0, 4))
-        val ALL_ACTIONS = ItemActions({}, {}, {}, {}, true, {}, {}, {}, {}, {}, {}, {}, {})
+        val ALL_ACTIONS = ItemActions({}, {}, {}, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, onEdit = {})
         /** The sheet only asks it something when a track is chosen. */
         val NO_PLAYER = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, _, _ -> null } as Player
         val TRACKS = Tracks(listOf("en", "es").flatMap { language ->

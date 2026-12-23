@@ -93,9 +93,10 @@ class MediaIndex private constructor(
                     year = row.year?.takeIf { it > 0 },
                     dateAddedSec = row.dateAddedSec,
                     folder = row.folder,
-                    artworkUri = uri,
+                    artworkUri = artworkUriOf(uri, row.modifiedSec),
                     mimeType = row.mimeType,
                     lyricsUri = sidecars.lyricsUri(row.folder, row.displayName),
+                    genre = known(row.genre),
                 ).also {
                     albumOrder[it.id] = albumPosition(row.rawTrack)
                     genreNames[it.id] = genresOf(row.genre)
@@ -115,12 +116,12 @@ class MediaIndex private constructor(
                     trackIds = ordered.map { it.id },
                     year = ordered.firstNotNullOfOrNull { it.year },
                     artistId = owner.first,
-                    artworkUri = ordered.first().uri,
+                    artworkUri = ordered.first().artworkUri,
                 )
             }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
             val artists = tracks.groupBy { it.artistIds.first() }.map { (id, songs) ->
-                Artist(id, songs.first().artistNames, paletteColor(id), songs.size, songs.first().uri)
+                Artist(id, songs.first().artistNames, paletteColor(id), songs.size, songs.first().artworkUri)
             }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
             val folders = tracks.groupBy { it.folder }.map { (path, songs) ->
@@ -132,7 +133,7 @@ class MediaIndex private constructor(
                     owner = "",
                     color = paletteColor("f:$path"),
                     trackIds = songs.map { it.id },
-                    artworkUri = songs.first().uri,
+                    artworkUri = songs.first().artworkUri,
                 )
             }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
@@ -147,7 +148,7 @@ class MediaIndex private constructor(
                     owner = "",
                     color = paletteColor(id),
                     trackIds = songs.map { it.second.id },
-                    artworkUri = songs.first().second.uri,
+                    artworkUri = songs.first().second.artworkUri,
                 )
             }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 

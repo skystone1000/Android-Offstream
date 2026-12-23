@@ -1,5 +1,7 @@
 package com.example.musify.widget
 
+import androidx.compose.ui.graphics.Color
+import com.example.musify.data.model.Track
 import com.example.musify.player.RepeatMode
 import com.example.musify.userdata.StoredItem
 import com.example.musify.userdata.StoredSession
@@ -24,6 +26,13 @@ class WidgetStateTest {
         WidgetState("b", "B", "Ann", "content://b", isPlaying = false, canSkip = false),
         widgetState(null, isPlaying = false, stored("a", "b", index = 1)),
     )
+
+    /** What was saved with the queue is old after an edit. */
+    @Test fun whatTheLibraryKnows_isNewer() {
+        val track = Track("b", "New", emptyList(), "Bob", "al1", Color.Red, 1, artworkUri = "content://b#17")
+        val state = widgetState(null, isPlaying = false, stored("b")) { track.takeIf { t -> t.id == it } }!!
+        assertEquals(listOf("New", "Bob", "content://b#17"), listOf(state.title, state.artist, state.artworkUri))
+    }
 
     /** It isn't in the saved queue, but it is what plays. */
     @Test fun fileFromAnotherApp_isShownWhilePlaying() = assertEquals("EXT:1", widgetState(item("ext:1"), true, null)!!.title)

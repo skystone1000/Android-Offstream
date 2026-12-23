@@ -22,7 +22,15 @@ data class AudioRow(
     val uri: String? = null,
     /** As the file's tag has it: maybe several genres, see [genresOf]. */
     val genre: String? = null,
+    /** When the file was last written to. */
+    val modifiedSec: Long = 0,
 )
+
+/**
+ * The uri under which the artwork of a file is kept: the file's own, with the time of its last change behind a #. So a new cover has a new uri,
+ * and nothing that remembers covers by it has to be told. [ArtworkLoader] leaves the time out when it opens the file.
+ */
+fun artworkUriOf(uri: String, modifiedSec: Long): String = if (modifiedSec > 0) "$uri#$modifiedSec" else uri
 
 /** One video as MediaStore describes it. */
 data class VideoRow(

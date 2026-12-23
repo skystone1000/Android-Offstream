@@ -37,6 +37,12 @@ fun UserData.forget(id: String) = copy(
     subtitles = subtitles - id,
 )
 
+/** An album or artist has a new id. If that one was there already, both become one. */
+fun UserData.moved(from: String, to: String): UserData {
+    fun List<String>.moved() = map { if (it == from) to else it }.distinct()
+    return copy(savedIds = savedIds.moved(), recentCollectionIds = recentCollectionIds.moved())
+}
+
 /** Newest first, and only the last few of each video. */
 fun UserData.addSubtitle(videoId: String, subtitle: StoredSubtitle): UserData {
     if (isExternalId(videoId)) return this

@@ -54,7 +54,7 @@ flowchart TD
 | Layer | Package | Responsibility |
 |---|---|---|
 | Host | `MainActivity.kt`, `MusifyApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
-| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
+| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `EditTags.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
 | Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
 | Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
 | Widget | `widget/` | The home-screen widget, drawn without Compose. |
@@ -81,13 +81,25 @@ queue), `library`, `artwork`, `lyrics` and `repository`, plus the coroutine scop
   When a scan fails, it keeps the rows from the one before.
 - `Sidecars` matches lyrics and subtitle files to the song or video with the same folder and name. The scanner lists them in
   a query of its own, so a failure there doesn't lose the media.
-- `ArtworkLoader` loads cover art and video frames off the main thread, with a memory cache and at most a few loads at once. It
+- `ArtworkLoader` loads cover art and video frames off the main thread, with a memory cache and at most a few loads at once. The artwork uri of
+  a file ends with the time of its last change (`artworkUriOf`), so everything that remembers covers by it loads a new cover without being told. It
   also finds a cover's color with Palette; `ui/theme/ArtColor.kt` decides which one and how dark it gets.
 - `LyricsLoader` reads the lyrics of one song when a player screen asks, from the `.lrc` file or the tags (`Tags.kt`), and keeps the last 20.
 - `ExternalMedia.kt` describes a file another app asked Musify to open.
 
 Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar…`, folders `f:<path>`, genres `g:<name>`, playlists
 `p<time>`, files from other apps `ext:<hash>`. The demo pair is `t-1` and `v-1` (`data/DemoMedia.kt`).
+
+### Editing tags (`media/tags/`)
+- `writeTags` makes a copy of an MP3, M4A or FLAC file with other tags. It knows the format from the first bytes, only touches the fields that were changed, copies the
+  sound byte for byte, and refuses any file it doesn't fully understand (`CantEditException`). `audioHash` tells whether two files have the same sound.
+- `TagEditor` puts the copy in the song's place without risking it: a backup, the new file, a comparison of the sound, a note that this song is being replaced, then the
+  writing, and reading it back. If the writing fails, the backup goes back at once. If the app ends in between, the note is still there at the next
+  start, and Musify offers to restore the song. The backup only goes when the song is known to be whole.
+- `SongEditing` (in `AppContainer`, so it outlives the UI) runs an edit and brings the rest up to date. Right after a file has changed, `PlaybackService` reads it again
+  at the same place. When Android has scanned the file, the library is scanned too, the queue gets the new names, and `moved` replaces ids in the user's data: Android makes the ids of
+  albums and artists from their names, so a renamed album is a new one. An open page follows through `SongEditing.moves`.
+- Android asks the user before each edit (`MediaStore.createWriteRequest`, Android 11+), so only the UI can start one (`EditTags.kt`).
 
 ### The repository (`data/`)
 `MusicRepository` is the read interface the screens use. `LocalMusicRepository(index, userData)` implements it, is

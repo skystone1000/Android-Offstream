@@ -44,6 +44,7 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 - **Colors from the cover** on album pages and in the players.
 - **Every size:** phones upright and sideways, foldables, tablets and split screen.
 - **For everyone:** works with TalkBack and with Android's largest text.
+- **Edit tags and covers** of songs and whole albums, in the files themselves (MP3, M4A and FLAC).
 - **Extras:** sleep timer, playback speed, crossfade, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".
 
 [docs/FEATURES.md](docs/FEATURES.md) describes how each feature works, and [docs/BACKLOG.md](docs/BACKLOG.md) lists what isn't built yet.

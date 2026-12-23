@@ -26,7 +26,7 @@ class MediaStoreScanner(private val resolver: ContentResolver) {
         arrayOf(
             Audio.Media._ID, Audio.Media.TITLE, Audio.Media.DISPLAY_NAME, Audio.Media.ARTIST, Audio.Media.ARTIST_ID,
             Audio.Media.ALBUM, Audio.Media.ALBUM_ID, Audio.Media.DURATION, Audio.Media.TRACK, Audio.Media.YEAR,
-            Audio.Media.DATE_ADDED, Audio.Media.SIZE, Audio.Media.MIME_TYPE, FOLDER_COLUMN,
+            Audio.Media.DATE_ADDED, Audio.Media.SIZE, Audio.Media.MIME_TYPE, FOLDER_COLUMN, Audio.Media.DATE_MODIFIED,
         ) + genreColumn,
         selection = "${Audio.Media.IS_MUSIC} != 0",
         sort = Audio.Media.TITLE,
@@ -46,6 +46,7 @@ class MediaStoreScanner(private val resolver: ContentResolver) {
             sizeBytes = c.getLong(11),
             mimeType = c.getString(12),
             folder = folder(c.getString(13)),
+            modifiedSec = c.getLong(14),
             genre = genre(c),
         )
     }
@@ -126,7 +127,7 @@ class MediaStoreScanner(private val resolver: ContentResolver) {
         val HAS_GENRE_COLUMN = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
         /** Right after the columns every version reads. */
-        const val GENRE_INDEX = 14
+        const val GENRE_INDEX = 15
 
         @Suppress("DEPRECATION") // DATA is the only way to find the folder before Android 10.
         val FOLDER_COLUMN: String = if (HAS_RELATIVE_PATH) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA

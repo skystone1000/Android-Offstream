@@ -38,6 +38,8 @@ data class Track(
     val lyricsUri: String? = null,
     /** The subtitle files next to the video. */
     val subtitles: List<SubtitleFile> = emptyList(),
+    /** As the file's tag has it, maybe several in one. */
+    val genre: String? = null,
 )
 
 enum class CollectionType(val label: String) { Album("Album"), Playlist("Playlist"), Folder("Folder"), Genre("Genre") }

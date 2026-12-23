@@ -48,8 +48,8 @@ Android-Spotify-Clone/                 repository root
 ```
 
 Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
-the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. The tests in
-`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, `CrossfadeSinkTest` plays short tones and measures what would be heard, and `ScreensTest` draws
+the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows, and `src/test/resources/` has the small songs for the tag tests, which `TagEditingTest` uses too. The tests in
+`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, `CrossfadeSinkTest` plays short tones and measures what would be heard, `TagEditingTest` edits songs that it puts into the phone's library, and `ScreensTest` draws
 screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is. Its `pages_…` and `sheets_canBeUsedByAll_…` tests go through every page and sheet with
 Google's accessibility checks, as far as one screenful shows. A new page or sheet needs a line in `pages` or `sheets` there.
 
@@ -62,6 +62,7 @@ Google's accessibility checks, as far as one screenful shows. A new page or shee
 | `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, and what `ShellLayout` shows. **The only place screens are wired to the player, user data and navigator.** |
 | `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
 | `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
+| `EditTags.kt` | The edit form for a song or album: its state, picking a cover, Android's question, and the offer to restore a song. |
 | `navigation/Navigator.kt` | `Route`, `BrowseKind`, `Tab`, `Navigator`, `playerRouteFor`. |
 | `navigation/NavigatorState.kt` | Saving and restoring the tabs and their pages. |
 | `media/MediaAccess.kt` | Permission rules per Android version, and asking for them. |
@@ -71,6 +72,9 @@ Google's accessibility checks, as far as one screenful shows. A new page or shee
 | `media/LyricsLoader.kt`, `Tags.kt` | Reading lyrics (and `rememberLyrics`); lyrics and ReplayGain in a file's tags. |
 | `media/LocalMediaLibrary.kt` | Scanning, and following changes. |
 | `media/ArtworkLoader.kt` | Cover art, video frames, and the color of a cover (`rememberArtwork`, `rememberBackdrop`). |
+| `media/tags/TagEdit.kt`, `Mp3Tags.kt`, `FlacTags.kt`, `Mp4Tags.kt` | Writing tags and covers into a copy of a song (`writeTags`), and comparing the sound of two files. |
+| `media/tags/TagEditor.kt`, `MediaSongFiles.kt` | Replacing songs safely, with a backup; reading and writing them through MediaStore. |
+| `media/tags/SongEditing.kt` | An edit from start to end, and what has to follow it: library, queue, user data, open pages. |
 | `media/LibraryAccess.kt` | Gets the library ready without the app being open. |
 | `media/ArtworkProvider.kt` | Covers for a car's lists, and who may have them. |
 | `media/ExternalMedia.kt` | Files opened from other apps, and what an assistant asked to play. |
@@ -100,6 +104,7 @@ Google's accessibility checks, as far as one screenful shows. A new page or shee
 | `ui/components/CoverArt.kt`, `MusifyLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
 | `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport; the mini player, bottom bar, side bar and `ShellLayout` around the pages; headers. |
 | `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
+| `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `LabeledField.kt` | The edit form; what is in its fields, what changed and what is wrong; a text field with a label and an error. |
 | `ui/components/ScreenReader.kt` | `rememberScreenReader`: whether TalkBack is on. A test can say so with `LocalScreenReader`. |
 | `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
 | `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |
@@ -186,6 +191,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. |
 | Add a setting | `settings/Settings.kt` (field and key), then a row in `SettingsScreen.kt`. |
 | Add an action to the `…` menus | `ItemActions` in `ui/components/Sheets.kt`, wired in `MusifySheets.kt`. |
+| Edit another kind of tag or file | `TagEdit` and the writers in `media/tags/`, with a test in `TagWritingTest`; the fields: `TagForm.kt`; the types that show "Edit": `EDITABLE_TYPES` in `EditTags.kt`. |
 | Change search matching | `MediaIndex.search()`; playlists are added in `LocalMusicRepository.search()`. |
 | Change content in previews | `data/PreviewData.kt`. |
 | Change colors, fonts, spacing, radii | `ui/theme/Color.kt`, `Type.kt`, `Theme.kt`. Mirror token changes in the design canvas. |

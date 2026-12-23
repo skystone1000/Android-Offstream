@@ -56,6 +56,7 @@ import com.example.musify.media.mediaAccess
 import com.example.musify.media.rememberGrantedMedia
 import com.example.musify.media.rememberLyrics
 import com.example.musify.media.rememberMediaRequest
+import com.example.musify.media.tags.SongEditing
 import com.example.musify.media.toTrack
 import com.example.musify.media.withDetails
 import com.example.musify.navigation.Navigator
@@ -129,6 +130,7 @@ fun MusifyApp(container: AppContainer, opened: OpenRequest? = null, onOpenedClos
     MusifyShell(
         repository = repository,
         library = container.library,
+        editing = container.editing,
         user = user,
         userData = container.userData,
         settings = settings,
@@ -156,6 +158,7 @@ private fun Splash() = Box(Modifier.fillMaxSize().background(MusifyColors.Backgr
 private fun MusifyShell(
     repository: MusicRepository,
     library: LocalMediaLibrary,
+    editing: SongEditing,
     user: UserData,
     userData: UserDataRepository,
     settings: Settings,
@@ -174,13 +177,14 @@ private fun MusifyShell(
     val position = playerViewModel.positionMs.collectAsStateWithLifecycle()
     val positionMs = remember(position) { { position.value } }
     val inPip = rememberIsInPipMode()
-    var sheet by remember { mutableStateOf<AppSheet?>(null) }
+    var sheet by rememberSaveable(stateSaver = AppSheetSaver) { mutableStateOf<AppSheet?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val showMessage: (String) -> Unit = { text ->
         snackbar.currentSnackbarData?.dismiss()
         scope.launch { snackbar.showSnackbar(text) }
     }
+    LaunchedEffect(editing) { editing.messages.collect(showMessage) }
     LaunchedEffect(player.lastError) {
         player.lastError?.let {
             playerViewModel.consumeError()
@@ -204,6 +208,8 @@ private fun MusifyShell(
     val openCollection: (String) -> Unit = { navigator.push(Route.Collection(it)) }
     val openArtist: (String) -> Unit = { navigator.push(Route.Artist(it)) }
     val trackOptions: (Track) -> Unit = { sheet = AppSheet.TrackOptions(it) }
+    // The page of an album or artist that is gone. If it only has a new name, its new page opens instead.
+    fun closeOr(new: Route?) { if (new != null) navigator.replace(new) else navigator.pop() }
     val openSettings = { navigator.push(Route.Settings) }
     val openVideos = { navigator.select(Tab.Videos) }
     val videoOptions: (Video) -> Unit = { sheet = AppSheet.TrackOptions(it.asTrack()) }
@@ -358,7 +364,7 @@ private fun MusifyShell(
                     page<Route.Collection> { key ->
                         val collection = repository.collection(key.id)
                         if (collection == null) {
-                            LaunchedEffect(key) { navigator.pop() }
+                            LaunchedEffect(key) { closeOr(editing.moves.value[key.id]?.let(Route::Collection)) }
                         } else {
                             CollectionScreen(
                                 collection, repository, player,
@@ -380,7 +386,7 @@ private fun MusifyShell(
                     page<Route.Artist> { key ->
                         val artist = repository.artist(key.id)
                         if (artist == null) {
-                            LaunchedEffect(key) { navigator.pop() }
+                            LaunchedEffect(key) { closeOr(editing.moves.value[key.id]?.let(Route::Artist)) }
                         } else {
                             ArtistScreen(
                                 artist, repository, player,
@@ -471,7 +477,8 @@ private fun MusifyShell(
         }
     }
 
-    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, resumePosition, showMessage)
+    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, editing, resumePosition, showMessage)
+    RestoreEdits(editing, editing.damaged.collectAsStateWithLifecycle().value)
 }
 
 /** A screen between the bars, unlike the players, which cover them. */

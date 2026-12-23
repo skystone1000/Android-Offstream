@@ -6,10 +6,11 @@ scope: Every feature, screen and control that is missing from the app today. Che
 
 # Musify backlog
 
-B-21 is planned in [plan_6_crossfade-and-tag-editing](plans/plan_6_crossfade-and-tag-editing.md), which also built B-18. The other rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
+These rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
 B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58),
-[plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60) and
-[plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) (B-23, B-24, B-26 and the screen tests of B-28) finished is gone from this list and described in [FEATURES.md](FEATURES.md).
+[plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60),
+[plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) (B-23, B-24, B-26 and the screen tests of B-28) and
+[plan_6_crossfade-and-tag-editing](plans/plan_6_crossfade-and-tag-editing.md) (B-18 and B-21) finished is gone from this list and described in [FEATURES.md](FEATURES.md).
 
 **Keeping it current:** when a row is built, delete it here and describe the feature in [FEATURES.md](FEATURES.md).
 When you draw a control that does nothing yet, add a row. Ids are never reused.
@@ -43,7 +44,6 @@ These need an online music source.
 | Id | Feature | Today |
 |---|---|---|
 | B-12 | **Connect to a device / cast**: mini player, Now Playing, Video, and the Devices row in Profile | All removed. Bluetooth and wired output work through Android itself. Casting needs a cast library and network access. |
-| B-21 | **Edit a song's tags** (title, artist, cover) | None |
 
 ### Project and release
 

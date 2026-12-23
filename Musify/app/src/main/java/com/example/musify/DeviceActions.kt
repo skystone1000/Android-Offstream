@@ -65,7 +65,7 @@ fun rememberDeviceActions(onDeleted: (id: String, title: String) -> Unit, onMess
 }
 
 /** False for the demo pair, which lives inside the app, and for files that belong to another app. */
-private fun isOnPhone(track: Track) = !DemoMedia.isDemo(track.id) && !isExternalId(track.id)
+internal fun isOnPhone(track: Track) = !DemoMedia.isDemo(track.id) && !isExternalId(track.id)
 
 private fun Context.share(track: Track, onMessage: (String) -> Unit) {
     val uri = Uri.parse(track.uri)

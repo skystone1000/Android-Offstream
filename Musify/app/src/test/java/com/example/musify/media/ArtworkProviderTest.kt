@@ -10,11 +10,11 @@ import org.junit.Test
 class ArtworkProviderTest {
     @Test fun aSongAVideoAndTheDemo_roundTrip() {
         val demos = listOf(DemoMedia.audio(APP).uri!!, DemoMedia.video(APP).uri!!)
-        (listOf("$AUDIO_BASE/12", "$VIDEO_BASE/7") + demos).forEach { assertEquals(it, mediaUriOf(artworkPath(it, APP)!!, APP)) }
+        (listOf("$AUDIO_BASE/12", "$VIDEO_BASE/7", "$AUDIO_BASE/12#1700") + demos).forEach { assertEquals(it, mediaUriOf(artworkPath(it, APP)!!, APP)) }
     }
 
     @Test fun anythingElse_isNoArtwork() {
-        listOf("", "audio", "audio/", "audio/abc", "audio/1/2", "../databases", "images/1", "audio/../video/1", "demo/x").forEach { assertNull(it, mediaUriOf(it, APP)) }
+        listOf("", "audio", "audio/", "audio/abc", "audio/1/2", "audio/1-", "audio/1-x", "../databases", "images/1", "audio/../video/1", "demo/x").forEach { assertNull(it, mediaUriOf(it, APP)) }
         listOf("", "content://some.app/file/1", "file:///sdcard/a.mp3", "android.resource://$APP/1").forEach { assertNull(it, artworkPath(it, APP)) }
     }
 

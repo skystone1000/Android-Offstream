@@ -65,24 +65,28 @@ fun PlaylistNameDialog(title: String, confirmLabel: String, initialName: String,
     }
 }
 
-/** Asks before something is deleted, and says what happens to the rest. */
+/** Asks before something is deleted, and says what happens to the rest. With another [variant] and [cancelLabel], any question. */
 @Composable
-fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    DialogCard(title, confirmLabel, ButtonVariant.Secondary, { onDismiss(); onConfirm() }, onDismiss) {
+fun ConfirmDialog(
+    title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
+    variant: ButtonVariant = ButtonVariant.Secondary, cancelLabel: String = "Cancel",
+) {
+    DialogCard(title, confirmLabel, variant, { onDismiss(); onConfirm() }, onDismiss, cancelLabel) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 private fun DialogCard(
-    title: String, confirmLabel: String, variant: ButtonVariant, onConfirm: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit,
+    title: String, confirmLabel: String, variant: ButtonVariant, onConfirm: () -> Unit, onDismiss: () -> Unit, cancelLabel: String = "Cancel",
+    content: @Composable () -> Unit,
 ) = Dialog(onDismissRequest = onDismiss) {
     Surface(shape = Radii.panel, color = MusifyColors.SurfaceRaised, contentColor = MusifyColors.Text) {
         Column(Modifier.padding(20.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 14.dp).semantics { heading() })
             content()
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                MusifyTextButton("Cancel", onDismiss, Modifier.padding(end = 12.dp), color = MusifyColors.TextMuted)
+                MusifyTextButton(cancelLabel, onDismiss, Modifier.padding(end = 12.dp), color = MusifyColors.TextMuted)
                 MusifyButton(confirmLabel, onConfirm, variant = variant)
             }
         }

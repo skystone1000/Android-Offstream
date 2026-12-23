@@ -1,5 +1,6 @@
 package com.example.musify.widget
 
+import com.example.musify.data.model.Track
 import com.example.musify.playback.startingOverIfFinished
 import com.example.musify.playback.toRestorable
 import com.example.musify.userdata.StoredItem
@@ -16,11 +17,12 @@ enum class WidgetButton { Pause, Previous, Next }
 
 /**
  * [current] is the player's item, or null while the player isn't running. Then the widget shows where [stored], the
- * last queue, would go on. Null means that nothing was played yet.
+ * last queue, would go on. What [inLibrary] knows of the item is newer than what was saved with it. Null means that nothing was played yet.
  */
-fun widgetState(current: StoredItem?, isPlaying: Boolean, stored: StoredSession?): WidgetState? {
+fun widgetState(current: StoredItem?, isPlaying: Boolean, stored: StoredSession?, inLibrary: (String) -> Track? = { null }): WidgetState? {
     val item = current ?: stored?.run { items.getOrNull(index) ?: items.lastOrNull() } ?: return null
-    return WidgetState(item.id, item.title, item.artist, item.uri, isPlaying = current != null && isPlaying, canSkip = current != null)
+    val track = inLibrary(item.id)
+    return WidgetState(item.id, track?.title ?: item.title, track?.artistNames ?: item.artist, track?.artworkUri ?: item.uri, isPlaying = current != null && isPlaying, canSkip = current != null)
 }
 
 /** The height the tall layout needs: an 80 dp cover, 48 dp buttons, and the space around them. */

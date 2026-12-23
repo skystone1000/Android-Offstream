@@ -19,7 +19,8 @@ fun row(
     folder: String = "Music/",
     uri: String? = null,
     genre: String? = null,
-) = AudioRow(id, title, displayName, artist, artistId, album, albumId, durationMs, rawTrack, year, dateAddedSec, 1_000_000, "audio/mpeg", folder, uri, genre)
+    modifiedSec: Long = 0,
+) = AudioRow(id, title, displayName, artist, artistId, album, albumId, durationMs, rawTrack, year, dateAddedSec, 1_000_000, "audio/mpeg", folder, uri, genre, modifiedSec)
 
 /** A [VideoRow] with sensible defaults, for tests. */
 fun videoRow(

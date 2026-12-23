@@ -19,6 +19,9 @@ object MusifyColors {
     val Accent = Color(0xFFFF7A3D)
     val OnAccent = Color(0xFF1A0B03)
 
+    /** Always together with an icon and a text. */
+    val Error = Color(0xFFFF9AA5)
+
     // Cover and category palette.
     val Ember = Color(0xFFE2543B)
     val Cobalt = Color(0xFF3D6BFF)

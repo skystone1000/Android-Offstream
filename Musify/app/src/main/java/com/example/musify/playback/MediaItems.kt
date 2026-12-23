@@ -17,7 +17,7 @@ import com.example.musify.userdata.StoredSession
 
 fun Track.toStoredItem() = StoredItem(id, uri, title, artistNames, isVideo)
 
-fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle, collectionId, trackNumber).buildUpon()
+fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle, collectionId, trackNumber, artworkUri ?: uri).buildUpon()
     .setSubtitleConfigurations(
         subtitles.mapIndexed { i, file ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(file.uri)).setId(file.uri).setMimeType(file.mimeType).setLanguage(file.language).setLabel(file.label)
@@ -31,10 +31,10 @@ fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle, coll
 private const val ALBUM_ID = "albumId"
 
 /**
- * The item's own uri is also its artwork uri: [ArtworkBitmapLoader] reads the cover or a frame from the file.
+ * [ArtworkBitmapLoader] reads the cover or a frame from the file, so its artwork uri is the item's own, if need be with the time of the last change.
  * The album and the track number tell [CrossfadeSink] which songs belong together.
  */
-fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackNumber: Int? = null): MediaItem = MediaItem.Builder()
+fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackNumber: Int? = null, artworkUri: String = uri): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(uri)
     .setMediaMetadata(
@@ -44,7 +44,7 @@ fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackN
             .setAlbumTitle(albumTitle.ifEmpty { null })
             .setTrackNumber(trackNumber)
             .setExtras(Bundle().apply { putString(ALBUM_ID, albumId) })
-            .setArtworkUri(Uri.parse(uri))
+            .setArtworkUri(Uri.parse(artworkUri))
             .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsBrowsable(false)
             .setIsPlayable(true)
@@ -54,7 +54,7 @@ fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackN
 
 /** The same item for others to show, with a cover they can read. Not for playing. */
 fun MediaItem.forDisplay(packageName: String): MediaItem = buildUpon()
-    .setMediaMetadata(mediaMetadata.buildUpon().setArtworkUri(sharedArtwork(toStoredItem().uri, packageName)).build())
+    .setMediaMetadata(mediaMetadata.buildUpon().setArtworkUri(sharedArtwork((mediaMetadata.artworkUri ?: localConfiguration?.uri).toString(), packageName)).build())
     .build()
 
 private fun sharedArtwork(uri: String, packageName: String): Uri? =
@@ -84,7 +84,8 @@ fun List<StoredItem>.toMediaItems(resolve: (String) -> Track?): List<MediaItem> 
 
 fun MediaItem.toStoredItem() = StoredItem(
     id = mediaId,
-    uri = (localConfiguration?.uri ?: mediaMetadata.artworkUri)?.toString().orEmpty(),
+    // The player's own uri doesn't reach the UI, but the one of the artwork does.
+    uri = (localConfiguration?.uri ?: mediaMetadata.artworkUri?.buildUpon()?.fragment(null)?.build())?.toString().orEmpty(),
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
     isVideo = mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,

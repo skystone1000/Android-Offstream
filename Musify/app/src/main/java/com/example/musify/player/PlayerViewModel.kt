@@ -476,7 +476,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         queue = resolveQueue(mediaItems.map { it.toStoredItem() }) { index?.track(it) }
     }
 
-    /** The service does it, because it also levels the volume. */
+    /** The service does it, because it also ends mute when a song starts. */
     fun setMuted(muted: Boolean) = withPlayer { it.sendCustomCommand(MusifyCommands.MUTE, bundleOf(MusifyCommands.MUTED to muted)) }
 
     private fun readExtras(extras: Bundle) = _state.update {

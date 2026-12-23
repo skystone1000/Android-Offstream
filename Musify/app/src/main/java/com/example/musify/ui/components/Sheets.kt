@@ -71,10 +71,10 @@ import kotlinx.coroutines.launch
 /** Closes the sheet with its animation, then runs what the user picked. */
 typealias CloseSheet = (then: () -> Unit) -> Unit
 
-/** MusifySheet: a bottom sheet in the app's colors. [content] gets a function that closes it before acting. */
+/** MusifySheet: a bottom sheet in the app's colors. [content] gets a function that closes it before acting. [header] stays when it scrolls. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusifySheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(CloseSheet) -> Unit) {
+fun MusifySheet(onDismiss: () -> Unit, header: @Composable () -> Unit = {}, content: @Composable ColumnScope.(CloseSheet) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val close: CloseSheet = { then ->
@@ -91,6 +91,7 @@ fun MusifySheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(CloseSh
         contentColor = MusifyColors.Text,
         dragHandle = { BottomSheetDefaults.DragHandle(Modifier.padding(horizontal = 8.dp), color = MusifyColors.Outline) },
     ) {
+        header()
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) { content(close) }
     }
 }
@@ -147,6 +148,7 @@ data class ItemActions(
     val onDeletePlaylist: (() -> Unit)? = null,
     val onShare: (() -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
+    val onEdit: (() -> Unit)? = null,
 )
 
 @Composable
@@ -175,6 +177,7 @@ private fun ItemActionRows(actions: ItemActions, close: CloseSheet) {
     actions.onRemoveFromPlaylist?.let { SheetAction(Icons.Rounded.Close, "Remove from this playlist", { close(it) }) }
     actions.onGoToAlbum?.let { SheetAction(Icons.Rounded.Album, "Go to album", { close(it) }) }
     actions.onGoToArtist?.let { SheetAction(Icons.Rounded.PersonOutline, "Go to artist", { close(it) }) }
+    actions.onEdit?.let { SheetAction(Icons.Rounded.Edit, "Edit", { close(it) }) }
     actions.onRename?.let { SheetAction(Icons.Rounded.Edit, "Rename", { close(it) }) }
     actions.onDeletePlaylist?.let { SheetAction(Icons.Rounded.DeleteOutline, "Delete playlist", { close(it) }) }
     actions.onShare?.let { SheetAction(Icons.Rounded.IosShare, "Share", { close(it) }) }
@@ -232,6 +235,7 @@ fun PlayerSheet(
     actions.onAddToPlaylist?.let { SheetAction(Icons.Rounded.Add, "Add to playlist", { close(it) }) }
     actions.onGoToAlbum?.let { SheetAction(Icons.Rounded.Album, "Go to album", { close(it) }) }
     actions.onGoToArtist?.let { SheetAction(Icons.Rounded.PersonOutline, "Go to artist", { close(it) }) }
+    actions.onEdit?.let { SheetAction(Icons.Rounded.Edit, "Edit", { close(it) }) }
     actions.onShare?.let { SheetAction(Icons.Rounded.IosShare, "Share", { close(it) }) }
 }
 

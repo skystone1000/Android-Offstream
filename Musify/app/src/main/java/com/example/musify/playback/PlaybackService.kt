@@ -120,6 +120,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         sendAudioSession(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
         followWidget()
+        followEdits()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
@@ -349,6 +350,37 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** First the file of an edited song changes, and a moment later its tags in the library. */
+    private fun followEdits() {
+        lifecycleScope.launch { container.editing.rewritten.collect(::readAgain) }
+        lifecycleScope.launch {
+            container.editing.retagged.collect { tracks ->
+                val edited = tracks.associateBy { it.id }
+                // The uri stays the same, so the player only takes over the new names and plays on.
+                for (i in 0 until player.mediaItemCount) edited[player.getMediaItemAt(i).mediaId]?.let { player.replaceMediaItem(i, it.toMediaItem()) }
+                val context = player.playlistMetadata.toPlayContext()
+                val id = container.editing.moves.value[context.id] ?: return@collect
+                val title = container.library.index.value?.let { it.collection(id)?.title ?: it.artist(id)?.name }
+                player.playlistMetadata = context.copy(id = id, title = title ?: context.title).toMetadata()
+            }
+        }
+    }
+
+    /** What the player has loaded of this song is from the old file, where everything was in another place. */
+    private fun readAgain(id: String) {
+        val now = player.currentMediaItemIndex
+        val next = player.nextMediaItemIndex
+        if (player.currentMediaItem?.mediaId == id) {
+            // As a new item next to the old one, because the player keeps what it has of an item that is only replaced.
+            player.addMediaItem(now + 1, checkNotNull(player.currentMediaItem))
+            player.seekTo(now + 1, player.currentPosition)
+            player.removeMediaItem(now)
+        } else if (next != C.INDEX_UNSET && player.getMediaItemAt(next).mediaId == id) {
+            // It may be loaded already, for a change without a gap. A jump drops that, and this one is too short to hear.
+            player.seekTo((player.currentPosition - SHORT_JUMP_MS).coerceAtLeast(0))
+        }
+    }
+
     /** What decodes and plays. Only the end is Musify's own: it fades songs into each other and levels their volume. */
     private fun renderers() = object : DefaultRenderersFactory(this) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? {
@@ -505,6 +537,7 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val TICK_SECONDS = 5
+        const val SHORT_JUMP_MS = 20L
         const val SAVE_SESSION_SECONDS = 30
     }
 }

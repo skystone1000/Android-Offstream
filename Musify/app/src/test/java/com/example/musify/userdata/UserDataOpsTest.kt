@@ -134,4 +134,13 @@ class UserDataOpsTest {
     }
 
     @Test fun forget_dropsItsSubtitles() = assertEquals(UserData(), UserData().addSubtitle("v1", subtitle(1)).forget("v1"))
+
+    /** Android gives an album or artist a new id when its name changes. */
+    @Test fun moved_keepsThePlace() {
+        val user = UserData(savedIds = listOf("al1", "p5", "al2"), recentCollectionIds = listOf("al2", "al1"))
+        assertEquals(listOf("al9", "p5", "al2"), user.moved("al1", "al9").savedIds)
+        assertEquals("it was already saved: once, at the newer place", listOf("al2", "p5"), user.moved("al1", "al2").savedIds)
+        assertEquals(listOf("al2"), user.moved("al1", "al2").recentCollectionIds)
+        assertEquals("what wasn't saved isn't now", user, user.moved("al7", "al8"))
+    }
 }

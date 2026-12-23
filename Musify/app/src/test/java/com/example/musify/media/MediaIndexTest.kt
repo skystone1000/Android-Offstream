@@ -38,6 +38,17 @@ class MediaIndexTest {
         assertEquals("a queue item keeps them", listOf("content://s"), i.track("v1")!!.subtitles.map { it.uri })
     }
 
+    /** So that nothing that keeps covers by their uri goes on showing the old one. */
+    @Test fun aChangedFile_hasANewArtworkUri() {
+        val i = index(row(id = 1, modifiedSec = 1_700))
+        assertEquals("$AUDIO_BASE/1", i.track("t1")!!.uri)
+        assertEquals("$AUDIO_BASE/1#1700", i.track("t1")!!.artworkUri)
+        assertEquals(listOf("$AUDIO_BASE/1#1700"), listOf(i.albums, i.folders).flatten().map { it.artworkUri }.distinct())
+        assertEquals("$AUDIO_BASE/1#1700", i.artists.single().artworkUri)
+    }
+
+    @Test fun genre_staysAsTheFileHasIt() = assertEquals("rock; Blues", index(row(genre = "rock; Blues")).tracks.single().genre)
+
     @Test fun nullAlbum_fallsBack() = assertEquals("Unknown album", index(row(album = null)).albums.single().title)
 
     @Test fun blankTitle_usesDisplayNameWithoutExtension() =

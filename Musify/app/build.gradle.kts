@@ -32,6 +32,7 @@ android {
         compose = true
         buildConfig = true
     }
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources") // The small songs that both kinds of tests edit.
     testOptions { unitTests.isReturnDefaultValues = true } // Lets tests run code that writes to the log.
 }
 

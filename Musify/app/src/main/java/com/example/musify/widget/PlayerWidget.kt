@@ -80,7 +80,7 @@ class PlayerWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, PlayerWidget::class.java))
             if (ids.isEmpty()) return@withLock
             val playing = container.nowPlaying.value
-            val state = widgetState(playing?.item, playing?.isPlaying == true, if (playing == null) container.lastSession() else null)
+            val state = widgetState(playing?.item, playing?.isPlaying == true, if (playing == null) container.lastSession() else null) { container.library.index.value?.track(it) }
             if (state == null) {
                 manager.updateAppWidget(ids, emptyViews(context))
                 return@withLock
