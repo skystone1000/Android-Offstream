@@ -1,21 +1,11 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Rules for R8, on top of proguard-android-optimize.txt and the ones that the libraries bring along (Compose, Media3,
+# DataStore, coroutines, kotlinx-serialization). Nothing in Offstream is looked up by its class name, so it needs no -keep.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# R8 already keeps what crash reports need, and puts the id of the build's mapping.txt into every line of them (r8-map-id-…).
+# A -renamesourcefileattribute rule would erase that id.
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Debug messages name songs and files, so release builds don't write them. Warnings and errors stay.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

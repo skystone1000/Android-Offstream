@@ -99,6 +99,7 @@ Read these in order to go from an overview to the details:
 | [docs/CODEBASE.md](docs/CODEBASE.md) | What every folder and file is responsible for, entry points, build commands, conventions, and where to make common changes. |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every user-facing feature, end to end, with the files that implement it. |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Everything still missing. |
+| [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) | How to sign, test, build and publish a release. |
 | [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`): what was decided, why, and the steps. The [roadmap](#roadmap) says what each of them brought. |
 | [docs/audits/](docs/audits/) | Numbered audits (`audit_<N>_<feature-slug>.md`). None yet. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, coding guidelines, and how to open a pull request. |

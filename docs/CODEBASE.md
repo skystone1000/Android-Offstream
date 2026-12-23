@@ -1,6 +1,6 @@
 ---
 title: Offstream codebase guide
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 scope: Repository layout, what each folder and file is responsible for, entry points, build and run commands, conventions, and where to make common changes.
 ---
 
@@ -18,6 +18,7 @@ Android-Offstream/                     repository root
 │   ├── CODEBASE.md                    this file
 │   ├── FEATURES.md                    user-facing features, end to end
 │   ├── BACKLOG.md                     what is still missing
+│   ├── RELEASE-CHECKLIST.md           how to sign, test, build and publish a release
 │   ├── plans/                         plan_<N>_<feature-slug>.md
 │   ├── audits/                        audit_<N>_<feature-slug>.md (none yet)
 │   └── screenshots/                   current app screenshots used by README
@@ -28,13 +29,14 @@ Android-Offstream/                     repository root
     ├── gradle/libs.versions.toml      version catalog: every library and plugin version
     ├── gradle/wrapper/                Gradle 9.5.0 wrapper
     ├── gradlew, gradlew.bat
+    ├── keystore.properties.template   copy to keystore.properties (not in git) to sign release builds
     ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the bundled demo song and video;
     │                                  make-test-media.sh: songs and videos for testing, into tools/out (not in git)
     │                                  make-test-tones.sh: the small sounds the tests use (in git)
     │                                  screens.sh: compares the pictures of all screens, or makes new ones
     └── app/
-        ├── build.gradle.kts           namespace/appId com.skystone1000.offstream, SDK levels, Compose, dependencies
-        ├── proguard-rules.pro         template only (no custom rules)
+        ├── build.gradle.kts           namespace/appId com.skystone1000.offstream, SDK levels, Compose, release signing, dependencies
+        ├── proguard-rules.pro         R8 rules: release builds write no debug messages
         └── src/main/
             ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, widget, play button receiver
             ├── res/
@@ -144,7 +146,7 @@ Run these from `Offstream/`. You need JDK 17 (the foojay resolver can download i
 | Pictures of all screens | `tools/screens.sh check` compares them on the running emulator and puts what differs in `tools/out/screens/`. After an intended change, `tools/screens.sh record` makes new ones; look at them before committing. |
 | Lint | `./gradlew :app:lintDebug`, with reports in `app/build/reports/lint-results-debug.*` |
 | Check dependency resolution | `./gradlew :app:dependencies` |
-| Release build (R8 + resource shrinking) | `./gradlew :app:assembleRelease`, which writes `app/build/outputs/apk/release/app-release-unsigned.apk` (there is no signing config) |
+| Release build (R8 + resource shrinking) | `./gradlew :app:assembleRelease`, which writes `app/build/outputs/apk/release/app-release.apk`, or `app-release-unsigned.apk` without `keystore.properties`. Follow [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md) for a release. |
 
 Lint reports 0 errors. Its warnings are mostly false "typo" hits in `font_certs.xml` and newer library versions.
 

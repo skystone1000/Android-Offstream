@@ -1,6 +1,6 @@
 ---
 title: Offstream architecture
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 scope: System design of the Offstream Android app (Offstream/app): layers, components, data and control flow, dependencies, and the reasons behind key decisions.
 ---
 
@@ -236,7 +236,7 @@ At runtime:
 - **Foreground service** permissions of type `mediaPlayback`, and a wake lock.
 - **Google Fonts provider** downloads Space Grotesk and Inter. Without Google Play services, text uses the system font.
 - **The system's equalizer**, share sheet and delete confirmation (Android 11+).
-- No internet permission.
+- No internet permission. The manifest also removes `ACCESS_NETWORK_STATE`, which Media3 brings along for streaming. Media3 then takes the kind of network as unknown, which doesn't matter for files.
 
 ## 5. Key design decisions
 

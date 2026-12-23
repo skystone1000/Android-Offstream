@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// The key for release builds, from a file that isn't in git. Without the file they are built unsigned: docs/RELEASE-CHECKLIST.md §2.
+val keystore = providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull
+    ?.let { text -> Properties().apply { load(text.reader()) } }
+
+fun Properties.required(name: String): String =
+    getProperty(name)?.takeIf { it.isNotBlank() } ?: error("$name is missing in keystore.properties")
 
 android {
     namespace = "com.skystone1000.offstream"
@@ -17,8 +26,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = rootProject.file(keystore.required("storeFile"))
+            storePassword = keystore.required("storePassword")
+            keyAlias = keystore.required("keyAlias")
+            keyPassword = keystore.required("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -1,6 +1,6 @@
 ---
 title: Offstream backlog
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 scope: Every feature, screen and control that is missing from the app today. Checked against the code on 2026-12-23.
 ---
 
@@ -50,7 +50,8 @@ These need an online music source.
 | Id | Item | Today |
 |---|---|---|
 | B-27 | **Automatic checks on GitHub** (build, lint, tests) | None |
-| B-29 | **Signed release build** and baseline profile | The release APK is unsigned |
+| B-29 | **Signed release build** and baseline profile | The build signs with the key in `keystore.properties`, but the key isn't made yet: [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md#2-signing-key-set-up-once). There is no baseline profile of our own. It needs new libraries, and a real phone to measure whether it helps. |
+| B-65 | **Google Play listing**: privacy policy, icon, feature graphic, screenshots, texts, and a video of the background playback | None. What Google wants is in [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md#6-google-play). |
 | B-64 | **Check the name before publishing in a store** | Not done. A company in Los Angeles is called [Offstream](plans/plan_8_rename-to-offstream.md#the-name-has-a-known-conflict) too. Search the trademark registers of India, the US and the EU. |
 | B-30 | **License for the repository** | None, so others can't legally reuse the code |
 | B-61 | **Check Android Auto for real**, in a car or with Google's desktop simulator | Only an automated test reads the lists. The look, voice search and covers in a car are unchecked. So are long lists in a car that asks for all of one at once: Media3 cuts them at 262 KB. Cars with their own Android system get no covers, because `ArtworkProvider` doesn't know them. |
