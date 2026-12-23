@@ -13,6 +13,8 @@ Android-Offstream/                     repository root
 ├── README.md                          project overview and quick start
 ├── CONTRIBUTING.md                    how to contribute
 ├── CLAUDE.md                          standing instructions for Claude sessions
+├── Assets/play-store/                 the Google Play listing, numbered in upload order: icon, feature graphic, screenshots, all Console
+│                                      texts and answers, and the privacy policy. Its README has the measured sizes
 ├── docs/
 │   ├── ARCHITECTURE.md                system design and decisions
 │   ├── CODEBASE.md                    this file
@@ -209,6 +211,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Change colors taken from covers | `ui/theme/ArtColor.kt`. |
 | Change what happens when leaving a video | `VideoPolicies.kt` and `rememberVideoPlayback` in `VideoPlayerScreen.kt`. |
 | Change the demo song or video | `Offstream/tools/`, then `data/DemoMedia.kt` if the length changes. |
-| Change the launcher icon | `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/`. |
+| Change the launcher icon | `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/`. The icon and the feature graphic in `Assets/play-store/` show it too. |
+| Read, store or pass on something new about the user | Also change `Assets/play-store/05-listing-text/PRIVACY-POLICY.md`, and the Data safety answers in `PLAY-CONSOLE-TEXT.md` next to it. Don't move or rename the policy: Google Play links to its page on GitHub. |
 | Add a dependency | `Offstream/gradle/libs.versions.toml`, then `app/build.gradle.kts`. |
 | Write a plan or audit | `docs/plans/plan_<N>_<slug>.md` or `docs/audits/audit_<N>_<slug>.md` (see `CLAUDE.md` for numbering). |

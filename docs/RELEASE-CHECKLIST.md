@@ -190,24 +190,31 @@ Rules checked on 2026-12-24. Google changes them often, so follow the Console wh
 - [ ] **Your account.** A personal developer account made after November 13, 2023 first needs a [closed test](https://support.google.com/googleplay/android-developer/answer/14151465) with at least 12 testers for 14 days in a row.
 
 ### Declarations (Monitor and improve → App content)
-- [ ] **[Foreground service](https://support.google.com/googleplay/android-developer/answer/13392821):** type "media playback". Describe that music goes on with the app closed, and that it stops if the service is interrupted. **A link to a video is required.** It has to show a user starting the playback.
+The answer to every question is written out in [PLAY-CONSOLE-TEXT.md](../Assets/play-store/05-listing-text/PLAY-CONSOLE-TEXT.md). Tick a line here once it is in the Console.
+
+- [ ] **[Foreground service](https://support.google.com/googleplay/android-developer/answer/13392821):** type "media playback", with the uses "Media playback" and "Show Picture in Picture". **A link to a video is required,** and it isn't recorded yet. It has to show a user starting the playback and the small window: [shot list](../Assets/play-store/05-listing-text/PLAY-CONSOLE-TEXT.md#5-shot-list-for-the-required-video).
 - [ ] **[Photo and video permissions](https://support.google.com/googleplay/android-developer/answer/14115180):** `READ_MEDIA_VIDEO` is only for apps whose main purpose needs access to all videos. Offstream lists and plays every video on the phone, which a photo picker can't do. Google names galleries as an example, but not video players, so **it could be refused**.
 - [ ] **Data safety:** nothing is collected or shared.
-- [ ] **Privacy policy:** a public web address is required. The policy has to name you and a contact address. **Not written yet.**
+- [ ] **Privacy policy:** [written](../Assets/play-store/05-listing-text/PRIVACY-POLICY.md) and checked against the code. It has the publisher and the contact address. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file. Still open: **a link or the text inside the app, which Google [requires too](https://support.google.com/googleplay/android-developer/answer/10144311)** ([B-66](BACKLOG.md#project-and-release)). When the app starts to read, store or pass on something new, change the policy.
 - [ ] **Content rating, target audience, ads (none), app access (no login)**, and "no" for government, financial and health.
 
 ### Android Auto
 - [ ] The manifest declares Android Auto, so Google also [reviews Offstream as a car app](https://developer.android.com/training/cars/distribute). There is no such review for internal testing. In a closed test you are only told about problems, but **in an open test or in production they get the release rejected**. Check it in a car or with Google's desktop simulator before that ([B-61](BACKLOG.md#project-and-release)), or leave Android Auto out of the first release by removing the `com.google.android.gms.car.application` entry from the manifest.
 
-### Store listing: not made yet
+### Store listing
+
+The files are in [`Assets/play-store/`](../Assets/play-store/README.md), in the order to upload them, with their measured sizes and lengths. Not uploaded yet.
+
+- [ ] Upload the pictures and paste the texts.
+- [ ] When a screen in the pictures has changed since, make new ones.
 
 | What | Google wants |
 |---|---|
 | App name, short and full description | At most 30, 80 and 4000 characters |
 | App icon | 512 × 512, 32-bit PNG, at most 1 MB |
 | Feature graphic | 1024 × 500, JPEG or PNG without transparency |
-| Phone screenshots | 2 to 8, between 16:9 and 9:16, 320 to 3840 pixels a side. **The pictures in `docs/screenshots/` are too tall** (540 × 1200). |
-| Tablet screenshots | Up to 8 each for 7 and 10 inches |
+| Phone screenshots | 2 to 8, 16:9 or 9:16, 320 to 3840 pixels a side, at most 8 MB. Added text takes at most 20% of the picture. **The pictures in `docs/screenshots/` are too tall** (540 × 1200). |
+| Tablet screenshots | 4 to 8 each for 7 and 10 inches, 16:9 or 9:16, 1080 to 7680 pixels a side, without added text |
 | Category, contact email | Music & Audio; the same address as in the policy |
 
 Everything shown has to be original: no real artists, covers or lyrics.
@@ -241,10 +248,10 @@ Everything shown has to be original: no real artists, covers or lyrics.
 | 2 | Smoke test of the APK signed with your key, on a real phone | [§3](#smoke-test) | APK and Play |
 | 3 | Developer verification | [§7](#7-publish) | APK, in some countries |
 | 4 | Trademark search for the name (B-64) | [§6](#before-anything-else) | Play |
-| 5 | Privacy policy with a public address | [§6](#declarations-monitor-and-improve--app-content) | Play |
-| 6 | Icon, feature graphic, screenshots and texts for the listing | [§6](#store-listing-not-made-yet) | Play |
-| 7 | Video of the background playback | [§6](#declarations-monitor-and-improve--app-content) | Play |
-| 8 | Android Auto: check it, or leave it out | [§6](#android-auto) | Play |
+| 5 | Privacy policy inside the app (B-66) | [§6](#declarations-monitor-and-improve--app-content) | Play |
+| 6 | Record the video of the background playback, and paste its link | [§6](#declarations-monitor-and-improve--app-content) | Play |
+| 7 | Android Auto: check it, or leave it out | [§6](#android-auto) | Play |
+| 8 | Upload the listing and answer the declarations. The files and texts are ready. | [§6](#store-listing) | Play |
 
 **Checked on 2026-12-24,** before the first release, with the settings of §1 and a test key:
 
