@@ -42,4 +42,11 @@ class WindowLayoutTest {
         assertEquals(5, columns(1200f, 240f, 2))
         assertEquals(1, columns(764f, 420f, 1))
     }
+
+    @Test fun quickPicks_haveRoomForALongWord() {
+        listOf(320f to 1f, 360f to 1.3f, 411f to 1f, 411f to 1.5f, 673f to 2f).forEach { (width, scale) -> assertEquals("$width at $scale", 2, quickPickColumns(width, scale)) }
+        listOf(320f to 1.15f, 360f to 1.5f, 411f to 1.8f, 411f to 2f).forEach { (width, scale) -> assertEquals("$width at $scale", 1, quickPickColumns(width, scale)) }
+        assertEquals(3, quickPickColumns(1188f, 1f))
+        assertEquals(3, quickPickColumns(1188f, 2f))
+    }
 }

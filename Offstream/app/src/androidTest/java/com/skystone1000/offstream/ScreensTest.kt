@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,6 +48,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -78,6 +80,7 @@ import com.skystone1000.offstream.ui.components.TagField
 import com.skystone1000.offstream.ui.components.TrackRow
 import com.skystone1000.offstream.ui.screens.artist.ArtistScreen
 import com.skystone1000.offstream.ui.screens.collection.CollectionScreen
+import com.skystone1000.offstream.ui.screens.home.HomeScreen
 import com.skystone1000.offstream.ui.screens.library.LibraryScreen
 import com.skystone1000.offstream.ui.screens.onboarding.OnboardingScreen
 import com.skystone1000.offstream.ui.screens.player.LyricsScreen
@@ -340,6 +343,19 @@ class ScreensTest {
             rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
             assertTrue("$label: ${layout[0].lineCount} lines, ${layout[0].size}, ${layout[0].multiParagraph.height}", layout[0].lineCount == 1 && layout[0].size.height + 1 >= layout[0].multiParagraph.height)
         }
+    }
+
+    /** A tile hides its text from tests, because TalkBack reads it as a whole. So this measures the word and the room beside the picture. */
+    @Test fun quickPicks_haveRoomForTheAppsName_withLargeText() {
+        val demo = LocalMusicRepository(PreviewData.index, UserData(playlists = listOf(StoredPlaylist("p1", "Offstream demo", emptyList(), 1)), recentCollectionIds = listOf("p1")))
+        var word = 0
+        show(PHONE, 2f) {
+            HomeScreen(demo, emptyMap(), true, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            word = rememberTextMeasurer().measure("Offstream", MaterialTheme.typography.titleSmall).size.width
+        }
+        val tile = rule.onAllNodes(hasText("Offstream demo")).onFirst().fetchSemanticsNode()
+        val room = tile.size.width - 74 * tile.layoutInfo.density.density
+        assertTrue("$word in $room", word in 1..room.toInt())
     }
 
     @Test fun songRows_dontTouch_withLargeText() {

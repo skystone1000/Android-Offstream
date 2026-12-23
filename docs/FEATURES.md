@@ -53,7 +53,8 @@ Paths are relative to `Offstream/app/src/main/java/com/skystone1000/offstream/`.
 ## Home
 - **What it does:** a greeting by time of day, quick picks (Liked, then recently played and added), and the
   shelves Recently played, Recently added, Your top artists and Recent videos. The All, Music and Videos chips choose
-  what is shown. A phone without media shows a card with **Rescan** and the demo pair.
+  what is shown. On a phone with large text there is one quick pick per row, so that long words stay whole. A phone without media
+  shows a card with **Rescan** and the demo pair.
 - **How it works:** the shelves come from `LocalMusicRepository`. Top artists are ranked by your own play counts.
 - **Files:** `ui/screens/home/HomeScreen.kt`, `ui/components/Cards.kt`.
 

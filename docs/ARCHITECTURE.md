@@ -252,7 +252,7 @@ At runtime:
 | Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |
 | Layouts depend on the window's size, not the device | The same rules then cover split screen, foldables, tablets and a turned phone. No library is needed for four functions. |
 | The mini player grows with Compose's own spring, not a fixed 300 ms | With a fixed time the player jumped to its end when closing. |
-| Backups that say `musify` can be restored too | That was the app's name until [plan 8](plans/plan_8_rename-to-offstream.md). To Android, Offstream is another app, so such a backup is the only way to bring its data along. |
+| Backups that say `musify` can be restored too | That was the app's name until [plan 8](plans/plan_8_rename-to-offstream.md). To Android, Offstream is another app, so such a backup is the only way to bring its likes, play counts and settings along. |
 | Dark-only theme with an original brand | Matches the design, and screenshots can be shared. |
 | `singleTask` and `configChanges` on the activity | "Open with" and the notification return to the running app, and rotation and picture-in-picture don't recreate it. |
 
@@ -271,3 +271,4 @@ At runtime:
 - [plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md): the mini player grows with a spring instead of 300 ms, pages end above the bars for TalkBack, the filter chips in Library and Videos have 8 dp more room above and below (their touch areas need it), and the test of the growing cover checks its first picture, not one halfway.
 - [plan_6_crossfade-and-tag-editing](plans/plan_6_crossfade-and-tag-editing.md): `CrossfadeSink` asks whether to level (`level: () -> Boolean`) and reads the gain itself, a cover's uri carries the time of the file's last change instead of `ArtworkLoader.forget`, and `PlaybackService` follows edits instead of `PlayerViewModel.onEdited`.
 - [plan_7_backup-and-move](plans/plan_7_backup-and-move.md): the question before restoring is kept by `Backups` instead of `AppSheet`, so it survives the end of the activity; a backup made on the same phone keeps its ids; backups may have 32 MB, not 50; `findPath` also takes the title, artist and length; a file in the same folder with the same name also needs the same length, or the same title and artist (D4); and `keepSubtitles` drops picked subtitle files that can't be read here.
+- [plan_8_rename-to-offstream](plans/plan_8_rename-to-offstream.md): one change to the look after all. The longer name broke inside the word on Home's quick picks at 200 % text, so they are one per row there. And the test reads a Musify backup that is written out, instead of today's with the name swapped.

@@ -99,7 +99,7 @@ Read these in order to go from an overview to the details:
 | [docs/CODEBASE.md](docs/CODEBASE.md) | What every folder and file is responsible for, entry points, build commands, conventions, and where to make common changes. |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every user-facing feature, end to end, with the files that implement it. |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Everything still missing. |
-| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Offstream into an on-device music and video player with background video playback. [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md) added lyrics, subtitle files, genres, cover colors and volume leveling. [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md) added Android Auto, the resume card, the home-screen widget and picked subtitle files. |
+| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`): what was decided, why, and the steps. The [roadmap](#roadmap) says what each of them brought. |
 | [docs/audits/](docs/audits/) | Numbered audits (`audit_<N>_<feature-slug>.md`). None yet. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, coding guidelines, and how to open a pull request. |
 | [CLAUDE.md](CLAUDE.md) | The standing protocol for Claude sessions working in this repo, including how docs are kept in sync. |

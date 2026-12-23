@@ -39,7 +39,7 @@ Each has a default, and the plan is written for the defaults.
 |---|---|---|
 | D1 | **Is the name final?** | **Needs the user's OK before Task 1,** see [below](#the-name-has-a-known-conflict). |
 | D2 | A new GitHub repository, or rename this one | **Rename.** The history stays and the old address redirects. |
-| D3 | Backups made by Musify | **Can be restored, for good.** They are the only way to bring the data of an installed Musify to Offstream. New backups say `offstream`. |
+| D3 | Backups made by Musify | **Can be restored, for good.** They are the only way to bring the likes, play counts and settings of an installed Musify to Offstream. New backups say `offstream`. |
 | D4 | Plans 1 to 7 | **Stay as they are.** They record what was done, under the name of that time. `CLAUDE.md` says so. |
 | D5 | `Screenshots/` of the 2021 app | **Delete.** One shows a real band's song, and what looks like its logo, against our own rule. |
 | D6 | The Git history | **Not rewritten.** That logo stays in commits from 2021. Removing it would change every commit id. |
@@ -57,7 +57,7 @@ For another name, replace `Offstream` and `offstream` in this plan and in the sc
 
 Checked on 2026-12-23 in a throwaway copy, with the script of Task 1:
 
-- **The script finds everything.** It moves 271 files. After it, only the two sentences about Spotify in `CONTRIBUTING.md` and `README.md` are left.
+- **The script finds everything.** It moves all 273 files. After it, only the two sentences about Spotify in `CONTRIBUTING.md` and `README.md` are left.
 - **The renamed app builds.** All 469 unit tests pass (one of them new), lint has 0 errors, and the debug and release APKs are `com.skystone1000.offstream`, "Offstream". In the release APK, the only "musify" left is the one that Task 1 Step 8 adds.
 - **Without the fix of Task 1, every Musify backup is refused** as "not a backup". The existing tests don't notice, because the script renames them too. The new test does.
 - **The demo song can get new tags without new sound:** the same checksum before and after.
@@ -103,9 +103,9 @@ Paths below start at `Offstream/app/src/main/java/com/skystone1000/offstream/`, 
 
 **Interfaces — Produces:** the names in [the table](#the-new-names); `private const val APP = "offstream"` and `private const val OLD_APP = "musify"` in `Backup.kt`
 
-- [ ] **Step 1:** Ask the user to confirm the name (D1). Then `git switch -c rename-to-offstream`, on a clean tree. `git status --short` must print nothing.
-- [ ] **Step 2:** Keep the old app for Task 3: `cd Musify && ./gradlew :app:assembleDebug`, then copy `app/build/outputs/apk/debug/app-debug.apk` out of the repository as `musify.apk`.
-- [ ] **Step 3:** Save this script outside the repository and run it from the repository root with `python3 -I <path>/rename.py`.
+- [x] **Step 1:** Ask the user to confirm the name (D1). Then `git switch -c rename-to-offstream`, on a clean tree. `git status --short` must print nothing.
+- [x] **Step 2:** Keep the old app for Task 3: `cd Musify && ./gradlew :app:assembleDebug`, then copy `app/build/outputs/apk/debug/app-debug.apk` out of the repository as `musify.apk`.
+- [x] **Step 3:** Save this script outside the repository and run it from the repository root with `python3 -I <path>/rename.py`.
 
 ```python
 import re, subprocess
@@ -138,11 +138,11 @@ for path in map(Path, git("ls-files", "-z").strip("\0").split("\0")):
     path.write_bytes(new.encode())
 ```
 
-- [ ] **Step 4:** `git grep -n -i -E 'musify|com\.example|spotify' -- ':!docs/plans'`. Expected: exactly two lines: the rule in `CONTRIBUTING.md` not to use Spotify's name, and "not affiliated with Spotify" in `README.md`.
-- [ ] **Step 5:** The demo song's own tags, without encoding it again. From `Offstream/app/src/main/res/raw/`:
+- [x] **Step 4:** `git grep -n -i -E 'musify|com\.example|spotify' -- ':!docs/plans'`. Expected: exactly two lines: the rule in `CONTRIBUTING.md` not to use Spotify's name, and "not affiliated with Spotify" in `README.md`.
+- [x] **Step 5:** The demo song's own tags, without encoding it again. From `Offstream/app/src/main/res/raw/`:
   `ffmpeg -i demo_song.mp3 -c copy -metadata artist=Offstream -metadata album="Offstream demo" new.mp3 && mv new.mp3 demo_song.mp3`.
   `ffmpeg -v error -i demo_song.mp3 -map 0:a -c copy -f md5 -` must still print `256669244f23d1cc79efbef8ed683119`. The demo video doesn't show the name.
-- [ ] **Step 6:** Write the failing test in `userdata/BackupTest.kt`:
+- [x] **Step 6:** Write the failing test in `userdata/BackupTest.kt`:
 
 ```kotlin
 /** The app was called Musify before, and those backups are the only way to bring its data here. */
@@ -154,40 +154,40 @@ for path in map(Path, git("ls-files", "-z").strip("\0").split("\0")):
 }
 ```
 
-- [ ] **Step 7:** `./gradlew :app:testDebugUnitTest --tests '*BackupTest'`. Expected: only `backupsOfMusify_canBeRestored` fails, with a `ClassCastException` from `NotABackup`.
-- [ ] **Step 8:** In `Backup.kt`, add `OLD_APP` and let `readBackup` accept either name. Run it again. Expected: PASS.
-- [ ] **Step 9:** Delete the old build output, which still has the old package: `rm -rf Offstream/build Offstream/app/build Offstream/.gradle/configuration-cache`. Run the four Gradle tasks from the constraints. Expected: they succeed, with 0 lint errors.
-- [ ] **Step 10: Commit** `refactor: rename Musify to Offstream`
+- [x] **Step 7:** `./gradlew :app:testDebugUnitTest --tests '*BackupTest'`. Expected: only `backupsOfMusify_canBeRestored` fails, with a `ClassCastException` from `NotABackup`.
+- [x] **Step 8:** In `Backup.kt`, add `OLD_APP` and let `readBackup` accept either name. Run it again. Expected: PASS.
+- [x] **Step 9:** Delete the old build output, which still has the old package: `rm -rf Offstream/build Offstream/app/build Offstream/.gradle/configuration-cache`. Run the four Gradle tasks from the constraints. Expected: they succeed, with 0 lint errors.
+- [x] **Step 10: Commit** `refactor: rename Musify to Offstream`
 
 ### Task 2: Pictures and docs
 
-- [ ] **Step 1:** On the emulator, `./gradlew :app:connectedDebugAndroidTest`. Expected: only `ScreenPicturesTest` fails, and only for `edit-album`, `home`, `import-playlists`, `onboarding` and `restore-an-edit`, the five pictures that show the name. `ScreensTest` passes, so nothing is cut off. Any other picture means that something else changed: find out why.
-- [ ] **Step 2:** `tools/screens.sh record`, look at the five new pictures, then `tools/screens.sh check`. Expected: `OK`. `git status` lists no other picture.
-- [ ] **Step 3:** Take the five README screenshots that show the name again, with the same content and window as now: `home`, `onboarding`, `playlist`, `queue` and `tablet`.
-- [ ] **Step 4:** `git rm -r Screenshots`, and take out the sentence about it in `README.md` and its line in the tree in `docs/CODEBASE.md`.
-- [ ] **Step 5:** By hand, with `last_updated` set to the day:
+- [x] **Step 1:** On the emulator, `./gradlew :app:connectedDebugAndroidTest`. Expected: only `ScreenPicturesTest` fails, and only for `edit-album`, `home`, `import-playlists`, `onboarding` and `restore-an-edit`, the five pictures that show the name. `ScreensTest` passes, so nothing is cut off. Any other picture means that something else changed: find out why.
+- [x] **Step 2:** `tools/screens.sh record`, look at the five new pictures, then `tools/screens.sh check`. Expected: `OK`. `git status` lists no other picture.
+- [x] **Step 3:** Take the five README screenshots that show the name again, with the same content and window as now: `home`, `onboarding`, `playlist`, `queue` and `tablet`.
+- [x] **Step 4:** `git rm -r Screenshots`, and take out the sentence about it in `README.md` and its line in the tree in `docs/CODEBASE.md`.
+- [x] **Step 5:** By hand, with `last_updated` set to the day:
   - `docs/CODEBASE.md`: line up the tree again, because the new folder name is longer.
   - `docs/ARCHITECTURE.md`: a row in "Key design decisions": Offstream reads backups that say `musify`, because the app had that name until plan 8.
   - `docs/FEATURES.md`, "Backup and a new phone": a backup from Musify, the app's old name, can be restored too.
   - `README.md`: a line for this plan in the roadmap. "Uses its own brand" and "not affiliated with Spotify" stay.
   - `CLAUDE.md`: the app was called Musify until plan 8, and plans 1 to 7 still say so.
-- [ ] **Step 6: Commit** `docs: new name in the pictures and docs, and remove the 2021 screenshots`
+- [x] **Step 6: Commit** `docs: new name in the pictures and docs, and remove the 2021 screenshots`
 
 ### Task 3: Does the data come along?
 
 On the emulator, with the files of `tools/make-test-media.sh --push`.
 
-- [ ] **Step 1:** Install `musify.apk` from Task 1. If an older Musify is there, `adb install -r` keeps its data. Make a playlist with two songs and a video, like a song, play one for 30 s, turn crossfade on, and save a backup with Settings, **Back up**.
-- [ ] **Step 2:** `./gradlew :app:installDebug`. Expected: both apps are there. Play a song in each in turn and add both widgets. Each shows its own song and cover.
-- [ ] **Step 3:** In Offstream, **Restore** the file from Step 1. Expected: the playlist, the like, the play count and crossfade are there, and no song is missing. Restore it a second time. Expected: nothing doubles.
-- [ ] **Step 4:** Sign a copy of the release APK with the debug key (`apksigner sign --ks ~/.android/debug.keystore`), install it over the debug build, start it, and play the demo song and the demo video.
-- [ ] **Step 5:** Fix what this finds, with a test first, and commit it. Mark this plan's steps.
+- [x] **Step 1:** Install `musify.apk` from Task 1. If an older Musify is there, `adb install -r` keeps its data. Make a playlist with two songs and a video, like a song, play one for 30 s, turn crossfade on, and save a backup with Settings, **Back up**.
+- [x] **Step 2:** `./gradlew :app:installDebug`. Expected: both apps are there. Play a song in each in turn and add both widgets. Each shows its own song and cover.
+- [x] **Step 3:** In Offstream, **Restore** the file from Step 1. Expected: the playlist, the like, the play count and crossfade are there, and no song is missing. Restore it a second time. Expected: nothing doubles.
+- [x] **Step 4:** Sign a copy of the release APK with the debug key (`apksigner sign --ks ~/.android/debug.keystore`), install it over the debug build, start it, and play the demo song and the demo video.
+- [x] **Step 5:** Fix what this finds, with a test first, and commit it. Mark this plan's steps.
 
 ### Task 4: The design canvas
 
-- [ ] **Step 1:** Read `SKILL.md` of the canvas, then every `project/*.dc.html` and `project/canvas.json`. List the frames that say Musify.
-- [ ] **Step 2:** Replace the name in those files only, with "an" where needed, and publish them to the same canvas with the title "Offstream app screens". The sheet is now "Offstream design system".
-- [ ] **Step 3:** Look at the changed frames. Expected: the longer name fits everywhere.
+- [x] **Step 1:** Read `SKILL.md` of the canvas, then every `project/*.dc.html` and `project/canvas.json`. List the frames that say Musify.
+- [x] **Step 2:** Replace the name in those files only, with "an" where needed, and publish them to the same canvas with the title "Offstream app screens". The sheet is now "Offstream design system".
+- [x] **Step 3:** Look at the changed frames. Expected: the longer name fits everywhere.
 
 ### Task 5: GitHub
 
@@ -211,10 +211,12 @@ P=~/.claude/projects/-Users-skystone1000-Documents-git-Android; mkdir -p $P-Offs
 ```
 
 - [ ] **Step 3:** In the new folder, update the memory about the canvas to its new title.
-- [ ] **Step 4:** On the user's own phone: back up in Musify, install Offstream, restore, check, and only then uninstall Musify. The widget has to be added again.
+- [ ] **Step 4:** On the user's own phone: back up in Musify (Settings, **Back up**), install Offstream, restore, check, and only then uninstall Musify. The widget has to be added again.
+  - **No Back up in Musify's Settings?** It only came on 2026-12-23. Then update Musify first, which keeps its data: from this repository's folder, `adb install -r Offstream/tools/out/musify.apk`. That is the last Musify, built from `7b92be6`. It isn't in Git, but can be built from that commit again.
+  - **"Signatures do not match"?** Then that Musify was built on another computer. Build `7b92be6` there and update from it. **Never uninstall Musify first:** that deletes the likes, playlists and play counts.
 - [ ] **Step 5:** Set this plan to `completed`.
 
 ## Left for later
 
-- **Before publishing in a store:** search the trademark registers of India, the US and the EU, and set up a signed release build (B-29). Both belong to publishing, not to this rename.
+- **Before publishing in a store:** search the trademark registers of India, the US and the EU (B-64), and set up a signed release build (B-29). Both belong to publishing, not to this rename.
 - **A license** (B-30) and **automatic checks on GitHub** (B-27) stay in the [backlog](../BACKLOG.md).

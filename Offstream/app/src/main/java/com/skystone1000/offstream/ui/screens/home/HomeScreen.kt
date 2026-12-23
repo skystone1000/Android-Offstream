@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +59,7 @@ import com.skystone1000.offstream.ui.components.TabHeader
 import com.skystone1000.offstream.ui.components.VideoCard
 import com.skystone1000.offstream.ui.components.subtitleOf
 import com.skystone1000.offstream.ui.layout.LOW_WINDOW_DP
-import com.skystone1000.offstream.ui.layout.columns
+import com.skystone1000.offstream.ui.layout.quickPickColumns
 import com.skystone1000.offstream.ui.layout.sideInsets
 import com.skystone1000.offstream.ui.theme.OffstreamColors
 import com.skystone1000.offstream.ui.theme.OffstreamTheme
@@ -153,7 +154,7 @@ private fun LazyListScope.shelf(title: String, items: List<ShelfItem>, onOpen: (
 
 @Composable
 private fun QuickPicks(picks: List<MediaCollection>, onOpen: (String) -> Unit, maxRows: Int) = BoxWithConstraints {
-    val columns = columns(maxWidth.value, 300f, 2)
+    val columns = quickPickColumns(maxWidth.value, LocalDensity.current.fontScale)
     Column(Modifier.padding(horizontal = Spacing.screen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         picks.chunked(columns).take(maxRows).forEach { row ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

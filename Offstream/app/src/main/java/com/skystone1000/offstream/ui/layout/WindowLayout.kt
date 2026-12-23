@@ -44,6 +44,12 @@ fun sideCoverSize(widthDp: Float, roomDp: Float): Float = minOf(widthDp * 0.45f,
 /** As many columns of [cellDp] as fit into [widthDp], but at least [atLeast]. */
 fun columns(widthDp: Float, cellDp: Float, atLeast: Int): Int = max(atLeast, floor(widthDp / cellDp).toInt())
 
+/** The columns of Home's quick picks: fewer with large text, so that a tile has room for a word like "Offstream" beside its picture. */
+fun quickPickColumns(widthDp: Float, fontScale: Float): Int {
+    val tile = 74f + 66f * fontScale // The picture and the gaps around the title, then the word.
+    return columns(widthDp, 300f, 2).coerceAtMost(columns(widthDp - 32f + 8f, tile + 8f, 1)) // The screen's margins, and the gap between tiles.
+}
+
 /** The columns of a grid by [columns]. [padding] is what the grid leaves free at its sides, which still counts as width. */
 data class FittingColumns(val cell: Dp, val atLeast: Int, val padding: Dp = 0.dp) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {

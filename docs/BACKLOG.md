@@ -51,6 +51,7 @@ These need an online music source.
 |---|---|---|
 | B-27 | **Automatic checks on GitHub** (build, lint, tests) | None |
 | B-29 | **Signed release build** and baseline profile | The release APK is unsigned |
+| B-64 | **Check the name before publishing in a store** | Not done. A company in Los Angeles is called [Offstream](plans/plan_8_rename-to-offstream.md#the-name-has-a-known-conflict) too. Search the trademark registers of India, the US and the EU. |
 | B-30 | **License for the repository** | None, so others can't legally reuse the code |
 | B-61 | **Check Android Auto for real**, in a car or with Google's desktop simulator | Only an automated test reads the lists. The look, voice search and covers in a car are unchecked. So are long lists in a car that asks for all of one at once: Media3 cuts them at 262 KB. Cars with their own Android system get no covers, because `ArtworkProvider` doesn't know them. |
 | B-53 | **Test on Android 17** | Put off. On an API 37 emulator, run `adb shell cmd audio set-enable-hardening throw`, play in the background and resume from the notification. Expected: no `AudioHardening` exception in logcat. The app targets Android 17, where background audio that breaks the rules goes silent without an error. |

@@ -35,10 +35,19 @@ class BackupTest {
         others.forEach { assertEquals(it.take(30), BackupResult.NotABackup, read(it)) }
     }
 
-    /** The app was called Musify before, and those backups are the only way to bring its data here. */
+    /**
+     * The app was called Musify before, and only those backups bring its likes, play counts and settings here. Written out as
+     * Musify made them, so that this test notices when a renamed or changed field would break them. Don't adapt it to the code.
+     */
     @Test fun backupsOfMusify_canBeRestored() {
-        val old = writeBackup(user, settings, 1).decodeToString().replace(""""app":"offstream"""", """"app":"musify"""")
-        assertEquals(user, (read(old) as BackupResult.Ok).backup.user)
+        val old = """
+            {"app":"musify","format":1,"createdAtMs":1798029520260,"user":{"likedTrackIds":["t1","xt:Music/b.mp3"],"playlists":[{"id":"p1","name":"Zoë’s 🚗","trackIds":["t1","v2"],"createdAtMs":5}],
+            "playCounts":{"t1":3},"recentCollectionIds":["al1"],"savedIds":["al1","f:Music/"],"videoPositions":{"v2":9000},"files":{
+            "t1":{"folder":"Music/","name":"a.mp3","title":"a","artist":"Artist","durationMs":200000},"xt:Music/b.mp3":{"folder":"Music/","name":"b.mp3","title":"b","artist":"Artist","durationMs":200000},
+            "v2":{"folder":"Music/","name":"v.mp3","title":"v","artist":"Artist","durationMs":200000}},"groups":{"al1":{"title":"Blue","artist":"One"}},"mediaVersion":"old"},
+            "settings":{"backgroundVideo":"Pause","resumeVideos":false,"minTrackDurationSec":60,"excludedFolders":["Memos/"],"levelVolume":true,"crossfadeSec":6}}
+        """
+        assertEquals(BackupResult.Ok(Backup(app = "musify", createdAtMs = 1_798_029_520_260, user = user, settings = settings)), read(old))
         assertEquals(BackupResult.TooNew, read("""{"app":"musify","format":2}"""))
         assertTrue(writeBackup(user, settings, 1).decodeToString().startsWith("""{"app":"offstream""""))
     }

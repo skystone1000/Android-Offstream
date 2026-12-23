@@ -101,7 +101,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
 | `ui/theme/` | `OffstreamColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `OffstreamTheme`. |
-| `ui/layout/WindowLayout.kt` | How screens arrange themselves by the window's size: `usesSideBar`, `isSideBySide`, `stackedCoverSize`, `sideCoverSize`, `columns` (`FittingColumns` for grids), `sideRoom`, `sideInsets`. |
+| `ui/layout/WindowLayout.kt` | How screens arrange themselves by the window's size: `usesSideBar`, `isSideBySide`, `stackedCoverSize`, `sideCoverSize`, `columns` (`FittingColumns` for grids), `quickPickColumns`, `sideRoom`, `sideInsets`. |
 | `ui/pip/Pip.kt` | `PipHost`, `rememberIsInPipMode`, `pipAspect`. |
 | `ui/components/Buttons.kt`, `Chips.kt`, `SearchField.kt`, `SortBar.kt`, `Banner.kt` | Buttons, filter chips, search inputs, the sort and grid bar, message banners. |
 | `ui/components/Cards.kt`, `Rows.kt`, `VideoItems.kt` | Tiles, cards, shelves, `TrackRow`, `LibraryRow`, `VideoCard`, `VideoRow`. |
