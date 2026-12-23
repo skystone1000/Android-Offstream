@@ -201,7 +201,7 @@ On the emulator, with the files of `tools/make-test-media.sh --push`.
 
 ### Task 6: On this computer
 
-Step 4 is the user's and still open. It changes nothing in the repository, so the plan is completed without it. Steps 1 and 2 need Android Studio closed, and Claude's session closed or moved along, because both have the folder open.
+Steps 1 and 2 need Android Studio closed, and Claude's session closed or moved along, because both have the folder open.
 
 - [x] **Step 1:** `mv ~/Documents/git/Android-Spotify-Clone ~/Documents/git/Android-Offstream`, then open `Offstream/` in Android Studio.
 - [x] **Step 2:** Claude's memory of this project is kept by folder, so copy it. Older sessions stay under the old folder.
@@ -211,7 +211,7 @@ P=~/.claude/projects/-Users-skystone1000-Documents-git-Android; mkdir -p $P-Offs
 ```
 
 - [x] **Step 3:** Update the memory about the canvas to its new title. Done before the copy, so Step 2 takes it along.
-- [ ] **Step 4:** On the user's own phone: back up in Musify (Settings, **Back up**), install Offstream, restore, check, and only then uninstall Musify. The widget has to be added again.
+- [x] **Step 4:** On the user's own phone: back up in Musify (Settings, **Back up**), install Offstream, restore, check, and only then uninstall Musify. The widget has to be added again. Done on the user's tablet without a backup: its Musify was from 2026-12-20, before the app saved anything. The two notes below are for any other device.
   - **No Back up in Musify's Settings?** It only came on 2026-12-23. Then update Musify first, which keeps its data: from this repository's folder, `adb install -r Offstream/tools/out/musify.apk`. That is the last Musify, built from `7b92be6`. It isn't in Git, but can be built from that commit again.
   - **"Signatures do not match"?** Then that Musify was built on another computer. Build `7b92be6` there and update from it. **Never uninstall Musify first:** that deletes the likes, playlists and play counts.
 - [x] **Step 5:** Set this plan to `completed`.
