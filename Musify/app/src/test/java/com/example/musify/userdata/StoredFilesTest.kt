@@ -199,4 +199,29 @@ class StoredFilesTest {
         val data = UserData(subtitles = mapOf("v1" to listOf(mine, theirs), "v2" to listOf(theirs)))
         assertEquals(mapOf("v1" to listOf(mine)), data.keepSubtitles { it == mine.uri }.subtitles)
     }
+
+    /** A memory card is out, and the phone has another song with the same folder and name. Or somebody used a name again. */
+    @Test fun anotherSongInTheSamePlace_isNotTaken() {
+        val rain = file("track01.mp3", title = "Rain", durationMs = 200_000)
+        val sun = file("track01.mp3", title = "Sun", artist = "Other", durationMs = 150_000)
+        val data = old("t1" to rain, version = "new").copy(likedTrackIds = listOf("t1"))
+        assertSame(data, data.matched(phone("t7" to sun)))
+        assertEquals(listOf("xt:Music/track01.mp3"), data.matched(phone("t7" to sun, version = "newer")).likedTrackIds)
+        // Without tags, the title is only the file's name.
+        val untagged = old("t1" to file("audio.mp3", title = "audio", artist = ""), version = "new").copy(likedTrackIds = listOf("t1"))
+        assertSame(untagged, untagged.matched(phone("t7" to file("audio.mp3", title = "audio", artist = "", durationMs = 90_000))))
+    }
+
+    @Test fun theSameSongInTheSamePlace_mayHaveNewTags_orAnotherLength() {
+        val data = old("t1" to a).copy(likedTrackIds = listOf("t1"))
+        assertEquals(listOf("t7"), data.matched(phone("t7" to a.copy(title = "New", artist = "New"))).likedTrackIds)
+        assertEquals(listOf("t7"), data.matched(phone("t7" to a.copy(durationMs = 90_000))).likedTrackIds)
+    }
+
+    /** Copied through an older Mac, which writes é as e and an accent. */
+    @Test fun accentsWrittenInTwoWays_areTheSame() {
+        val data = old("t1" to file("Caf\u00e9.mp3", folder = "\u00c9t\u00e9/")).copy(likedTrackIds = listOf("t1"))
+        assertEquals(listOf("t7"), data.matched(phone("t7" to file("Cafe\u0301.mp3", folder = "E\u0301te\u0301/"))).likedTrackIds)
+        assertEquals(listOf("t7"), data.matched(phone("t7" to file("Cafe\u0301.mp3", folder = "Other/"))).likedTrackIds)
+    }
 }

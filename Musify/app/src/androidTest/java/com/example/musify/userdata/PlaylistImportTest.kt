@@ -30,7 +30,7 @@ class PlaylistImportTest {
     private fun song(name: String) = StoredFile("Music/Rock/", name, name, "Artist", 1_000)
     private val phone = MutableStateFlow<PhoneFiles?>(PhoneFiles("1", mapOf("t1" to song("a.mp3"), "t2" to song("b.mp3")), emptyMap()))
     private val user = UserDataRepository(DataStoreFactory.create(UserDataSerializer, scope = scope) { File(dir, "user.json") }, scope, phone, { true })
-    private val files = PlaylistFiles(context.contentResolver, MediaStoreScanner(context.contentResolver), user, phone, scope)
+    private val files = PlaylistFiles(context.contentResolver, MediaStoreScanner(context.contentResolver), user, phone, scope, isShown = { it != "t2" })
 
     private fun import(name: String, text: String): String {
         val file = File(dir, name).apply { writeText(text) }
@@ -43,7 +43,7 @@ class PlaylistImportTest {
     @After fun cleanUp() { scope.cancel(); dir.deleteRecursively() }
 
     @Test fun aFileBecomesAPlaylist() {
-        assertEquals("Added “Road” with 2 songs. 1 wasn’t found.", import("Road.m3u8", "#EXTM3U\n../Rock/b.mp3\nD:\\Music\\Rock\\a.mp3\ngone.mp3\n../Rock/b.mp3"))
+        assertEquals("Added “Road” with 2 songs. 1 wasn’t found. Your settings hide 1 of them.", import("Road.m3u8", "#EXTM3U\n../Rock/b.mp3\nD:\\Music\\Rock\\a.mp3\ngone.mp3\n../Rock/b.mp3"))
         assertEquals(mapOf("Road" to listOf("t2", "t1")), playlists())
     }
 

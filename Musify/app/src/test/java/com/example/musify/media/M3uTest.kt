@@ -54,7 +54,7 @@ class M3uTest {
         val phone = phone("Music/Rock/a.mp3", "Music/Pop/a.mp3", "Music/Pop/only.mp3")
         assertNull(phone.findPath("/x/a.mp3", null))
         assertNull(phone.findPath("a.mp3", "Lists/"))
-        assertEquals("t1", phone.findPath("/x/a.mp3", null, title = "Title 1"))
+        assertEquals("t1", phone.findPath("/x/a.mp3", null, M3uEntry("", "Title 1")))
         assertEquals("t2", phone.findPath("only.mp3", "Lists/"))
         for (other in listOf("https://example.com/only.mp3", "content://x/only.mp3", "gone.mp3", "", "/", "..")) assertNull(other, phone.findPath(other, "Music/Pop/"))
     }
@@ -81,7 +81,7 @@ class M3uTest {
         val text = writeM3u("Road\n#EXTM3U", entries)
         assertTrue(text, text.startsWith("#EXTM3U\n#PLAYLIST:Road #EXTM3U\n#EXTINF:200,Artist - Two lines\n/storage/emulated/0/Music/Ünïcode ♪ 日本語.mp3\n"))
         val read = parse(text)
-        assertEquals(listOf("t0", "t1", "t2", "t3", null), read.map { phone.findPath(it.path, "Lists/", it.title) })
+        assertEquals(listOf("t0", "t1", "t2", "t3", null), read.map { phone.findPath(it.path, "Lists/", it) })
         assertEquals("Two lines", read.first().title)
     }
 
@@ -91,5 +91,34 @@ class M3uTest {
         val start = System.nanoTime()
         assertEquals((0 until 10_000).map { "t$it" }, list.map { phone.findPath(it.path, null) })
         assertTrue("${(System.nanoTime() - start) / 1_000_000} ms", System.nanoTime() - start < 1_000_000_000)
+    }
+
+    /** Many albums have an "01.mp3". */
+    @Test fun onlyTheNameFits_andTheDetailsSayItIsAnotherSong() {
+        val phone = phone("Music/Blue/01.mp3") // "Title 0", 200 s.
+        val path = "D:\\Music\\Queen\\01.mp3"
+        assertNull(phone.findPath(path, null, M3uEntry(path, "Rhapsody", "Queen", 355_000)))
+        assertEquals("t0", phone.findPath(path, null, M3uEntry(path, "Rhapsody", "Queen", 202_000))) // Other tags.
+        assertEquals("t0", phone.findPath(path, null, M3uEntry(path, "title 0", null, 355_000))) // Another recording of it.
+        assertEquals("t0", phone.findPath(path, null, M3uEntry(path, "01")))
+        assertEquals("t0", phone.findPath("D:\\Blue\\01.mp3", null, M3uEntry(path, "Rhapsody", "Queen", 355_000))) // The folder fits too.
+    }
+
+    @Test fun theLength_canDecide() {
+        val phone = PhoneFiles("1", mapOf("t1" to StoredFile("A/", "01.mp3", "X", "", 100_000), "t2" to StoredFile("B/", "01.mp3", "Y", "", 250_000)), emptyMap())
+        assertEquals("t2", phone.findPath("/x/01.mp3", null, M3uEntry("", "Z", null, 251_000)))
+        assertNull(phone.findPath("/x/01.mp3", null, M3uEntry("", "Z", null, 180_000)))
+    }
+
+    /** The other one is a copy inside a backup folder. */
+    @Test fun theWholePath_isBetterThanItsEnd() {
+        val phone = phone("Backup/Music/Rock/a.mp3", "Music/Rock/a.mp3")
+        assertEquals("t1", phone.findPath("/storage/emulated/0/Music/Rock/a.mp3", null))
+    }
+
+    @Test fun unicodeFromWindows() {
+        val text = "#EXTM3U\r\nCaf\u00e9.mp3\r\n"
+        assertEquals("Caf\u00e9.mp3", parseM3u(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)).single().path)
+        assertEquals("Caf\u00e9.mp3", parseM3u(byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + text.toByteArray(Charsets.UTF_16BE)).single().path)
     }
 }

@@ -52,7 +52,7 @@ Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages 
 the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows, and `src/test/resources/` has the small songs for the tag tests, which `TagEditingTest` uses too. The tests in
 `app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, `CrossfadeSinkTest` plays short tones and measures what would be heard (`CrossfadeSinkErrorsTest`: what happens when the output fails), `TagEditingTest` edits songs that it puts into the phone's library with `TestSongs`, `EditWhilePlayingTest` does so while they play, and `ScreensTest` draws
 screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is. Its `pages_…` and `sheets_canBeUsedByAll_…` tests go through every page and sheet with
-Google's accessibility checks, as far as one screenful shows. `ScreenPicturesTest` compares each of them with its picture in `app/src/androidTest/assets/screens/`.
+Google's accessibility checks, as far as one screenful shows. `ScreenPicturesTest` compares each of them with its picture in `app/src/androidTest/assets/screens/`. `BackupsTest` and `PlaylistImportTest` use real files, but stores of their own.
 Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line there, and then `tools/screens.sh record`.
 
 ### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)

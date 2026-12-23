@@ -13,6 +13,7 @@ import com.example.musify.RestoreQuestion
 import com.example.musify.settings.Settings
 import com.example.musify.settings.SettingsRepository
 import com.example.musify.ui.theme.MusifyTheme
+import com.example.musify.write
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,19 @@ class BackupsTest {
         assertNull(new.backups.question.value)
         assertEquals(listOf("t7"), wait { new.user.current() }?.likedTrackIds)
         assertEquals(6, wait { new.settings.current() }?.crossfadeSec)
+    }
+
+    /** Android's picker makes an empty file, or the user chose an older backup to write over. */
+    @Test fun nothingToWrite_onlyRemovesAnEmptyFile() {
+        val deleted = mutableListOf<Uri>()
+        val (empty, older) = File(dir, "new.json") to File(dir, "older.json")
+        empty.createNewFile()
+        older.writeText("a good backup")
+        for (file in listOf(empty, older)) assertFalse(context.contentResolver.write(Uri.fromFile(file), null) { deleted += it })
+        assertEquals(listOf(Uri.fromFile(empty)), deleted)
+        assertEquals("a good backup", older.readText())
+        assertTrue(context.contentResolver.write(Uri.fromFile(older), byteArrayOf(1)) { deleted += it })
+        assertEquals(1, deleted.size)
     }
 
     @Test fun otherFiles_sayWhatTheyAre() {

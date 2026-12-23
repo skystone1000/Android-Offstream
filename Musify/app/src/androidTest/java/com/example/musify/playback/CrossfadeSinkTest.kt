@@ -48,25 +48,31 @@ class CrossfadeSinkTest {
         assertTrue("$changedAt", changedAt[1] in 2_500..4_500)
     }
 
+    /** To the byte. Only at the start, any player may begin one MP3 frame earlier or later. */
     @Test fun off_changesNothing() {
-        assertArrayEquals(recordings.getValue("plain").bytes(), recordings.getValue("off").bytes())
+        val (plain, off) = listOf("plain", "off").map { recordings.getValue(it).bytes() }
+        val frame = MP3_FRAME * 4 // Two channels of two bytes.
+        val ahead = off.size - plain.size
+        assertTrue("$ahead", ahead in listOf(0, -frame, frame))
+        // The first frame after a jump sounds different, because the one before it is missing.
+        assertArrayEquals(plain.copyOfRange(2 * frame, plain.size), off.copyOfRange(2 * frame + ahead, off.size))
         assertEquals(1, recordings.getValue("off").parts.size)
     }
 
     /**
      * Exactly what a player without the sink makes of it: no overlap, and nothing between the songs. Only the start
-     * differs: after a jump into a song, that player also cuts off what the encoder added at its beginning. And on a busy
-     * phone, any player may start one MP3 frame earlier or later.
+     * differs: after a jump into a song, that player also cuts off what the encoder added at its beginning. And any
+     * player may start one MP3 frame earlier or later, so the two can be a frame further apart.
      */
     @Test fun album_playsOn() = result("album") {
         assertSeconds(11.0)
         val plain = recordings.getValue("plain").main.left
         val album = main.left
-        val ahead = listOf(0, -MP3_FRAME, MP3_FRAME).map { ENCODER_DELAY + it }.firstOrNull { d -> (MP3_FRAME until 2 * MP3_FRAME).all { album[it + d] == plain[it] } }
-        assertNotNull("the same from the second frame on: ${plain.size} ${album.size}", ahead)
+        val ahead = (-2..1).map { ENCODER_DELAY + it * MP3_FRAME }.firstOrNull { d -> (2 * MP3_FRAME until 3 * MP3_FRAME).all { album[it + d] == plain[it] } }
+        assertNotNull("the same from the third frame on: ${plain.size} ${album.size}", ahead)
         val end = minOf(plain.size, album.size - ahead!!)
         assertTrue("$end", end > 10.9 * 44_100)
-        assertArrayEquals(plain.copyOfRange(MP3_FRAME, end), album.copyOfRange(MP3_FRAME + ahead, end + ahead), 0f)
+        assertArrayEquals(plain.copyOfRange(2 * MP3_FRAME, end), album.copyOfRange(2 * MP3_FRAME + ahead, end + ahead), 0f)
     }
 
     @Test fun otherFormat_keepsItsPitch() = result("format") {

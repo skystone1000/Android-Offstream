@@ -93,7 +93,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **How it works:** each change is a function in `UserDataOps.kt`. Files that can't be found right now are left out of the list but keep their place.
 - **Missing songs:** a playlist, or Liked, whose files aren't on the phone says "3 songs aren't on this phone", and its `…` menu can remove them, after a
   question. They come back by themselves with their files, also after a file was moved, renamed with the same id, or got a new id. Hidden songs, and files that Musify has no access to, don't count as missing.
-- **Playlist files:** Settings, "Import playlists" lists the `.m3u` and `.m3u8` files on the phone, and can open others. Each becomes a playlist with the file's name, and Musify says how many songs weren't found.
+- **Playlist files:** Settings, "Import playlists" lists the `.m3u` and `.m3u8` files on the phone, and can open others. Each becomes a playlist with the file's name, and Musify says how many songs weren't found, and how many the settings hide.
   "Save as a file" in the `…` menu of a playlist, or of Liked, writes an `.m3u8` file for other players, without the songs that aren't on the phone.
 - **Files:** `userdata/` (`StoredFiles.kt` finds files again), `ui/components/Sheets.kt`, `MissingSongs.kt`, `ImportPlaylistsSheet.kt`, `PlaylistFiles.kt`, `media/M3u.kt`, `PlaylistDialogs.kt`, `Reorder.kt`, `MusifySheets.kt`.
 

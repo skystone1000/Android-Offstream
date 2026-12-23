@@ -3,7 +3,13 @@ package com.example.musify.userdata
 import androidx.datastore.core.DataStore
 import com.example.musify.media.phoneFilesOf
 import com.example.musify.media.row
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -88,5 +94,41 @@ class UserDataRepositoryTest {
         repository.update { toggleLike("t1") }
         repository.restore(UserData(likedTrackIds = listOf("t1"), files = mapOf("t1" to StoredFile("Music/", "sun.mp3", "Title 2", "Artist", 200_000)), mediaVersion = "their phone"))
         assertEquals(listOf("t1", "t2"), store.data.value.likedTrackIds)
+    }
+
+    /** DataStore makes a change where it was asked for, which is the main thread. */
+    @Test fun matching_isOffTheCallersThread() {
+        val worker = Executors.newSingleThreadExecutor { Thread(it, "matching") }.asCoroutineDispatcher()
+        val threads = mutableListOf<String>()
+        val store = MemoryStore(UserData(likedTrackIds = listOf("t1")))
+        phone.value = before
+        worker.use {
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            val repository = UserDataRepository(store, scope, phone, { true }, worker)
+            runBlocking { repeat(3) { i -> repository.updateAndGet { threads += Thread.currentThread().name; toggleLike("t2") to i } } }
+            scope.cancel()
+        }
+        assertEquals(listOf("matching"), threads.map { it.substringBefore(" @") }.distinct())
+        assertEquals(3, threads.size)
+    }
+
+    @Test fun removeMissing_goesByTheSameScanAsTheData() = runTest {
+        val store = MemoryStore(UserData(likedTrackIds = listOf("t1", "t2", "t9")))
+        phone.value = before
+        val repository = repository(store)
+        repository.removeMissing("liked")
+        assertEquals(listOf("t1", "t2"), store.data.value.likedTrackIds)
+        // Nobody knows what is missing.
+        val unknown = MemoryStore(UserData(likedTrackIds = listOf("t9")))
+        phone.value = null
+        repository(unknown).removeMissing("liked")
+        assertEquals(listOf("t9"), unknown.data.value.likedTrackIds)
+    }
+
+    /** What the screens show goes by the same rules as what is stored. */
+    @Test fun movedDataWithoutAVersion_isNeverShownUnderOldIds() = runTest {
+        val old = UserData(likedTrackIds = listOf("t1", "t-1"))
+        val repository = UserDataRepository(MemoryStore(UserData()), TestScope(UnconfinedTestDispatcher(testScheduler)), phone, { true }, UnconfinedTestDispatcher(testScheduler), isNewInstall = { true })
+        assertEquals(listOf("t-1"), repository.on(after, old).likedTrackIds)
     }
 }

@@ -134,7 +134,7 @@ class LocalMediaLibrary(
         _scanning.value = true
         try {
             val demo = Rows(listOf(DemoMedia.audio(packageName)), listOf(DemoMedia.video(packageName)))
-            rows.value = scanOr(rows.value ?: demo) {
+            rows.value = scanOr<Rows?>(rows.value ?: demo) {
                 coroutineScope {
                     // Before the scan: what is granted during it may not be in it.
                     val access = granted()
@@ -144,9 +144,14 @@ class LocalMediaLibrary(
                     // On its own, so trouble with these files never costs the songs.
                     val sidecars = async { scanOr(rows.value?.sidecars.orEmpty()) { scanner.sidecars() } }
                     val (songs, videos) = audio.await() to video.await()
-                    // While MediaStore starts over, nobody knows which ids these are.
-                    val phone = if (version == version()) phoneFiles(version, access, songs, videos) else rows.value?.phone.also { rescan() }
-                    Rows(demo.audio + songs, demo.video + videos, sidecars.await(), phone)
+                    val files = sidecars.await()
+                    if (version != version()) {
+                        // MediaStore starts over, and nobody knows which ids these are. So nobody gets to see them.
+                        rescan()
+                        rows.value
+                    } else {
+                        Rows(demo.audio + songs, demo.video + videos, files, phoneFiles(version, access, songs, videos))
+                    }
                 }
             }
         } finally {

@@ -19,6 +19,8 @@ adb shell run-as $app rm -rf files/screens
 result=$(adb shell am instrument -w -e record $record -e class $app.ScreenPicturesTest $app.test/androidx.test.runner.AndroidJUnitRunner)
 echo "$result"
 
+# A crash leaves none, and the old ones should stay then.
+case "$result" in *"Process crashed"*|*"INSTRUMENTATION_FAILED"*) exit 1 ;; esac
 rm -rf "$out"
 mkdir -p "$out"
 adb exec-out run-as $app tar c -C files/screens . | tar x -C "$out"

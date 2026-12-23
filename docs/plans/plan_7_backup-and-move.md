@@ -1,6 +1,6 @@
 ---
 title: Backup and move - playlists and likes that survive a new phone
-status: active
+status: completed
 last_updated: 2026-12-23
 scope: Keeps playlists, likes and history when files get new ids, saves them to a backup file, moves them to a new phone, reads and writes playlist files, and adds picture tests for every screen. Covers B-57, B-28, and the new rows B-62 and B-63. All offline. Everything else stays in docs/BACKLOG.md.
 ---
@@ -229,9 +229,9 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 
 ### Task 6: Finish
 
-- [ ] **Step 1:** Go through [FEATURES.md](../FEATURES.md) on the emulator with the release build, old features included. Update from the current version, not only a fresh install. Expected: all playlists, likes, settings and the last queue are still there.
-- [ ] **Step 2:** Check that the BACKLOG rows are right, and ARCHITECTURE (ids and files, backup rules, the new store), CODEBASE (the new files, `tools/screens.sh`, "a new page needs a picture"), FEATURES, README and CLAUDE.md. Set this plan's `status` to `completed`.
-- [ ] **Step 3:** Have a subagent review the whole branch in detail, then fix everything it finds.
+- [x] **Step 1:** Go through [FEATURES.md](../FEATURES.md) on the emulator with the release build, old features included. Update from the current version, not only a fresh install. Expected: all playlists, likes, settings and the last queue are still there.
+- [x] **Step 2:** Check that the BACKLOG rows are right, and ARCHITECTURE (ids and files, backup rules, the new store), CODEBASE (the new files, `tools/screens.sh`, "a new page needs a picture"), FEATURES, README and CLAUDE.md. Set this plan's `status` to `completed`.
+- [x] **Step 3:** Have a subagent review the whole branch in detail, then fix everything it finds.
 
 **Commit:** `docs: finish plan 7` together with the review fixes.
 

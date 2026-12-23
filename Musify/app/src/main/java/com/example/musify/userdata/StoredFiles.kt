@@ -43,10 +43,14 @@ private fun kindOf(id: String): IdKind? = IdKind.entries.firstOrNull { kind ->
     id.startsWith(kind.waiting) || (id.startsWith(kind.prefix) && id.length > kind.prefix.length && (kind.prefix.length until id.length).all { id[it] in '0'..'9' })
 }
 
+/** Some systems write é as one character, others as e and an accent. */
+private fun composed(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFC)
+private fun plain(text: String) = composed(text).lowercase()
+
 /** A path as it can be compared with one of another device: "/Music/Rock/../a.MP3" is "music/a.mp3". */
 internal fun plainPath(path: String): String {
     val parts = ArrayList<String>()
-    for (part in Normalizer.normalize(path, Normalizer.Form.NFC).lowercase().split('/')) when (part) {
+    for (part in plain(path).split('/')) when (part) {
         "", "." -> Unit
         ".." -> parts.removeLastOrNull()
         else -> parts += part
@@ -60,35 +64,42 @@ internal fun plainPath(path: String): String {
  */
 class PhoneFiles(
     val version: String, val files: Map<String, StoredFile>, val groups: Map<String, StoredGroup>,
-    private val readsAudio: Boolean = true, private val readsAllVideos: Boolean = true,
+    val readsAudio: Boolean = true, private val readsAllVideos: Boolean = true,
 ) {
-    private data class Path(val isVideo: Boolean, val path: String)
     private data class Facts(val isVideo: Boolean, val name: String, val title: String, val artist: String)
 
-    private fun path(isVideo: Boolean, file: StoredFile) = Path(isVideo, (file.folder + file.name).lowercase())
-    private fun facts(isVideo: Boolean, file: StoredFile) = Facts(isVideo, file.name.lowercase(), file.title, file.artist)
+    private fun facts(isVideo: Boolean, file: StoredFile) = Facts(isVideo, plain(file.name), composed(file.title), composed(file.artist))
 
-    private val byPath by lazy { files.keys.groupBy { path(isVideo(it), files.getValue(it)) } }
     private val byFacts by lazy { files.keys.groupBy { facts(isVideo(it), files.getValue(it)) } }
     private val byGroup by lazy { groups.keys.groupBy { kindOf(it) to groups.getValue(it) } }
 
-    /** The id of [file] here: the one in the same place, or else the only one that is the same in everything but the place. */
-    fun find(isVideo: Boolean, file: StoredFile): String? {
-        val samePlace = byPath[path(isVideo, file)].orEmpty()
-        if (samePlace.size == 1) return samePlace.single()
-        fun List<String>.same() = filter { id -> files.getValue(id).let { it.title == file.title && it.artist == file.artist && abs(it.durationMs - file.durationMs) <= SAME_LENGTH_MS } }
-        // A memory card can have the same folder and name as the phone. Two copies of one song in the same place are equally good.
-        return samePlace.same().firstOrNull() ?: byFacts[facts(isVideo, file)].orEmpty().same().singleOrNull()
-    }
+    /** The files by their folder and name, see [plainPath]. A memory card can have the same ones as the phone. */
+    internal val byPath: Map<String, List<String>> by lazy { files.keys.groupBy { id -> files.getValue(id).let { plainPath(it.folder + it.name) } } }
 
     /** The files by every end of their path: "music/rock/a.mp3", "rock/a.mp3" and "a.mp3". */
     internal val byPathEnd: Map<String, List<String>> by lazy {
         val ends = HashMap<String, MutableList<String>>()
-        for ((id, file) in files) {
-            generateSequence(plainPath(file.folder + file.name)) { end -> end.substringAfter('/', "").ifEmpty { null } }
-                .forEach { ends.getOrPut(it) { ArrayList(1) } += id }
+        for ((path, ids) in byPath) {
+            generateSequence(path) { end -> end.substringAfter('/', "").ifEmpty { null } }.forEach { ends.getOrPut(it) { ArrayList(1) } += ids }
         }
         ends
+    }
+
+    /**
+     * The id of [file] here: the one in the same place, or else the only one that is the same in everything but the place. In the same place it may
+     * have got new tags or another length, but not both: then it is another song, for example the phone's while a memory card is out.
+     */
+    fun find(isVideo: Boolean, file: StoredFile): String? {
+        fun hasSameLength(id: String) = abs(files.getValue(id).durationMs - file.durationMs) <= SAME_LENGTH_MS
+        val wanted = facts(isVideo, file)
+        val samePlace = byPath[plainPath(file.folder + file.name)].orEmpty().filter { id ->
+            // Without an artist, the title is often only the file's name, and says nothing more.
+            isVideo(id) == isVideo && (hasSameLength(id) || wanted.artist.isNotEmpty() && facts(isVideo, files.getValue(id)) == wanted)
+        }
+        // Two copies of one song in the same place are equally good.
+        return samePlace.firstOrNull { hasSameLength(it) && facts(isVideo, files.getValue(it)) == wanted }
+            ?: samePlace.singleOrNull()
+            ?: byFacts[wanted].orEmpty().filter(::hasSameLength).singleOrNull()
     }
 
     internal fun findGroup(id: String, group: StoredGroup): String? = byGroup[kindOf(id) to group]?.singleOrNull()

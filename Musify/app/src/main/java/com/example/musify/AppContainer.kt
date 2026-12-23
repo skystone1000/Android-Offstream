@@ -32,7 +32,6 @@ import com.example.musify.userdata.StoredQueue
 import com.example.musify.userdata.StoredSession
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.UserDataSerializer
-import com.example.musify.userdata.matched
 import com.example.musify.widget.NowPlaying
 import com.example.musify.widget.PlayerWidget
 import com.example.musify.widget.WidgetButton
@@ -95,7 +94,7 @@ class AppContainer(private val app: Application) {
     val editing = SongEditing(app.contentResolver, File(app.filesDir, "edits"), library, userData, scope)
 
     val backups = Backups(app.contentResolver, userData, settings, library.files, scope)
-    val playlistFiles = PlaylistFiles(app.contentResolver, scanner, userData, library.files, scope)
+    val playlistFiles = PlaylistFiles(app.contentResolver, scanner, userData, library.files, scope, isShown = { library.index.value?.track(it) != null || library.index.value == null })
 
     /** Set by the playback service, for the widget. Null while the service has nothing to play or isn't running. */
     val nowPlaying = MutableStateFlow<NowPlaying?>(null)
@@ -140,7 +139,7 @@ class AppContainer(private val app: Application) {
         library.index.filterNotNull(),
         // These change every few seconds during a video, and nothing in the repository depends on them.
         userData.data.filterNotNull().map { it.copy(videoPositions = emptyMap()) }.distinctUntilChanged(),
-    ) { index, user -> LocalMusicRepository(index, index.phone?.let(user::matched) ?: user).apply { prepare() } }
+    ) { index, user -> LocalMusicRepository(index, userData.on(index.phone, user)).apply { prepare() } }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 }

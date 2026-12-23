@@ -45,11 +45,6 @@ These need an online music source.
 |---|---|---|
 | B-12 | **Connect to a device / cast**: mini player, Now Playing, Video, and the Devices row in Profile | All removed. Bluetooth and wired output work through Android itself. Casting needs a cast library and network access. |
 
-### Your data
-
-| Id | Feature | Today |
-|---|---|---|
-
 ### Project and release
 
 | Id | Item | Today |

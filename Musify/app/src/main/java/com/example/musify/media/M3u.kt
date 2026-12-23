@@ -1,10 +1,12 @@
 package com.example.musify.media
 
 import com.example.musify.userdata.PhoneFiles
+import com.example.musify.userdata.StoredFile
 import com.example.musify.userdata.plainPath
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
+import kotlin.math.abs
 
 /** An `.m3u` or `.m3u8` file. [folder] is relative to the storage, with a slash at its end. Null when nobody knows it. */
 data class PlaylistFile(val uri: String, val name: String, val folder: String?)
@@ -14,13 +16,9 @@ data class M3uEntry(val path: String, val title: String? = null, val artist: Str
 
 private const val INFO = "#EXTINF:"
 
-/** Reads an `.m3u` or `.m3u8` file. Neither says how it is encoded: today it is UTF-8, and what isn't comes from an old Windows program. */
+/** Reads an `.m3u` or `.m3u8` file. Today they are UTF-8. What isn't comes from an old Windows program: UTF-16, which says so at its start, or Windows' own encoding. */
 fun parseM3u(bytes: ByteArray): List<M3uEntry> {
-    val text = try {
-        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
-    } catch (_: CharacterCodingException) {
-        String(bytes, Charset.forName("windows-1252"))
-    }
+    val text = decoded(bytes)
     var info: M3uEntry? = null
     return buildList {
         for (line in text.removePrefix("\uFEFF").lineSequence().map { it.trim() }) when {
@@ -31,6 +29,16 @@ fun parseM3u(bytes: ByteArray): List<M3uEntry> {
                 info = null
             }
         }
+    }
+}
+
+private fun decoded(bytes: ByteArray): String = when {
+    bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> String(bytes, Charsets.UTF_16LE)
+    bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> String(bytes, Charsets.UTF_16BE)
+    else -> try {
+        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+    } catch (_: CharacterCodingException) {
+        String(bytes, Charset.forName("windows-1252"))
     }
 }
 
@@ -54,37 +62,44 @@ fun writeM3u(name: String, entries: List<M3uEntry>): String = buildString {
     }
 }
 
+/** How much a playlist file, which counts in seconds, may be wrong about a length. */
+private const val SAME_SONG_MS = 5_000L
+
 /**
  * The song or video that a playlist file means with [path]. A relative path starts at [playlistFolder], if that is known. Paths of another
- * device can't fit entirely, so otherwise it is the file whose name and folders fit furthest from the end. If several do,
- * [title] may tell which one; if not, null: a wrong song would be worse than none.
+ * device can't fit entirely, so otherwise it is the file whose name and folders fit furthest from the end. What the playlist says about the song ([details])
+ * decides between several, and against one of which only the name fits. In doubt null: a wrong song would be worse than none.
  */
-fun PhoneFiles.findPath(path: String, playlistFolder: String?, title: String? = null): String? {
+fun PhoneFiles.findPath(path: String, playlistFolder: String?, details: M3uEntry? = null): String? {
     val scheme = path.substringBefore("://", "")
     if (scheme.isNotEmpty() && !scheme.equals("file", ignoreCase = true)) return null
     val plain = (if (scheme.isEmpty()) path else path.substringAfter("://")).replace('\\', '/')
     val decoded = plain.percentDecoded()
     // A name can have a percent sign, so what is written there goes first. Except in an address, which always is encoded.
-    return (if (scheme.isEmpty()) findPlain(plain, playlistFolder, title) else null)
-        ?: if (decoded != plain || scheme.isNotEmpty()) findPlain(decoded, playlistFolder, title) else null
+    return (if (scheme.isEmpty()) findPlain(plain, playlistFolder, details) else null)
+        ?: if (decoded != plain || scheme.isNotEmpty()) findPlain(decoded, playlistFolder, details) else null
 }
 
-private fun PhoneFiles.findPlain(path: String, playlistFolder: String?, title: String?): String? {
+private fun PhoneFiles.findPlain(path: String, playlistFolder: String?, details: M3uEntry?): String? {
     val isAbsolute = path.startsWith("/") || path.getOrNull(1) == ':'
-    if (!isAbsolute && playlistFolder != null) {
-        val whole = plainPath(playlistFolder + path)
-        val there = byPathEnd[whole].orEmpty().filter { id -> files.getValue(id).let { plainPath(it.folder + it.name) } == whole }
-        bestOf(there, title)?.let { return it }
-    }
-    val longestEnd = generateSequence(plainPath(path)) { end -> end.substringAfter('/', "").ifEmpty { null } }.firstNotNullOfOrNull { byPathEnd[it] }
-    return bestOf(longestEnd.orEmpty(), title)
+    if (!isAbsolute && playlistFolder != null) bestOf(byPath[plainPath(playlistFolder + path)].orEmpty(), details)?.let { return it }
+    val end = generateSequence(plainPath(path)) { end -> end.substringAfter('/', "").ifEmpty { null } }.firstOrNull { it in byPathEnd } ?: return null
+    bestOf(byPath[end].orEmpty(), details)?.let { return it } // Not a copy that is deeper inside another folder.
+    val onlyTheNameFits = '/' !in end
+    return bestOf(byPathEnd.getValue(end), details)?.takeUnless { onlyTheNameFits && details != null && isAnotherSong(files.getValue(it), details) }
 }
 
-private fun PhoneFiles.bestOf(ids: List<String>, title: String?): String? {
-    if (ids.isEmpty()) return null
-    val files = ids.map(files::getValue)
-    if (files.all { it.copy(folder = "") == files[0].copy(folder = "") }) return ids[0]
-    return ids.filter { title != null && this.files.getValue(it).title.equals(title, ignoreCase = true) }.singleOrNull()
+private fun isAnotherSong(file: StoredFile, details: M3uEntry) =
+    details.title != null && !file.title.equals(details.title, ignoreCase = true) &&
+        file.durationMs > 0 && details.durationMs > 0 && abs(file.durationMs - details.durationMs) > SAME_SONG_MS
+
+private fun PhoneFiles.bestOf(ids: List<String>, details: M3uEntry?): String? {
+    if (ids.size < 2) return ids.firstOrNull()
+    val first = files.getValue(ids[0]).copy(folder = "")
+    if (ids.all { files.getValue(it).copy(folder = "") == first }) return ids[0]
+    if (details == null) return null
+    return ids.singleOrNull { files.getValue(it).title.equals(details.title, ignoreCase = true) }
+        ?: ids.singleOrNull { details.durationMs > 0 && abs(files.getValue(it).durationMs - details.durationMs) <= SAME_SONG_MS }
 }
 
 /** "%20" is a space. Anything that isn't two hexadecimal digits stays as it is. */

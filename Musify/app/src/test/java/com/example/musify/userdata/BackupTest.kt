@@ -139,4 +139,22 @@ class BackupTest {
     }
 
     @Test fun nothingToAdd_isTheSameObject() = user.let { assertSame(it, it.plus(it)) }
+
+    /** The picker offers every file, also songs and videos. Holding 30 MB of one as text could end the app. */
+    @Test fun otherFiles_areNotReadToTheirEnd() {
+        for (start in listOf("fLaC", "ID3", "Dear diary", "[1,2]", "\u0000\u0000 ftyp")) {
+            var given = 0
+            val song = object : InputStream() {
+                override fun read(): Int = (if (given < start.length) start[given].code else 7).also { given++ }
+            }
+            assertEquals(start, BackupResult.NotABackup, readBackup(song))
+            assertTrue("$given bytes of $start", given <= 100_000)
+        }
+    }
+
+    @Test fun whatAnEditorPutsInFront_doesNotMatter() {
+        val text = writeBackup(user, settings, 1).decodeToString()
+        assertEquals(read(text), read("\uFEFF\r\n $text"))
+        assertTrue(read(text) is BackupResult.Ok)
+    }
 }

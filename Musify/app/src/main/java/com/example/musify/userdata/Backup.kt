@@ -3,6 +3,7 @@ package com.example.musify.userdata
 import com.example.musify.settings.Settings
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.PushbackInputStream
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -16,7 +17,7 @@ private const val MAX_BYTES = 32 shl 20
 
 /** Reads files of later versions too, as long as [Backup.format] is the same: what this version doesn't know is left out. */
 @OptIn(ExperimentalSerializationApi::class)
-private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+private val format = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
 /** What a backup file holds. The songs themselves aren't in it, but which ones they are ([UserData.files]). */
 @OptIn(ExperimentalSerializationApi::class)
@@ -42,21 +43,35 @@ sealed interface BackupResult {
 
 /** Without the subtitle files the user picked: the permission to read them can't be moved. */
 fun writeBackup(user: UserData, settings: Settings, nowMs: Long): ByteArray =
-    json.encodeToString(Backup.serializer(), Backup(createdAtMs = nowMs, user = user.keepSubtitles { false }, settings = settings)).encodeToByteArray()
+    format.encodeToString(Backup.serializer(), Backup(createdAtMs = nowMs, user = user.keepSubtitles { false }, settings = settings)).encodeToByteArray()
 
 /** Throws an IOException when the file can't be read. */
 fun readBackup(input: InputStream): BackupResult {
-    val text = input.readAtMost(MAX_BYTES)?.decodeToString() ?: return BackupResult.NotABackup
+    val json = input.fromTheBrace() ?: return BackupResult.NotABackup
+    val text = json.readAtMost(MAX_BYTES)?.decodeToString() ?: return BackupResult.NotABackup
     return try {
-        val header = json.decodeFromString(BackupHeader.serializer(), text)
+        val header = format.decodeFromString(BackupHeader.serializer(), text)
         when {
             header.app != APP || header.format < 1 -> BackupResult.NotABackup
             header.format > FORMAT -> BackupResult.TooNew
-            else -> BackupResult.Ok(json.decodeFromString(Backup.serializer(), text))
+            else -> BackupResult.Ok(format.decodeFromString(Backup.serializer(), text))
         }
     } catch (_: IllegalArgumentException) { // Not JSON, or not all of it.
         BackupResult.NotABackup
     }
+}
+
+/** Without what an editor may have put in front. Null when no JSON object begins here, as in a song or a picture: those can be large, and needn't be read. */
+private fun InputStream.fromTheBrace(): InputStream? {
+    val input = PushbackInputStream(buffered(64 * 1024))
+    repeat(1_000) {
+        when (val byte = input.read()) {
+            '{'.code -> return input.apply { unread(byte) }
+            ' '.code, '\t'.code, '\r'.code, '\n'.code, 0xEF, 0xBB, 0xBF -> Unit
+            else -> return null
+        }
+    }
+    return null
 }
 
 /** Null when there is more. */

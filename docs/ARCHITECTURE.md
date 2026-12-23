@@ -114,9 +114,10 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
   parsed is replaced with an empty one.
 - **Which file an id is** (`StoredFiles.kt`): ids only mean something on this phone, until MediaStore starts over. So `UserData` also stores the folder, name,
   title, artist and length behind every id, and `MediaStore.getVersion`. `matched` looks files up again when that version changes, or when an id is gone: first the same
-  folder and name, then the only file with the same name, title, artist and length (within 1 s). A file that isn't there gets a waiting id (`xt:Music/a.mp3`)
+  folder and name, then the only file with the same name, title, artist and length (within 1 s). In the same place, either the length or the title and artist have to fit too:
+  a memory card and the phone can have the same folder and name. A file that isn't there gets a waiting id (`xt:Music/a.mp3`)
   and its real one when it arrives. All ids are replaced in one go, so two songs can swap theirs.
-  `UserDataRepository` matches before and after every change and after each scan, and `AppContainer.repository` matches to the very scan it shows, so an old id is never taken for another song.
+  `UserDataRepository` matches before and after every change and after each scan, off the main thread but inside DataStore's own turn, so that changes stay in order, and `AppContainer.repository` matches to the very scan it shows, so an old id is never taken for another song.
   The last queue stores the version too; after a new one, `AppContainer.savedSession` only keeps songs whose id still has the same title and artist.
 - The last queue is kept by `playback/SessionRepository.kt` in `queue.json`, which is written only when the queue changes, and
   `place.json`, which holds the position in it.
@@ -127,7 +128,7 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 - **Backups** (`Backup.kt`, `BackupActions.kt`): one JSON file with the `UserData`, without picked subtitle files, and the `Settings`. A `format` number says when an older version can't read it.
   Restoring is `forPhone` (its ids become this phone's, or wait) and then `plus`, which only adds; the settings are replaced. `Backups` lives in `AppContainer`, so an open question survives the end of the activity behind Android's file picker.
 - **Playlist files** (`media/M3u.kt`, `PlaylistFiles.kt`): they only hold paths, often of another device. `findPath` takes the file in the very place if the playlist's folder is known, and otherwise the one whose name and folders fit
-  furthest from the end. If several fit equally well and the title doesn't tell them apart, it is "not found": a wrong song would be worse than none. Saving asks MediaStore for the full paths (`DATA`), because other players know nothing else.
+  furthest from the end. The title and length in the playlist decide between several, and against a file of which only the name fits, such as another album's `01.mp3`. In doubt it is "not found": a wrong song would be worse than none. Saving asks MediaStore for the full paths (`DATA`), because other players know nothing else.
 - **A new phone:** `res/xml/data_extraction_rules.xml` lets Android 12 and newer move `userdata.json` and the settings when a new phone is set up from the old one. MediaStore's version is another one there, so the files are looked up again. Nothing goes to
   Google's cloud backup. Android 11 and older have one rule for both, so nothing moves by itself there (`res/xml/backup_rules.xml`). Data without a version is only trusted after an update of Musify, not on a new install.
 
@@ -245,7 +246,7 @@ At runtime:
 | The picture is only decoded while the video screen shows | A video in the background goes on as sound without a second player or a jump, and costs no more than a song. |
 | DataStore with JSON instead of a database | What's stored is small (ids, counts, positions) and always read as a whole. The media itself is already in MediaStore's database. |
 | An in-memory `MediaIndex` | Search, grouping and sorting are plain Kotlin with unit tests. A test builds 10,000 songs in under 2 seconds. |
-| Missing files are skipped, not forgotten | Only deleting a file in Musify removes it from playlists and likes. |
+| Missing files are skipped, not forgotten | Only deleting a file in Musify, or "Remove missing songs", takes it out of playlists and likes. The one exception: an id that Musify never saw a file for is dropped when MediaStore starts over, because it could be any song then. |
 | No per-screen view models | Screens are functions of the repository, `PlayerState` and callbacks, so each one has a preview. |
 | Navigation 3 with a back stack per tab | The stacks are plain lists the app owns. |
 | Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |
@@ -268,3 +269,4 @@ At runtime:
 - [plan_2_local-media-player](plans/plan_2_local-media-player.md): the queue carries its context as playlist metadata, error messages travel as a session command, and drag handles drag at once instead of after a long press.
 - [plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md): the mini player grows with a spring instead of 300 ms, pages end above the bars for TalkBack, the filter chips in Library and Videos have 8 dp more room above and below (their touch areas need it), and the test of the growing cover checks its first picture, not one halfway.
 - [plan_6_crossfade-and-tag-editing](plans/plan_6_crossfade-and-tag-editing.md): `CrossfadeSink` asks whether to level (`level: () -> Boolean`) and reads the gain itself, a cover's uri carries the time of the file's last change instead of `ArtworkLoader.forget`, and `PlaybackService` follows edits instead of `PlayerViewModel.onEdited`.
+- [plan_7_backup-and-move](plans/plan_7_backup-and-move.md): the question before restoring is kept by `Backups` instead of `AppSheet`, so it survives the end of the activity; a backup made on the same phone keeps its ids; backups may have 32 MB, not 50; `findPath` also takes the title, artist and length; a file in the same folder with the same name also needs the same length, or the same title and artist (D4); and `keepSubtitles` drops picked subtitle files that can't be read here.

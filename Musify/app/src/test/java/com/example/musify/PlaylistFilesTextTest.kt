@@ -14,6 +14,23 @@ class PlaylistFilesTextTest {
         assertEquals("There are no songs in “Road”", importedText("Road", 0, 0, 0))
     }
 
+    @Test fun imported_someAreHidden() {
+        assertEquals("Added “Road” with 12 songs. Your settings hide 3 of them.", importedText("Road", 12, 0, 0, hidden = 3))
+        assertEquals("Added “Road” with 2 songs. 1 wasn’t found. Your settings hide 1 of them.", importedText("Road", 2, 0, 1, hidden = 1))
+        assertEquals("Added “Road” with 1 song. Your settings hide it.", importedText("Road", 1, 0, 0, hidden = 1))
+        assertEquals("Added “Road” with 2 songs. Your settings hide them.", importedText("Road", 2, 0, 0, hidden = 2))
+    }
+
+    @Test fun imported_withoutAccessToMusic() {
+        assertEquals("Musify can’t look for the songs in “Road”, because it has no access to your music", importedText("Road", 0, 0, 4, readsAudio = false))
+        assertEquals("Added “Road” with 1 video. 2 weren’t found, because Musify has no access to your music.", importedText("Road", 1, 1, 2, readsAudio = false))
+    }
+
+    @Test fun exported_withoutTheDemo() {
+        assertEquals("Saved 3 songs, without Musify’s demo", exportedText(3, 0, 0, hasDemo = true))
+        assertEquals("Saved 3 songs, without Musify’s demo. 1 isn’t on this phone.", exportedText(3, 0, 1, hasDemo = true))
+    }
+
     @Test fun exported() {
         assertEquals("Saved 3 songs", exportedText(3, 0, 0))
         assertEquals("Saved 1 song and 1 video. 1 isn’t on this phone.", exportedText(2, 1, 1))

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import com.example.musify.data.DemoMedia
 import com.example.musify.data.LIKED_ID
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.counted
@@ -19,6 +20,7 @@ import com.example.musify.media.MediaStoreScanner
 import com.example.musify.media.PlaylistFile
 import com.example.musify.media.findPath
 import com.example.musify.media.parseM3u
+import com.example.musify.media.scanOr
 import com.example.musify.media.withDetails
 import com.example.musify.media.writeM3u
 import com.example.musify.userdata.PhoneFiles
@@ -43,12 +45,14 @@ private const val MAX_BYTES = 5 shl 20
 class PlaylistFiles(
     private val resolver: ContentResolver, private val scanner: MediaStoreScanner, private val user: UserDataRepository,
     private val phone: StateFlow<PhoneFiles?>, private val scope: CoroutineScope,
+    /** Whether the settings show a song or video that is on the phone. */
+    private val isShown: (id: String) -> Boolean,
 ) {
     private val texts = Channel<String>(Channel.UNLIMITED)
     val messages: Flow<String> = texts.receiveAsFlow()
 
     /** The playlist files that Android knows of. */
-    suspend fun onPhone(): List<PlaylistFile> = scanner.playlistFiles()
+    suspend fun onPhone(): List<PlaylistFile> = scanOr(emptyList()) { scanner.playlistFiles() }
 
     /** A file that the user picked somewhere else. Only its name tells what it is: Android has no reliable type for it. */
     fun import(uri: Uri) {
@@ -79,15 +83,15 @@ class PlaylistFiles(
         val name = playlistNameOf(file.name)
         val phone = phone.value ?: return "Musify can’t see the music on this phone yet"
         val (ids, notFound) = withContext(Dispatchers.Default) {
-            val found = parseM3u(bytes).map { phone.findPath(it.path, file.folder, it.title) }
+            val found = parseM3u(bytes).map { phone.findPath(it.path, file.folder, it) }
             found.filterNotNull().distinct() to found.count { it == null }
         }
-        if (ids.isEmpty()) return importedText(name, 0, 0, notFound)
+        if (ids.isEmpty()) return importedText(name, 0, 0, notFound, readsAudio = phone.readsAudio)
         val added = user.updateAndGet {
             val (withPlaylist, id) = createPlaylist(name, System.currentTimeMillis())
             withPlaylist.addToPlaylist(id, ids)
         }
-        return if (added == null) COULD_NOT_SAVE else importedText(name, ids.size, ids.count(::isVideoId), notFound)
+        return if (added == null) COULD_NOT_SAVE else importedText(name, ids.size, ids.count(::isVideoId), notFound, ids.count { !isShown(it) }, phone.readsAudio)
     }
 
     /** Writes a playlist of the user, or Liked, with where each song is right now. */
@@ -97,28 +101,41 @@ class PlaylistFiles(
 
     /** Null when it couldn't be saved. */
     private suspend fun write(file: Uri, playlistId: String): String? {
-        val user = user.current() ?: return null
-        val playlist = user.playlists.firstOrNull { it.id == playlistId }
-        val ids = if (playlistId == LIKED_ID) user.likedTrackIds else playlist?.trackIds ?: return null
-        val paths = scanner.paths()
+        val user = user.current()
+        val playlist = user?.playlists?.firstOrNull { it.id == playlistId }
+        val ids = if (playlistId == LIKED_ID) user?.likedTrackIds else playlist?.trackIds
+        val paths = scanOr(null) { scanner.paths() }
+        if (user == null || ids == null || paths == null) {
+            resolver.write(file, null)
+            return null
+        }
         val there = ids.filter { it in paths }
         val entries = there.map { id -> user.files[id].let { M3uEntry(paths.getValue(id), it?.title, it?.artist, it?.durationMs ?: 0) } }
-        val isSaved = resolver.write(file, writeM3u(playlist?.name ?: "Liked", entries).encodeToByteArray())
-        return if (isSaved) exportedText(there.size, there.count(::isVideoId), ids.size - there.size) else null
+        if (!resolver.write(file, writeM3u(playlist?.name ?: "Liked", entries).encodeToByteArray())) return null
+        val demo = ids.count(DemoMedia::isDemo)
+        return exportedText(there.size, there.count(::isVideoId), ids.size - there.size - demo, demo > 0)
     }
 }
 
 private fun songsAndVideos(count: Int, videos: Int) =
-    listOfNotNull((count - videos).counted("song").takeIf { videos < count }, videos.counted("video").takeIf { videos > 0 }).joinToString(" and ")
+    listOfNotNull((count - videos).counted("song").takeIf { videos < count || count == 0 }, videos.counted("video").takeIf { videos > 0 }).joinToString(" and ")
 
-internal fun importedText(name: String, count: Int, videos: Int, notFound: Int): String = when {
-    count == 0 && notFound == 0 -> "There are no songs in “$name”"
-    count == 0 -> "None of the songs in “$name” are on this phone"
-    else -> "Added “$name” with ${songsAndVideos(count, videos)}" + when (notFound) { 0 -> ""; 1 -> ". 1 wasn’t found."; else -> ". $notFound weren’t found." }
+/** [hidden]: how many of [count] the settings don't show. */
+internal fun importedText(name: String, count: Int, videos: Int, notFound: Int, hidden: Int = 0, readsAudio: Boolean = true): String {
+    if (count == 0) return when {
+        notFound == 0 -> "There are no songs in “$name”"
+        !readsAudio -> "Musify can’t look for the songs in “$name”, because it has no access to your music"
+        else -> "None of the songs in “$name” are on this phone"
+    }
+    val more = listOfNotNull(
+        "$notFound ${if (notFound == 1) "wasn’t" else "weren’t"} found${if (readsAudio) "" else ", because Musify has no access to your music"}.".takeIf { notFound > 0 },
+        "Your settings hide ${if (hidden < count) "$hidden of them" else if (count == 1) "it" else "them"}.".takeIf { hidden > 0 },
+    )
+    return "Added “$name” with ${songsAndVideos(count, videos)}" + if (more.isEmpty()) "" else more.joinToString(" ", prefix = ". ")
 }
 
-internal fun exportedText(count: Int, videos: Int, leftOut: Int): String =
-    "Saved ${songsAndVideos(count, videos)}" + when (leftOut) { 0 -> ""; 1 -> ". 1 isn’t on this phone."; else -> ". $leftOut aren’t on this phone." }
+internal fun exportedText(count: Int, videos: Int, leftOut: Int, hasDemo: Boolean = false): String =
+    "Saved ${songsAndVideos(count, videos)}" + (if (hasDemo) ", without Musify’s demo" else "") + when (leftOut) { 0 -> ""; 1 -> ". 1 isn’t on this phone."; else -> ". $leftOut aren’t on this phone." }
 
 internal fun isPlaylistFile(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8")
 

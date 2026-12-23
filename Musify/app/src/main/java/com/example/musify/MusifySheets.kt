@@ -50,7 +50,6 @@ import com.example.musify.userdata.addToPlaylist
 import com.example.musify.userdata.createPlaylist
 import com.example.musify.userdata.deletePlaylist
 import com.example.musify.userdata.removeFromPlaylist
-import com.example.musify.userdata.removeMissing
 import com.example.musify.userdata.renamePlaylist
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -238,7 +237,7 @@ fun MusifySheets(
             "Remove ${sheet.playlist.missingSongs?.name}?",
             if (sheet.playlist.missing == 1) "It leaves “${sheet.playlist.title}” for good. If the file comes back later, you have to add it again."
             else "They leave “${sheet.playlist.title}” for good. If the files come back later, you have to add them again.",
-            "Remove", onConfirm = { userData.update { removeMissing(sheet.playlist.id, latest::isMissing) } }, onDismiss = dismiss,
+            "Remove", onConfirm = { userData.removeMissing(sheet.playlist.id) }, onDismiss = dismiss,
         )
         is AppSheet.EditSong -> {
             val track = remember(sheet) { repository.track(sheet.trackId) }

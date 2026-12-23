@@ -63,8 +63,8 @@ class Backups(
     fun save(file: Uri) {
         scope.launch {
             val isSaved = withContext(Dispatchers.IO) {
-                val (user, settings) = (user.current() ?: return@withContext false) to (settings.current() ?: return@withContext false)
-                resolver.write(file, writeBackup(user, settings, System.currentTimeMillis()))
+                val (user, settings) = user.current() to settings.current()
+                resolver.write(file, if (user == null || settings == null) null else writeBackup(user, settings, System.currentTimeMillis()))
             }
             texts.send(if (isSaved) "Backup saved" else COULD_NOT_SAVE)
         }
@@ -108,10 +108,14 @@ internal fun <T : Any> ContentResolver.read(file: Uri, use: (InputStream) -> T):
     null
 }
 
-/** False when it couldn't be written. Then the half of it that is there is deleted. */
-internal fun ContentResolver.write(file: Uri, bytes: ByteArray): Boolean {
-    try {
-        (openOutputStream(file, "wt") ?: throw FileNotFoundException("$file")).use { it.write(bytes) }
+/**
+ * False when it couldn't be written, or when there is nothing to write ([bytes] is null). Then what is left is deleted: the half that was written, or the
+ * empty file that Android's picker made. A file that has something in it and wasn't touched stays, for example an older backup.
+ */
+internal fun ContentResolver.write(file: Uri, bytes: ByteArray?, delete: (Uri) -> Unit = { DocumentsContract.deleteDocument(this, it) }): Boolean {
+    var isTouched = false
+    if (bytes != null) try {
+        (openOutputStream(file, "wt") ?: throw FileNotFoundException("$file")).use { isTouched = true; it.write(bytes) }
         return true
     } catch (e: IOException) {
         Log.w(TAG, "Couldn't write $file", e)
@@ -119,7 +123,7 @@ internal fun ContentResolver.write(file: Uri, bytes: ByteArray): Boolean {
         Log.w(TAG, "Couldn't write $file", e)
     }
     try {
-        DocumentsContract.deleteDocument(this, file)
+        if (isTouched || openInputStream(file)?.use { it.read() < 0 } == true) delete(file)
     } catch (e: IOException) {
         Log.d(TAG, "Couldn't delete $file", e)
     } catch (e: RuntimeException) {
