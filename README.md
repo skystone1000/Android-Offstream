@@ -29,8 +29,6 @@ It is not affiliated with Spotify and uses none of Spotify's names, logos or art
 |:-:|:-:|
 | <img src="docs/screenshots/edit-tags.png" width="200" alt="The form for a song's cover, title, artist, album, track number, year and genre"> | <img src="docs/screenshots/widget.png" width="400" alt="The widget with a song's cover, title and buttons"> |
 
-Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshots/).
-
 ## What's in the app
 
 - **Your files:** songs, albums, artists, genres, folders and videos, with their artwork. New files show up by themselves.
@@ -133,6 +131,7 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] [plan_5_adaptive-and-accessible](docs/plans/plan_5_adaptive-and-accessible.md): layouts for tablets, foldables and sideways phones, large text and TalkBack, and a mini player that grows into the player.
 - [x] [plan_6_crossfade-and-tag-editing](docs/plans/plan_6_crossfade-and-tag-editing.md): songs that fade into each other, and correcting the tags and covers of songs and albums.
 - [x] [plan_7_backup-and-move](docs/plans/plan_7_backup-and-move.md): backing up playlists and likes, moving them to a new phone, playlist files, and picture tests of every screen.
+- [x] [plan_8_rename-to-offstream](docs/plans/plan_8_rename-to-offstream.md): a name and package of its own. The app was called Musify before.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 

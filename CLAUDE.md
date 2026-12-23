@@ -53,6 +53,8 @@ the doc's front matter to the date of the change.
 
 Current files: `docs/plans/plan_1_compose-revamp.md`, `docs/plans/plan_2_local-media-player.md`, `docs/plans/plan_3_richer-local-library.md`, `docs/plans/plan_4_beyond-the-app.md`, `docs/plans/plan_5_adaptive-and-accessible.md`, `docs/plans/plan_6_crossfade-and-tag-editing.md`, `docs/plans/plan_7_backup-and-move.md` and `docs/plans/plan_8_rename-to-offstream.md`, so the next plan is `plan_9_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
 
+Until plan 8 the app was called Musify, with the package `com.example.musify` in the folder `Musify/`. Plans 1 to 7 still say so, because they record what was done then.
+
 ## 5. The docs are the source of truth
 
 Treat the docs as the source of truth. If the code and a doc disagree, don't silently follow either one:

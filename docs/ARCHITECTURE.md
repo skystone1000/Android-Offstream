@@ -252,6 +252,7 @@ At runtime:
 | Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |
 | Layouts depend on the window's size, not the device | The same rules then cover split screen, foldables, tablets and a turned phone. No library is needed for four functions. |
 | The mini player grows with Compose's own spring, not a fixed 300 ms | With a fixed time the player jumped to its end when closing. |
+| Backups that say `musify` can be restored too | That was the app's name until [plan 8](plans/plan_8_rename-to-offstream.md). To Android, Offstream is another app, so such a backup is the only way to bring its data along. |
 | Dark-only theme with an original brand | Matches the design, and screenshots can be shared. |
 | `singleTask` and `configChanges` on the activity | "Open with" and the notification return to the running app, and rotation and picture-in-picture don't recreate it. |
 

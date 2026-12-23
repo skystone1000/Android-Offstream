@@ -205,7 +205,7 @@ Paths are relative to `Offstream/app/src/main/java/com/skystone1000/offstream/`.
 
 ## Backup and a new phone
 - **What it does:** Settings, "Your data", **Back up** saves playlists, likes, saved albums and artists, play counts, recently played, places in videos and the settings in one file, wherever you
-  choose. **Restore** opens such a file, says what is in it and how many of its songs aren't on this phone, and adds it to what you have. Nothing is deleted, and only the settings are replaced. The songs themselves aren't in it. When you set up a new phone
+  choose. **Restore** opens such a file, says what is in it and how many of its songs aren't on this phone, and adds it to what you have. Nothing is deleted, and only the settings are replaced. The songs themselves aren't in it. A backup from Musify, the app's old name, can be restored too. When you set up a new phone
   from this one (Android 12 or newer on both), the same data moves by itself. Songs you copy later show up in their playlists.
 - **How it works:** the backup knows each song's folder, name, title, artist and length, and finds it on the other phone by these. Subtitle files you picked and the last queue
   don't come along. Nothing goes to Google's cloud backup.

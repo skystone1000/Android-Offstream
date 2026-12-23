@@ -9,11 +9,10 @@ scope: Repository layout, what each folder and file is responsible for, entry po
 ## Repository layout
 
 ```
-Android-Offstream/                 repository root
+Android-Offstream/                     repository root
 ├── README.md                          project overview and quick start
 ├── CONTRIBUTING.md                    how to contribute
 ├── CLAUDE.md                          standing instructions for Claude sessions
-├── Screenshots/                       screenshots of the original (2021) Java app
 ├── docs/
 │   ├── ARCHITECTURE.md                system design and decisions
 │   ├── CODEBASE.md                    this file
@@ -22,7 +21,7 @@ Android-Offstream/                 repository root
 │   ├── plans/                         plan_<N>_<feature-slug>.md
 │   ├── audits/                        audit_<N>_<feature-slug>.md (none yet)
 │   └── screenshots/                   current app screenshots used by README
-└── Offstream/                            the Gradle project (open this in Android Studio)
+└── Offstream/                         the Gradle project (open this in Android Studio)
     ├── settings.gradle.kts            plugin and dependency repositories, foojay toolchain resolver, includes :app
     ├── build.gradle.kts               declares plugins (apply false)
     ├── gradle.properties              JVM args, configuration cache, AndroidX
