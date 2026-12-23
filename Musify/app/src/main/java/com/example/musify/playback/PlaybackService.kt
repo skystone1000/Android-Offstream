@@ -83,6 +83,7 @@ class PlaybackService : MediaLibraryService() {
     /** The item whose playing time is being counted. */
     private val playTime = PlayTimeTracker(SystemClock::elapsedRealtime)
     private var counted: StoredItem? = null
+    private var isReadingAgain = false
     private var countedDurationMs = 0L
 
     /** The queue as stored items, rebuilt only when the queue changes. */
@@ -144,6 +145,7 @@ class PlaybackService : MediaLibraryService() {
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (isReadingAgain) return // Still the same play of the same song.
             countPlay()
             // Here and not in the UI, which does nothing while the app is in the background.
             updateVolume { onItem(isVideo = mediaItem?.toStoredItem()?.isVideo == true) }
@@ -369,17 +371,23 @@ class PlaybackService : MediaLibraryService() {
     /** What the player has loaded of this song is from the old file, where everything was in another place. */
     private fun readAgain(id: String) {
         val now = player.currentMediaItemIndex
-        val next = player.nextMediaItemIndex
         if (player.currentMediaItem?.mediaId == id) {
+            isReadingAgain = true
             // As a new item next to the old one, because the player keeps what it has of an item that is only replaced.
             player.addMediaItem(now + 1, checkNotNull(player.currentMediaItem))
             player.seekTo(now + 1, player.currentPosition)
             player.removeMediaItem(now)
-        } else if (next != C.INDEX_UNSET && player.getMediaItemAt(next).mediaId == id) {
+            isReadingAgain = false
+        } else if (upcoming().take(LOADED_AHEAD).any { player.getMediaItemAt(it).mediaId == id }) {
             // It may be loaded already, for a change without a gap. A jump drops that, and this one is too short to hear.
             player.seekTo((player.currentPosition - SHORT_JUMP_MS).coerceAtLeast(0))
         }
     }
+
+    /** The places in the queue after the current one, in the order in which they will play. */
+    private fun upcoming(): Sequence<Int> = generateSequence(player.currentMediaItemIndex) { index ->
+        player.currentTimeline.getNextWindowIndex(index, player.repeatMode, player.shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
+    }.drop(1)
 
     /** What decodes and plays. Only the end is Musify's own: it fades songs into each other and levels their volume. */
     private fun renderers() = object : DefaultRenderersFactory(this) {
@@ -538,6 +546,9 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         const val TICK_SECONDS = 5
         const val SHORT_JUMP_MS = 20L
+
+        /** How many songs the player may have loaded after the current one. It loads less than a minute of sound. */
+        const val LOADED_AHEAD = 5
         const val SAVE_SESSION_SECONDS = 30
     }
 }

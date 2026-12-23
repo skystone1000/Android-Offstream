@@ -47,7 +47,10 @@ data class VideoRow(
     val uri: String? = null,
 )
 
-/** MediaStore's TRACK is `disc * 1000 + track`. Returns the track, or null when there is none. */
+/** MediaStore's TRACK is `disc * 1000 + track`. Returns the disc, which is 1 when there is none. */
+fun discNumberOf(raw: Int?): Int = ((raw ?: 0) / 1000).coerceAtLeast(1)
+
+/** The track in MediaStore's TRACK, or null when there is none. */
 fun trackNumberOf(raw: Int?): Int? = raw?.takeIf { it > 0 }?.let { it % 1000 }?.takeIf { it > 0 }
 
 /**

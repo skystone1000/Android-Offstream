@@ -17,7 +17,7 @@ import com.example.musify.userdata.StoredSession
 
 fun Track.toStoredItem() = StoredItem(id, uri, title, artistNames, isVideo)
 
-fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle, collectionId, trackNumber, artworkUri ?: uri).buildUpon()
+fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle, collectionId, trackNumber, discNumber, artworkUri ?: uri).buildUpon()
     .setSubtitleConfigurations(
         subtitles.mapIndexed { i, file ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(file.uri)).setId(file.uri).setMimeType(file.mimeType).setLanguage(file.language).setLabel(file.label)
@@ -32,9 +32,9 @@ private const val ALBUM_ID = "albumId"
 
 /**
  * [ArtworkBitmapLoader] reads the cover or a frame from the file, so its artwork uri is the item's own, if need be with the time of the last change.
- * The album and the track number tell [CrossfadeSink] which songs belong together.
+ * The album, the disc and the track number tell [CrossfadeSink] which songs belong together.
  */
-fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackNumber: Int? = null, artworkUri: String = uri): MediaItem = MediaItem.Builder()
+fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackNumber: Int? = null, discNumber: Int = 1, artworkUri: String = uri): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(uri)
     .setMediaMetadata(
@@ -43,6 +43,7 @@ fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackN
             .setArtist(artist)
             .setAlbumTitle(albumTitle.ifEmpty { null })
             .setTrackNumber(trackNumber)
+            .setDiscNumber(discNumber)
             .setExtras(Bundle().apply { putString(ALBUM_ID, albumId) })
             .setArtworkUri(Uri.parse(artworkUri))
             .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -98,6 +99,7 @@ fun MediaItem.toFadeItem(durationMs: Long) = FadeItem(
     albumId = mediaMetadata.extras?.getString(ALBUM_ID).orEmpty(),
     trackNumber = mediaMetadata.trackNumber,
     durationMs = durationMs.coerceAtLeast(0),
+    discNumber = mediaMetadata.discNumber ?: 1,
 )
 
 /** Where the queue came from. It travels as the player's playlist metadata, so the service and a new activity see it. */

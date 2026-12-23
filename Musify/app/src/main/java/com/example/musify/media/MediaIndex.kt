@@ -24,8 +24,10 @@ class MediaIndex private constructor(
     val folders: List<MediaCollection>,
     val genres: List<MediaCollection>,
     val videos: List<Video>,
+    hidden: List<Track> = emptyList(),
 ) {
     private val tracksById = tracks.associateBy { it.id }
+    private val hiddenByAlbum = hidden.groupBy { it.collectionId }
     private val videosById = videos.associateBy { it.id }
     private val artistsById = artists.associateBy { it.id }
     private val collectionsById = (albums + folders + genres).associateBy { it.id }
@@ -58,6 +60,9 @@ class MediaIndex private constructor(
         )
     }
 
+    /** Songs of an album that the settings hide, because they are short or in a hidden folder. They aren't in anything else here. */
+    fun hiddenIn(albumId: String): List<Track> = hiddenByAlbum[albumId].orEmpty()
+
     companion object {
         val Empty = MediaIndex(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
@@ -70,16 +75,16 @@ class MediaIndex private constructor(
             excludedFolders: Set<String> = emptySet(),
             sidecars: Sidecars = Sidecars(emptyList()),
         ): MediaIndex {
-            val rows = audio.filter { row ->
+            fun isShown(row: AudioRow): Boolean {
                 val longEnough = row.durationMs == 0L || row.durationMs >= minTrackDurationMs || row.uri != null
-                longEnough && !isExcluded(row.folder, excludedFolders)
+                return longEnough && !isExcluded(row.folder, excludedFolders)
             }
-            val albumOrder = HashMap<String, Int>(rows.size)
+            val albumOrder = HashMap<String, Int>(audio.size)
             val genreNames = HashMap<String, List<String>>()
-            val tracks = rows.map { row ->
+            fun trackOf(row: AudioRow): Track {
                 val albumId = "al${row.albumId}"
                 val uri = row.uri ?: "$audioBaseUri/${row.id}"
-                Track(
+                return Track(
                     id = "t${row.id}",
                     title = titleOf(row.title, row.displayName),
                     artistIds = listOf("ar${row.artistId}"),
@@ -97,11 +102,14 @@ class MediaIndex private constructor(
                     mimeType = row.mimeType,
                     lyricsUri = sidecars.lyricsUri(row.folder, row.displayName),
                     genre = known(row.genre),
+                    discNumber = discNumberOf(row.rawTrack),
                 ).also {
                     albumOrder[it.id] = albumPosition(row.rawTrack)
                     genreNames[it.id] = genresOf(row.genre)
                 }
-            }.sortedWith(byTitle)
+            }
+            val (shown, hidden) = audio.partition(::isShown)
+            val tracks = shown.map(::trackOf).sortedWith(byTitle)
 
             val albums = tracks.groupBy { it.collectionId }.map { (id, songs) ->
                 val ordered = songs.sortedBy { albumOrder.getValue(it.id) } // stable, so ties stay in title order
@@ -169,7 +177,7 @@ class MediaIndex private constructor(
                 )
             }.sortedByDescending { it.dateAddedSec }
 
-            return MediaIndex(tracks, albums, artists, folders, genres, videos)
+            return MediaIndex(tracks, albums, artists, folders, genres, videos, hidden.map(::trackOf).sortedWith(byTitle))
         }
 
         private val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, Track::title)
@@ -182,7 +190,7 @@ class MediaIndex private constructor(
         /** Sorts by disc, then track. Files without a disc count as disc 1, files without a track go last. */
         private fun albumPosition(raw: Int?): Int {
             val track = trackNumberOf(raw) ?: return Int.MAX_VALUE
-            return (raw!! / 1000).coerceAtLeast(1) * 1000 + track
+            return discNumberOf(raw) * 1000 + track
         }
     }
 }

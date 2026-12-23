@@ -40,6 +40,8 @@ data class Track(
     val subtitles: List<SubtitleFile> = emptyList(),
     /** As the file's tag has it, maybe several in one. */
     val genre: String? = null,
+    /** 1 as well when the file doesn't say, or the album has only one. */
+    val discNumber: Int = 1,
 )
 
 enum class CollectionType(val label: String) { Album("Album"), Playlist("Playlist"), Folder("Folder"), Genre("Genre") }

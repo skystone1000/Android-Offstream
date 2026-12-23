@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.musify.userdata.StoredItem
 import java.io.ByteArrayOutputStream
@@ -133,6 +134,27 @@ class CrossfadeSinkTest {
         assertEquals("no fade yet", 0.0, level(880, 2.0, 2.9), 0.01)
         assertTrue("now there is one", level(880, 9.4, 9.6) > 0.3 && level(660, 9.4, 9.6) > 0.3)
         assertLoudness(1..158, 0.5)
+    }
+
+    @Test fun twoSongsInAnotherFormat_fadeIntoEachOther() = result("formats") {
+        assertEquals(listOf("a", "b", "c"), songs)
+        assertEquals("the output isn't opened again", 1, parts.size)
+        assertSeconds(4.0 + 9 + 9 - 2 * 3)
+        assertLoudness(1..158, 0.5)
+        assertNoClick()
+        assertEquals(0.5, level(660, 11.0, 15.0), 0.005)
+    }
+
+    @Test fun shuffled_beforeTheFade() = result("shuffled") {
+        assertEquals(listOf("a", "c", "b"), songs)
+        assertEquals("the song that was next isn't heard yet", 0.0, level(880, 0.0, 8.0), 0.01)
+        assertTrue("it fades into the new next one", level(660, 7.0, 8.0) > 0.1)
+    }
+
+    @Test fun setToRepeat_beforeTheFade() = result("repeated") {
+        assertEquals("the next song isn't heard", 0.0, loudest(880), 0.01)
+        assertTrue("$seconds", seconds > 9.5)
+        assertEquals(listOf("a", "a"), songs)
     }
 
     @Test fun aShortSong_fadesForHalfOfItself() = result("short") {
@@ -287,7 +309,7 @@ class CrossfadeSinkTest {
                 instrumentation.context.assets.open(name).use { from -> File(folder, name).outputStream().use(from::copyTo) }
             }
             tone("a12.wav", 440, 12); tone("b12.wav", 880, 12); tone("b2.wav", 880, 2); tone("b8.wav", 880, 8); tone("c8.wav", 660, 8); tone("c12.wav", 660, 12)
-            tone("mono6.wav", 880, 6, rate = 48_000, channels = 1); tone("mono9.wav", 880, 9, rate = 48_000, channels = 1)
+            tone("mono6.wav", 880, 6, rate = 48_000, channels = 1); tone("mono9.wav", 880, 9, rate = 48_000, channels = 1); tone("monoC9.wav", 660, 9, rate = 48_000, channels = 1)
             val a = item("a", "a12.wav")
             val b = item("b", "b12.wav")
             val halves = listOf(item("a", "part1.mp3", "album", 1), item("b", "part2.mp3", "album", 2))
@@ -297,6 +319,9 @@ class CrossfadeSinkTest {
                 Scenario("off", halves, 0, 5_000),
                 Scenario("album", halves, 6, 5_000),
                 Scenario("format", listOf(a, item("b", "mono9.wav")), 3, 6_000),
+                Scenario("formats", listOf(a, item("b", "mono9.wav"), item("c", "monoC9.wav")), 3, 8_000),
+                Scenario("shuffled", listOf(a, b, item("c", "c12.wav")), 4, 3_000, steps = listOf(2_000L to { it.setShuffleOrder(DefaultShuffleOrder(intArrayOf(0, 2, 1), 0)); it.shuffleModeEnabled = true })),
+                Scenario("repeated", listOf(a, b), 4, 3_000, steps = listOf(2_000L to { it.repeatMode = Player.REPEAT_MODE_ONE }, 10_500L to { it.pause() })),
                 Scenario("video", listOf(a, item("b", "mono6.wav", video = true)), 6, 9_000),
                 Scenario("replaced", listOf(a, b), 6, 3_000, steps = listOf(2_000L to { it.replaceMediaItem(1, item("c", "c12.wav")) })),
                 Scenario("paused", listOf(a, b), 6, 4_000, steps = listOf(3_500L to { it.pause() }, 4_500L to { it.play() }, 5_000L to { it.playbackParameters = PlaybackParameters(1.5f) })),

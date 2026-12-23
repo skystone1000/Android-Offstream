@@ -1,6 +1,5 @@
 package com.example.musify.media
 
-import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
@@ -24,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -31,7 +31,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Edits songs of its own in the phone's library. Android asks nothing for files that an app made itself. */
+/** Edits songs of its own in the phone's library. */
 @RunWith(AndroidJUnit4::class)
 class TagEditingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -39,25 +39,9 @@ class TagEditingTest {
     private val resolver = context.contentResolver
     private val workDir = File(context.filesDir, "edit-test")
     private val files = MediaSongFiles(resolver, workDir)
-    private val songs = ArrayList<Uri>()
+    @get:Rule val songs = TestSongs()
 
-    @After fun tearDown() {
-        songs.forEach { resolver.delete(it, null, null) }
-        workDir.deleteRecursively()
-    }
-
-    private fun song(asset: String, type: String): Uri {
-        val values = ContentValues().apply {
-            put(Media.DISPLAY_NAME, "edit-test-${System.nanoTime()}.${asset.substringAfterLast('.')}")
-            put(Media.MIME_TYPE, type)
-            put(Media.RELATIVE_PATH, "Music/MusifyTest")
-            put(Media.IS_PENDING, 1)
-        }
-        val uri = checkNotNull(resolver.insert(Media.EXTERNAL_CONTENT_URI, values)).also(songs::add)
-        resolver.openOutputStream(uri)!!.use { out -> instrumentation.context.assets.open(asset).use { it.copyTo(out) } }
-        resolver.update(uri, ContentValues().apply { put(Media.IS_PENDING, 0) }, null, null)
-        return uri
-    }
+    @After fun tearDown() { workDir.deleteRecursively() }
 
     private fun cover() = ByteArrayOutputStream().also { out ->
         Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }.compress(Bitmap.CompressFormat.JPEG, 90, out)
@@ -99,7 +83,7 @@ class TagEditingTest {
     }
 
     private fun editAndRead(asset: String, type: String) = runBlocking {
-        val uri = song(asset, type)
+        val uri = songs.add(asset, type)
         val before = row(uri)
         val editor = TagEditor(files, workDir)
         var seen = files.generations(listOf("$uri"))
@@ -112,12 +96,12 @@ class TagEditingTest {
 
         // And shorter again, without a cover.
         seen = files.generations(listOf("$uri"))
-        val size = files.size("$uri")
+        val size = files.open("$uri").use { it.size }
         editor.edit(listOf(EditedSong("$uri", "")), TagEdit(title = "B", cover = CoverEdit.Remove))
         files.awaitScan(seen)
         assertEquals("B", row(uri)[1])
         assertNull(picture(uri))
-        assertEquals("the end of the old file is gone", true, files.size("$uri") < size)
+        assertEquals("the end of the old file is gone", true, files.open("$uri").use { it.size } < size)
         assertPlaysToItsEnd(uri)
         assertEquals(emptyList<EditedSong>(), editor.interrupted())
         println("$asset ${before[7]}")

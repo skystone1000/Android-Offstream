@@ -41,7 +41,7 @@ data class TagForm(val title: String?, val artist: String?, val album: String?, 
         check(TagField.Title, "A song needs a title") { it.isNotEmpty() }
         if (title == null) check(TagField.Album, "An album needs a name") { it.isNotEmpty() }
         check(TagField.TrackNumber, "Use 1 to 999") { it.isEmpty() || it.numberIn(1..999) }
-        check(TagField.Year, "Use 1000 to 2999") { it.isEmpty() || it.numberIn(1000..2999) }
+        check(TagField.Year, "Use 1000 to 2999") { it.isEmpty() || (it.length == 4 && it.numberIn(1000..2999)) }
     }
 }
 

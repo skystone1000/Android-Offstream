@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -29,14 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import com.example.musify.data.model.MediaCollection
 import com.example.musify.data.model.Track
-import com.example.musify.media.rememberArtwork
 import com.example.musify.media.tags.CoverEdit
 import com.example.musify.media.tags.EditedSong
 import com.example.musify.media.tags.SongEditing
 import com.example.musify.media.tags.TagEdit
-import com.example.musify.ui.components.ArtworkSize
 import com.example.musify.ui.components.ButtonVariant
 import com.example.musify.ui.components.ConfirmDialog
 import com.example.musify.ui.components.EditTagsSheet
@@ -80,11 +80,11 @@ private fun rememberWriteRequest(onAllowed: () -> Unit): (uris: List<String>) ->
 }
 
 /**
- * The edit form for [tracks]: one song, or the songs of [album]. It stays open behind Android's question, so that a no loses nothing. What was
+ * The edit form for [tracks]: one song, or the songs of [album], of which the settings hide the last [hidden]. It stays open behind Android's question, so that a no loses nothing. What was
  * typed and picked is saved, because Android may end the activity behind its own screens.
  */
 @Composable
-fun EditTags(tracks: List<Track>, album: MediaCollection?, editing: SongEditing, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
+fun EditTags(tracks: List<Track>, album: MediaCollection?, hidden: Int, editing: SongEditing, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pip = LocalPipHost.current
@@ -100,7 +100,7 @@ fun EditTags(tracks: List<Track>, album: MediaCollection?, editing: SongEditing,
         value = picked?.let { path -> withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path)?.asImageBitmap() } }
     }
     val first = album?.artworkUri ?: tracks.first().artworkUri
-    val hasCover = rememberArtwork(first, ArtworkSize.ROW) != null
+    val hasCover by produceState(false, tracks) { value = withContext(Dispatchers.IO) { tracks.any { context.hasOwnCover(it) } } }
 
     val changes = new.changes(old)
     val errors = new.errors(old)
@@ -127,6 +127,7 @@ fun EditTags(tracks: List<Track>, album: MediaCollection?, editing: SongEditing,
     }
     EditTagsSheet(
         songs = if (album != null) tracks.size else null,
+        hidden = hidden,
         cover = FormCover(first.takeUnless { isRemoved }, (album?.color ?: tracks.first().color), pickedCover),
         fields = fields,
         errors = errors,
@@ -139,6 +140,19 @@ fun EditTags(tracks: List<Track>, album: MediaCollection?, editing: SongEditing,
         onSave = { ask(tracks.map { it.uri }) },
         onDismiss = onDismiss,
     )
+}
+
+/** Whether the file itself has a cover. Android also shows a picture that lies in the song's folder, which an edit can't remove. */
+private fun Context.hasOwnCover(track: Track): Boolean {
+    val reader = MediaMetadataRetriever()
+    return try {
+        reader.setDataSource(this, track.uri.toUri())
+        reader.embeddedPicture != null
+    } catch (e: RuntimeException) { // It throws all kinds of them for files that it can't read.
+        false
+    } finally {
+        reader.release()
+    }
 }
 
 private const val COVER_PX = 1_000
@@ -165,18 +179,16 @@ private fun Context.coverFrom(picture: Uri): String? = try {
     null
 }
 
-/** After an edit that didn't get to its end: offers to put the old file back. After a no, it asks again at the next start. */
+/** After an edit that didn't get to its end: offers to put the old file back. After a no, it asks again after the next edit or at the next start. */
 @Composable
 fun RestoreEdits(editing: SongEditing, songs: List<EditedSong>) {
     val ask = rememberWriteRequest { if (hasWriteRequest) editing.restore() }
-    val uris = songs.map { it.uri }
-    var isAnswered by rememberSaveable(uris) { mutableStateOf(false) }
-    if (songs.isEmpty() || isAnswered) return
+    if (songs.isEmpty()) return
     val one = songs.singleOrNull()
     ConfirmDialog(
         if (one != null) "Restore “${one.title}”?" else "Restore ${songs.size} songs?",
         if (one != null) "Editing this song was interrupted, so its file may be damaged. Musify kept a copy from before the edit."
         else "Editing these songs was interrupted, so their files may be damaged. Musify kept copies from before the edit.",
-        "Restore", onConfirm = { ask(uris) }, onDismiss = { isAnswered = true }, variant = ButtonVariant.Primary, cancelLabel = "Not now",
+        "Restore", onConfirm = { ask(songs.map { it.uri }) }, onDismiss = editing::notNow, variant = ButtonVariant.Primary, cancelLabel = "Not now",
     )
 }

@@ -162,7 +162,7 @@ fun MusifySheets(
                     onRename = { onSheet(AppSheet.RenamePlaylist(c)) }.takeIf { c.isUserPlaylist },
                     onDeletePlaylist = { onSheet(AppSheet.DeletePlaylist(c)) }.takeIf { c.isUserPlaylist },
                     // Changing only some of them would tear the album apart.
-                    onEdit = { onSheet(AppSheet.EditAlbum(c.id)) }.takeIf { c.type == CollectionType.Album && songs.isNotEmpty() && songs.all(::canEdit) },
+                    onEdit = { onSheet(AppSheet.EditAlbum(c.id)) }.takeIf { c.type == CollectionType.Album && songs.isNotEmpty() && (songs + repository.hiddenIn(c.id)).all(::canEdit) },
                 ),
                 dismiss,
             )
@@ -217,11 +217,14 @@ fun MusifySheets(
         )
         is AppSheet.EditSong -> {
             val track = remember(sheet) { repository.track(sheet.trackId) }
-            if (track == null) LaunchedEffect(sheet) { dismiss() } else EditTags(listOf(track), null, editing, onMessage, dismiss)
+            if (track == null) LaunchedEffect(sheet) { dismiss() } else EditTags(listOf(track), null, 0, editing, onMessage, dismiss)
         }
         is AppSheet.EditAlbum -> {
             val album = remember(sheet) { repository.collection(sheet.albumId) }
-            if (album == null) LaunchedEffect(sheet) { dismiss() } else EditTags(remember(album) { repository.tracksOf(album) }, album, editing, onMessage, dismiss)
+            if (album == null) LaunchedEffect(sheet) { dismiss() } else {
+                val hidden = remember(album) { repository.hiddenIn(album.id) }
+                EditTags(remember(album) { repository.tracksOf(album) + hidden }, album, hidden.size, editing, onMessage, dismiss)
+            }
         }
     }
 }

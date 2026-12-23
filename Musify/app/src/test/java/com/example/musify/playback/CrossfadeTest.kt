@@ -29,6 +29,14 @@ class CrossfadeTest {
     }
 
     @Test
+    fun theNextDisc_followsTheLastSong() {
+        val end = a.copy(discNumber = 1, trackNumber = 12)
+        assertEquals(0, fadeMs(6, end, b.copy(albumId = "al1", discNumber = 2, trackNumber = 1)))
+        assertEquals("only its first song", 6_000, fadeMs(6, end, b.copy(albumId = "al1", discNumber = 2, trackNumber = 13)))
+        assertEquals("not the disc after that", 6_000, fadeMs(6, end, b.copy(albumId = "al1", discNumber = 3, trackNumber = 1)))
+    }
+
+    @Test
     fun aRepeatedSong_andVideos_dontFade() {
         assertEquals(0, fadeMs(6, a, a))
         assertEquals(0, fadeMs(6, a, b.copy(isVideo = true)))

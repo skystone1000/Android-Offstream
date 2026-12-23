@@ -154,6 +154,15 @@ class TagWritingTest {
         assertEquals(mp3.size, file.size - 128 - 10 - sizeAt(file, 6, true))
     }
 
+    /** Nobody says in which alphabet the old block is. A player guesses, and it needs the same bytes for the same guess. */
+    @Test fun mp3_theOldBlock_keepsItsBytes() {
+        val cyrillic = byteArrayOf(0xCA.toByte(), 0xE8.toByte(), 0xED.toByte(), 0xEE.toByte())
+        val block = id3v1("Old title", ByteArray(30), genre = 17).also { cyrillic.copyOf(30).copyInto(it, 33) }
+        val file = edited(mp3 + block, TagEdit(title = "New"))
+        assertArrayEquals(byteArrayOf(0) + cyrillic, frames(file).single { it.first == "TPE1" }.second)
+        assertEquals("New", text(file, "TIT2"))
+    }
+
     @Test fun mp3_whatCantBeKept_isRefused() {
         assertRefused(id3(2) + mp3)
         assertRefused(id3(3, "TIT2" to latin("Old"), flags = 0x80) + mp3)
@@ -243,8 +252,20 @@ class TagWritingTest {
         assertArrayEquals(sound, after)
     }
 
+    @Test fun flac_emptySpaceAfterTheLines_isNoDamage() {
+        val (old, sound) = blocks(flac)
+        val file = edited(flac(old.take(1) + Block(4, comments("TITLE=Old", "ARTIST=One").data + ByteArray(20)), sound), TagEdit(title = "New"))
+        assertEquals(listOf("ARTIST=One", "TITLE=New"), comments(blocks(file).first[1]).sorted())
+    }
+
     @Test fun flac_damaged_isRefused() {
         assertRefused(fullFlac().copyOf(300))
+        // More lines than it says there are: they would be lost.
+        val two = comments("TITLE=Old", "ARTIST=One").data
+        for (count in listOf(1, 0, -1)) {
+            val (all, after) = blocks(flac)
+            assertRefused(flac(all.take(1) + Block(4, two.copyOf(8) + little(count) + two.copyOfRange(12, two.size)), after))
+        }
         val (old, sound) = blocks(flac)
         assertRefused(flac(old.drop(1), sound))
         assertRefused(flac(old, ByteArray(400)))
@@ -367,6 +388,8 @@ class TagWritingTest {
         assertRefused(indexFirst.copyOf(indexFirst.size / 2))
         assertRefused(indexLast.copyOf(indexLast.size / 2))
         assertRefused(indexFirst.copyOf(600))
+        // Android hides a recorded place by writing zeros over it. Saving that would really delete it.
+        assertRefused(rebuilt(indexLast, fullTags + size(30, false) + ByteArray(26)))
         assertRefused(rebuilt(indexLast, fullTags + byteArrayOf(0, 0, 0, 99) + "©cmt".toByteArray(Charsets.ISO_8859_1)))
     }
 

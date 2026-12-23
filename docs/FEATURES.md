@@ -139,7 +139,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 
 ## Crossfade
 - **What it does:** "Crossfade" in Settings fades each song into the next over 3, 6 or 12 seconds. It is off by default. Songs that
-  follow each other on the same album play on without a fade or a gap, and videos never fade. Short songs get a shorter fade, at
+  follow each other on the same album, also from one disc to the next, play on without a fade or a gap, and videos never fade. Short songs get a shorter fade, at
   most half of the song. When the fade starts, the app already shows the next song.
 - **How it works:** the player's own output mixes the end of one song with the start of the next. Skipping, or stopping at the end
   of a song with the sleep timer, doesn't fade. A new choice counts from the next song on.
@@ -186,12 +186,12 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 
 ## Editing tags and covers
 - **What it does:** "Edit" in the `…` menu of a song changes its title, artist, album, track number, year, genre and cover. For an album it changes the name, year, genre and cover
-  of all its songs. Android asks before each edit. The changes are in the files themselves, so other apps see them too. It works for MP3, M4A and FLAC files on Android 11 and newer; other
+  of all its songs, also of those that Musify hides because they are short or in a hidden folder. The form says how many. Android asks before each edit. The changes are in the files themselves, so other apps see them too. It works for MP3, M4A and FLAC files on Android 11 and newer; other
   songs have no "Edit", and an album only has it when all its songs can be edited.
 - **How it works:** only what was changed is written, and the sound stays the same to the byte. A song that is playing goes on at the same place. Likes, playlists and play
   counts stay with the song, and a renamed album stays saved. Covers come from Android's photo picker, which needs no permission, and are saved as a square of at most 1000 pixels.
-  Musify keeps a copy of each song until the new file is written and checked. If that was interrupted, it offers to restore the song at the next start. A file with tags that
-  Musify doesn't fully understand is left as it is, with a message.
+  Musify keeps a copy of each song until the new file is written and checked. If that was interrupted, it offers to restore the song at the next start, and after a "Not now" again after the next edit. A file with tags that
+  Musify doesn't fully understand is left as it is, with a message. "Remove cover" only shows for a cover in the file itself, not for a picture that lies in the song's folder.
 - **Files:** `EditTags.kt`, `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `media/tags/`.
 
 ## Settings

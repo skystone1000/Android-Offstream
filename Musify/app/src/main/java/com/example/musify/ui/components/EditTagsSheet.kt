@@ -38,11 +38,11 @@ data class FormCover(val artworkUri: String?, val color: Color, val picked: Imag
 
 /**
  * EditTagsSheet: changes the tags of a song, or of a whole album. It shows the [fields] it gets. [songs] is how many an album
- * has, or null for a single song.
+ * has, or null for a single song. [hidden] is how many of those the settings hide.
  */
 @Composable
 fun EditTagsSheet(
-    songs: Int?, cover: FormCover, fields: Map<TagField, TextFieldState>, errors: Map<TagField, String>, canSave: Boolean,
+    songs: Int?, hidden: Int, cover: FormCover, fields: Map<TagField, TextFieldState>, errors: Map<TagField, String>, canSave: Boolean,
     onChangeCover: () -> Unit, onRemoveCover: (() -> Unit)?, onSave: () -> Unit, onDismiss: () -> Unit,
 ) = MusifySheet(
     onDismiss,
@@ -79,12 +79,17 @@ fun EditTagsSheet(
                 ),
             )
         }
+        val also = when (hidden) {
+            0 -> ""
+            1 -> " One of them is hidden in Musify."
+            else -> " $hidden of them are hidden in Musify."
+        }
         val saved = "Saved in the file itself, so other apps see it too."
         Text(
             when (songs) {
                 null -> saved
                 1 -> "Changes the album’s song. $saved"
-                else -> "Changes all $songs songs. $saved"
+                else -> "Changes all $songs songs.$also $saved"
             },
             style = MaterialTheme.typography.bodySmall, color = MusifyColors.TextMuted,
         )
@@ -95,5 +100,5 @@ fun EditTagsSheet(
 @Composable
 private fun EditTagsSheetPreview() = MusifyTheme {
     val fields = TagField.entries.associateWith { TextFieldState(if (it.isNumber) "2021" else "Glass Highway") }
-    EditTagsSheet(null, FormCover(null, MusifyColors.Ember), fields, emptyMap(), canSave = true, {}, {}, {}, {})
+    EditTagsSheet(null, 0, FormCover(null, MusifyColors.Ember), fields, emptyMap(), canSave = true, {}, {}, {}, {})
 }

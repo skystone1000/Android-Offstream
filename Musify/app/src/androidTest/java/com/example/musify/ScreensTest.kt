@@ -26,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -39,6 +40,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -49,6 +51,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.then
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
@@ -64,9 +67,11 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.musify.data.LocalMusicRepository
 import com.example.musify.data.PreviewData
+import com.example.musify.data.model.Track
 import com.example.musify.data.model.asTrack
 import com.example.musify.media.FolderSummary
 import com.example.musify.media.MediaAccess
@@ -356,7 +361,7 @@ class ScreensTest {
         "edit song with errors" to { EditSong(mapOf(TagField.Title to "A song needs a title", TagField.Year to "Use 1000 to 2999")) },
         "edit album" to {
             val fields = remember { listOf(TagField.Album, TagField.Year, TagField.Genre).associateWith { TextFieldState("Demo") } }
-            EditTagsSheet(12, FormCover(null, MusifyColors.Ember), fields, emptyMap(), canSave = true, {}, {}, {}, {})
+            EditTagsSheet(12, 2, FormCover(null, MusifyColors.Ember), fields, emptyMap(), canSave = true, {}, {}, {}, {})
         },
         "restore an edit" to { ConfirmDialog("Restore “Glass Highway”?", "Editing this song was interrupted, so its file may be damaged. Musify kept a copy from before the edit.", "Restore", {}, {}, ButtonVariant.Primary, "Not now") },
     )
@@ -364,7 +369,7 @@ class ScreensTest {
     @Composable
     private fun EditSong(errors: Map<TagField, String> = emptyMap(), onSave: () -> Unit = {}) {
         val fields = remember { TagField.entries.associateWith { TextFieldState(if (it.isNumber) "2021" else "Glass Highway") } }
-        EditTagsSheet(null, FormCover(null, MusifyColors.Ember), fields, errors, canSave = errors.isEmpty(), {}, {}, onSave, {})
+        EditTagsSheet(null, 0, FormCover(null, MusifyColors.Ember), fields, errors, canSave = errors.isEmpty(), {}, {}, onSave, {})
     }
 
     /** In the lower half of a split screen, there is little room for the form. */
@@ -372,8 +377,27 @@ class ScreensTest {
         var saved = 0
         show(SPLIT, 2f) { EditSong { saved++ } }
         rule.onNodeWithContentDescription("Genre").performScrollTo().performClick()
+        // The keyboard slides in and moves the button, and the test wouldn't wait for that.
+        var top = -1f
+        rule.waitUntil(5_000) {
+            Thread.sleep(200)
+            val now = rule.onNodeWithText("Save").fetchSemanticsNode().positionInRoot.y
+            (now == top).also { top = now }
+        }
         rule.onNodeWithText("Save").assertIsDisplayed().performClick()
         assertEquals(1, saved)
+    }
+
+    /** Android may end the app behind its own question or behind the pictures. */
+    @Test fun editForm_keepsWhatWasTyped() {
+        val app = ApplicationProvider.getApplicationContext<MusifyApplication>()
+        val song = Track("t0", "Old", listOf("ar0"), "Artist", "al0", MusifyColors.Ember, 60_000, uri = "content://media/external/audio/media/0")
+        val tester = StateRestorationTester(rule)
+        tester.setContent { MusifyTheme { EditTags(listOf(song), null, 0, app.container.editing, {}, {}) } }
+        rule.onNodeWithContentDescription("Title").performTextReplacement("New")
+        tester.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("New").assertExists()
+        rule.onNodeWithText("Save").assertIsEnabled()
     }
 
     @Test fun editForm_saysWhatIsWrong() {

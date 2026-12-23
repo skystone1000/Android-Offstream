@@ -47,6 +47,20 @@ class MediaIndexTest {
         assertEquals("$AUDIO_BASE/1#1700", i.artists.single().artworkUri)
     }
 
+    @Test fun discs_areCountedFromOne() {
+        val i = index(row(id = 1, rawTrack = 2003), row(id = 2, rawTrack = 3), row(id = 3))
+        assertEquals(listOf(2 to 3, 1 to 3, 1 to null), listOf("t1", "t2", "t3").map { id -> i.track(id)!!.let { it.discNumber to it.trackNumber } })
+    }
+
+    /** They are in the files of the album too, so an edit of the album has to change them. */
+    @Test fun hiddenSongs_areStillPartOfTheirAlbum() {
+        val i = index(row(id = 1, albumId = 5), row(id = 2, albumId = 5, durationMs = 20_000), row(id = 3, albumId = 5, folder = "Hidden/"), row(id = 4, albumId = 6, durationMs = 20_000), excluded = setOf("Hidden/"))
+        assertEquals(listOf("t1"), i.tracksOf(i.collection("al5")!!).map { it.id })
+        assertEquals(listOf("t2", "t3"), i.hiddenIn("al5").map { it.id })
+        assertNull("they aren't shown anywhere else", i.track("t2"))
+        assertEquals(emptyList<String>(), i.hiddenIn("al1"))
+    }
+
     @Test fun genre_staysAsTheFileHasIt() = assertEquals("rock; Blues", index(row(genre = "rock; Blues")).tracks.single().genre)
 
     @Test fun nullAlbum_fallsBack() = assertEquals("Unknown album", index(row(album = null)).albums.single().title)

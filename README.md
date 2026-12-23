@@ -25,9 +25,9 @@ It is not affiliated with Spotify and uses none of Spotify's names, logos or art
 |:-:|:-:|
 | <img src="docs/screenshots/now-playing-sideways.png" width="400" alt="Now Playing on a sideways phone, the cover beside the controls"> | <img src="docs/screenshots/tablet.png" width="400" alt="Home on a tablet, with the tabs at the left"> |
 
-| Home-screen widget |
-|:-:|
-| <img src="docs/screenshots/widget.png" width="400" alt="The widget with a song's cover, title and buttons"> |
+| Editing tags | Home-screen widget |
+|:-:|:-:|
+| <img src="docs/screenshots/edit-tags.png" width="200" alt="The form for a song's cover, title, artist, album, track number, year and genre"> | <img src="docs/screenshots/widget.png" width="400" alt="The widget with a song's cover, title and buttons"> |
 
 Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshots/).
 
@@ -130,7 +130,7 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
 - [x] [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md): Android Auto, Android's resume card, a home-screen widget and picking subtitle files, all offline.
 - [x] [plan_5_adaptive-and-accessible](docs/plans/plan_5_adaptive-and-accessible.md): layouts for tablets, foldables and sideways phones, large text and TalkBack, and a mini player that grows into the player.
-- [ ] [plan_6_crossfade-and-tag-editing](docs/plans/plan_6_crossfade-and-tag-editing.md): songs that fade into each other, and correcting the tags and covers of songs and albums
+- [x] [plan_6_crossfade-and-tag-editing](docs/plans/plan_6_crossfade-and-tag-editing.md): songs that fade into each other, and correcting the tags and covers of songs and albums.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 

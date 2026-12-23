@@ -20,6 +20,9 @@ interface MusicRepository {
     fun collection(id: String): MediaCollection?
     fun tracksOf(collection: MediaCollection): List<Track>
 
+    /** Songs of an album that the settings hide. */
+    fun hiddenIn(albumId: String): List<Track>
+
     /** The artist's most played songs, at most 5. */
     fun popularTracks(artistId: String): List<Track>
     fun tracksByArtist(artistId: String): List<Track>

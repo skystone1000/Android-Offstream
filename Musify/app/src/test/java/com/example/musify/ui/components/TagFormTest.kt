@@ -34,7 +34,7 @@ class TagFormTest {
         for (good in listOf("", "1", "999", " 12 ", "007")) assertEquals(good, emptyMap<TagField, String>(), errors(old.copy(trackNumber = good)))
         for (bad in listOf("0", "1000", "3/12", "a", "-1", "٣")) assertEquals(bad, mapOf(TagField.TrackNumber to "Use 1 to 999"), errors(old.copy(trackNumber = bad)))
         for (good in listOf("", "1000", "2999")) assertEquals(good, emptyMap<TagField, String>(), errors(old.copy(year = good)))
-        for (bad in listOf("999", "3000", "19", "2019-05")) assertEquals(bad, mapOf(TagField.Year to "Use 1000 to 2999"), errors(old.copy(year = bad)))
+        for (bad in listOf("999", "3000", "19", "2019-05", "02020")) assertEquals(bad, mapOf(TagField.Year to "Use 1000 to 2999"), errors(old.copy(year = bad)))
         assertEquals("7", old.copy(trackNumber = "007").changes(old).trackNumber)
     }
 

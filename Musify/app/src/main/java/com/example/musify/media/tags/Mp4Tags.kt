@@ -32,12 +32,16 @@ private fun box(type: String, content: ByteArray): Box {
 
 private fun List<Box>.join() = ByteArrayOutputStream().also { out -> forEach { out.write(it.raw) } }.toByteArray()
 
+/** Android writes zeros over a recorded place before an app without permission for it may read the file. Saving that would really delete it. */
+private const val HIDDEN = "\u0000\u0000\u0000\u0000"
+
 private fun boxes(bytes: ByteArray): MutableList<Box> {
     val all = ArrayList<Box>()
     var at = 0
     while (at < bytes.size) {
         val size = bytes.intAt(at)
         if (size < 8 || size > bytes.size - at) cantEdit("a box of $size bytes")
+        if (bytes.typeAt(at + 4) == HIDDEN) cantEdit("something is hidden")
         all += Box(bytes.typeAt(at + 4), bytes.copyOfRange(at, at + size))
         at += size
     }

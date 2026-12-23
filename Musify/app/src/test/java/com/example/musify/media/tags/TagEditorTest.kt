@@ -1,6 +1,7 @@
 package com.example.musify.media.tags
 
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,9 +30,29 @@ class TagEditorTest {
         fun file(uri: String) = File(folder.root, uri)
         fun add(uri: String, bytes: ByteArray = tone) = EditedSong(uri, "Title of $uri").also { file(uri).writeBytes(bytes) }
 
-        override fun size(uri: String): Long = if (file(uri).exists()) file(uri).length() else throw FileNotFoundException(uri)
+        /** Android's permission to write, which can end while an edit runs. */
+        var allowed = true
+        var open = 0
+
         override fun read(uri: String): InputStream = file(uri).inputStream()
-        override fun replace(uri: String, with: File) {
+        override fun open(uri: String): SongFile {
+            if (!allowed) throw SecurityException("no permission")
+            if (!file(uri).exists()) throw FileNotFoundException(uri)
+            open++
+            return object : SongFile {
+                private var isOpen = true
+                override val size get() = file(uri).length()
+                override fun read(): InputStream = file(uri).inputStream()
+                override fun replace(with: File) = write(uri, with)
+                override fun close() {
+                    if (isOpen) open--
+                    isOpen = false
+                }
+            }
+        }
+
+        /** What a test does instead of writing. */
+        var write: (uri: String, with: File) -> Unit = { uri, with ->
             writes++
             if (broken-- > 0) {
                 file(uri).writeBytes(with.readBytes().copyOf(1_000))
@@ -50,6 +71,8 @@ class TagEditorTest {
         files = FakeFiles()
         editor = TagEditor(files, workDir)
     }
+
+    @After fun nothingStaysOpen() = assertEquals(0, files.open)
 
     private fun assertUnchanged(uri: String) = assertArrayEquals(tone, files.file(uri).readBytes())
     private fun leftOver() = workDir.list().orEmpty().toList()
@@ -81,7 +104,7 @@ class TagEditorTest {
         files.broken = 2
         val song = files.add("a")
         assertEquals(EditResult(failed = listOf("a")), editor.edit(listOf(song), edit))
-        assertEquals(1_000L, files.size("a"))
+        assertEquals(1_000L, files.file("a").length())
 
         val later = TagEditor(files, workDir) // After a new start of the app.
         assertEquals(listOf(song), later.interrupted())
@@ -106,16 +129,16 @@ class TagEditorTest {
 
     @Test fun theAppEnds_whileItWrites() = runBlocking {
         val song = files.add("a")
-        val dying = object : SongFiles by files {
-            override fun replace(uri: String, with: File) {
-                files.file(uri).writeBytes(ByteArray(10))
-                throw ThreadDeath()
-            }
+        val write = files.write
+        files.write = { uri, _ ->
+            files.file(uri).writeBytes(ByteArray(10))
+            throw ThreadDeath()
         }
         try {
-            TagEditor(dying, workDir).edit(listOf(song), edit)
+            TagEditor(files, workDir).edit(listOf(song), edit)
         } catch (_: ThreadDeath) {
         }
+        files.write = write
         assertEquals(listOf(song), editor.interrupted())
         assertTrue(editor.restore())
         assertUnchanged("a")
@@ -130,6 +153,55 @@ class TagEditorTest {
         }
         assertEquals(emptyList<EditedSong>(), editor.interrupted())
         assertEquals(listOf("a"), editor.edit(listOf(song), edit).changed)
+        assertEquals(emptyList<String>(), leftOver())
+    }
+
+    /** The app can end between the last byte and the deletion of the note, or before the first byte. The song is fine then. */
+    @Test fun aSongThatIsTheSameAsItsCopy_isNotDamaged() = runBlocking {
+        files.write = { _, _ -> throw IOException("not one byte was written") }
+        assertEquals(EditResult(failed = listOf("a")), editor.edit(listOf(files.add("a")), edit))
+        assertEquals(emptyList<EditedSong>(), editor.interrupted())
+        assertEquals(emptyList<String>(), leftOver())
+        assertUnchanged("a")
+    }
+
+    @Test fun withoutPermission_nothingIsTouched_andNothingIsDamaged() = runBlocking {
+        files.allowed = false
+        assertEquals(EditResult(failed = listOf("a", "b")), editor.edit(listOf(files.add("a"), files.add("b")), edit))
+        assertEquals(0, files.writes)
+        assertEquals(emptyList<EditedSong>(), editor.interrupted())
+        assertEquals(emptyList<String>(), leftOver())
+    }
+
+    /** Android's permission goes when the screen that asked for it is closed. A song that is open by then can still be written. */
+    @Test fun thePermissionEnds_whileItEdits() = runBlocking {
+        val songs = listOf(files.add("a"), files.add("b"), files.add("c"))
+        assertEquals(EditResult(changed = listOf("a", "b", "c")), editor.edit(songs, edit) { files.allowed = false })
+        assertEquals(emptyList<String>(), leftOver())
+    }
+
+    /** The player reads it again then. */
+    @Test fun aSong_isClosedBeforeItIsReported() = runBlocking {
+        val open = ArrayList<Int>()
+        editor.edit(listOf(files.add("a"), files.add("b")), edit) { open += files.open }
+        assertEquals(listOf(1, 0), open)
+    }
+
+    @Test fun copiesWithoutANote_areDeletedAtTheNextStart() = runBlocking {
+        workDir.mkdirs()
+        File(workDir, "new").writeBytes(tone)
+        File(workDir, "0000abcd.song").writeBytes(tone)
+        assertEquals(emptyList<EditedSong>(), editor.interrupted())
+        assertEquals(emptyList<String>(), leftOver())
+    }
+
+    /** Nothing can be restored then, and the song would never be editable again. */
+    @Test fun aNoteWithoutItsCopy_isForgotten() = runBlocking {
+        files.broken = 2
+        val song = files.add("a")
+        editor.edit(listOf(song), edit)
+        workDir.listFiles()!!.single { it.name.endsWith(".song") }.delete()
+        assertEquals(emptyList<EditedSong>(), editor.interrupted())
         assertEquals(emptyList<String>(), leftOver())
     }
 

@@ -1,6 +1,6 @@
 ---
 title: Crossfade and tag editing - songs that flow into each other, and fixing wrong titles and covers
-status: active
+status: completed
 last_updated: 2026-12-23
 scope: The last two features in the backlog that work without internet. Lets one song fade into the next, and lets the user correct a song's or an album's title, artist, cover and other tags in the file itself. Covers B-18 and B-21. Everything else stays in docs/BACKLOG.md.
 ---
@@ -100,9 +100,9 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 
 ### Task 1: Designs
 
-- [ ] **Step 1:** Update the existing canvas. Add frames for: the crossfade row and its choices in Settings, "Edit" in a song's and an album's options, the form for a song and for an album, the form at 200% text and sideways, its error, and the offer to restore an interrupted edit.
-- [ ] **Step 2:** Update the `Components` sheet with the labelled text field. It is the field of the playlist dialog, with an error state.
-- [ ] **Step 3:** Show it to the user and wait for their OK.
+- [x] **Step 1:** Update the existing canvas. Add frames for: the crossfade row and its choices in Settings, "Edit" in a song's and an album's options, the form for a song and for an album, the form at 200% text and sideways, its error, and the offer to restore an interrupted edit.
+- [x] **Step 2:** Update the `Components` sheet with the labelled text field. It is the field of the playlist dialog, with an error state.
+- [x] **Step 3:** Show it to the user and wait for their OK.
 
 ### Task 2: The rules and the sound
 
@@ -114,7 +114,7 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 - `fun fadeGains(progress: Float): Pair<Float, Float>`: how loud the old and the new song are
 - `class PcmConverter(fromRate: Int, fromChannels: Int, toRate: Int, toChannels: Int)` with `fun convert(samples: FloatArray): FloatArray` and `fun finish(): FloatArray`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 val a = FadeItem("t1", false, "al1", 1, 200_000); val b = FadeItem("t2", false, "al2", 5, 180_000)
@@ -130,9 +130,9 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 //   and stereo to mono is their average
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*CrossfadeTest' --tests '*PcmTest'`. Expected: compilation fails on `fadeMs`.
-- [ ] **Step 3:** Implement. `fadeGains` is cosine and sine of a quarter turn. The converter is a windowed sinc with 32 points or more; when it lowers the rate, it first cuts off what the lower rate can't hold.
-- [ ] **Step 4:** Run them again. Expected: PASS.
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*CrossfadeTest' --tests '*PcmTest'`. Expected: compilation fails on `fadeMs`.
+- [x] **Step 3:** Implement. `fadeGains` is cosine and sine of a quarter turn. The converter is a windowed sinc with 32 points or more; when it lowers the rate, it first cuts off what the lower rate can't hold.
+- [x] **Step 4:** Run them again. Expected: PASS.
 
 ### Task 3: The sink, the service and the setting
 
@@ -142,7 +142,7 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 - Consumes: Task 2.
 - Produces: `class CrossfadeSink(out: AudioSink, seconds: () -> Int, gainDb: (Metadata?) -> Float?) : ForwardingAudioSink(out)`; `Settings.crossfadeSec: Int = 0`, stored as `crossfade_sec`; `val CROSSFADE_CHOICES = listOf(0, 3, 6, 12)`
 
-- [ ] **Step 1: Write the failing tests.** `CrossfadeSinkTest` plays 20 s tones, starting shortly before the end, and records what reaches the output with a `TeeAudioProcessor`. Run the players side by side, so that the whole class takes about a minute:
+- [x] **Step 1: Write the failing tests.** `CrossfadeSinkTest` plays 20 s tones, starting shortly before the end, and records what reaches the output with a `TeeAudioProcessor`. Run the players side by side, so that the whole class takes about a minute:
 
 ```kotlin
 // fade_keepsTheLoudness: 440 to 880 Hz, 6 s: rms within 2 % throughout, no click, 6 s shorter than both songs together
@@ -154,8 +154,8 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 // leveling_changesWithTheSong: -12 dB on the second song: the first one's end isn't quieter
 ```
 
-- [ ] **Step 2:** Run it with `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.musify.playback.CrossfadeSinkTest`. Expected: compilation fails on `CrossfadeSink`.
-- [ ] **Step 3:** Implement `CrossfadeSink`. What the prototype taught:
+- [x] **Step 2:** Run it with `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.musify.playback.CrossfadeSinkTest`. Expected: compilation fails on `CrossfadeSink`.
+- [x] **Step 3:** Implement `CrossfadeSink`. What the prototype taught:
   - It accepts decoded sound until it holds the fade plus 2 s, copies it, and passes it on as the output takes it. That way nothing has to wait at the start of a song. With crossfade off it holds nothing back.
   - `handleDiscontinuity()` marks the end of a song and `configure()` follows it, before the next song's first sound. The config's timeline and period id say which `MediaItem` it is.
   - When the fade starts, call `out.handleDiscontinuity()` and pass on the mixed sound with the **new** song's times. That is what moves the player to the next song.
@@ -163,9 +163,9 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
   - `playToEndOfStream`, `isEnded` and `hasPendingData` must count what is still held. `flush` drops it all.
   - The output keeps the format it was opened with until the next `flush`; other songs are converted to it.
   - It handles 16-bit and float sound. Anything else goes straight through, without a fade.
-- [ ] **Step 4:** `PlaybackService` builds the player with a `DefaultRenderersFactory` that wraps its sink. `Track.toMediaItem()` adds the album id and track number. Leveling moves from `VolumeControl` into the sink, which takes the gain from `format.metadata`; `VolumeControl` keeps mute. Turning leveling on or off is heard within a second, as today.
-- [ ] **Step 5:** Settings: "Crossfade" in the playback section, with the four choices, and the note "Songs of the same album play on without a fade." A change counts from the next song on.
-- [ ] **Step 6:** Run unit and emulator tests. Expected: PASS. On the emulator, with 6 s: let an album, a shuffled playlist and a queue with a video in the middle play over their song changes; watch the seek bar, the lyrics, the notification and the widget. Expected: all change once, at the start of the fade, and play counts go up by one for each song.
+- [x] **Step 4:** `PlaybackService` builds the player with a `DefaultRenderersFactory` that wraps its sink. `Track.toMediaItem()` adds the album id and track number. Leveling moves from `VolumeControl` into the sink, which takes the gain from `format.metadata`; `VolumeControl` keeps mute. Turning leveling on or off is heard within a second, as today.
+- [x] **Step 5:** Settings: "Crossfade" in the playback section, with the four choices, and the note "Songs of the same album play on without a fade." A change counts from the next song on.
+- [x] **Step 6:** Run unit and emulator tests. Expected: PASS. On the emulator, with 6 s: let an album, a shuffled playlist and a queue with a video in the middle play over their song changes; watch the seek bar, the lyrics, the notification and the widget. Expected: all change once, at the start of the fade, and play counts go up by one for each song.
 
 **Commit:** `feat: crossfade between songs` (deletes B-18)
 
@@ -184,7 +184,7 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 - `fun writeTags(source: File, target: File, edit: TagEdit)`, throws `CantEditException` when something would be lost
 - `fun audioHash(file: File): String`: of the sound alone, without any tags
 
-- [ ] **Step 1: Write the failing tests.** For each of the three formats:
+- [x] **Step 1: Write the failing tests.** For each of the three formats:
 
 ```kotlin
 // everyTag_isWritten: "Ünïcode ♪ 日本語" in title, artist and album comes back the same; an empty one is gone
@@ -199,8 +199,8 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 // a text file named song.mp3, an empty file and a file cut in half: CantEditException, and no target is left behind
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*TagWritingTest'`. Expected: compilation fails on `writeTags`. Implement one format after the other. Copy the sound as a stream; a FLAC can have 100 MB.
-- [ ] **Step 3:** Run it again. Expected: PASS. Then check the results with `ffprobe` and `ffmpeg -v error -i FILE -f null -`. Expected: the new tags, and no errors.
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*TagWritingTest'`. Expected: compilation fails on `writeTags`. Implement one format after the other. Copy the sound as a stream; a FLAC can have 100 MB.
+- [x] **Step 3:** Run it again. Expected: PASS. Then check the results with `ffprobe` and `ffmpeg -v error -i FILE -f null -`. Expected: the new tags, and no errors.
 
 ### Task 5: Writing it safely
 
@@ -210,7 +210,7 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 - Consumes: Task 4.
 - Produces: `class TagEditor(private val files: SongFiles, private val workDir: File)` with `suspend fun edit(uris: List<String>, edit: TagEdit): EditResult`, `fun interrupted(): List<String>` and `suspend fun restore(): Boolean`; `interface SongFiles { fun read(uri: String): InputStream; fun replace(uri: String, with: File); fun freeBytes(): Long }`; `EditResult(val changed: List<String>, val refused: List<String>, val failed: List<String>)`; `DeviceActions.edit(tracks: List<Track>, onAllowed: () -> Unit): (() -> Unit)?`, which asks Android first, and is null where editing isn't possible
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // edit_replacesTheFile, and the work folder is empty afterwards
@@ -221,11 +221,11 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 // oneOfThreeIsRefused: the other two are still edited
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*TagEditorTest'`. Expected: compilation fails. Implement, song by song: copy the file to `workDir` as the backup, make the new one beside it, compare `audioHash`, replace, delete both.
-- [ ] **Step 3:** `replace` opens the song with `"rw"`, writes, **cuts the file to its new length**, and calls `fsync`. `workDir` is in `filesDir`, not in the cache, which Android may empty.
-- [ ] **Step 4:** `DeviceActions.edit` asks with `MediaStore.createWriteRequest`, one question for a whole album, the way `delete` does. It gives null before Android 11, for videos, the demo song, files from other apps, and types other than MP3, M4A and FLAC.
-- [ ] **Step 5:** At the start of the app, if `interrupted()` isn't empty: "Editing <title> was interrupted. Restore it?" Restoring asks Android for permission again.
-- [ ] **Step 6:** `TagEditingTest` on the emulator puts its own MP3, M4A and FLAC into `Music/MusifyTest`, which it may write without asking, edits them, and reads them back with MediaStore and Media3. Expected: the same id, the new tags, and Media3 plays each to its end.
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*TagEditorTest'`. Expected: compilation fails. Implement, song by song: copy the file to `workDir` as the backup, make the new one beside it, compare `audioHash`, replace, delete both.
+- [x] **Step 3:** `replace` opens the song with `"rw"`, writes, **cuts the file to its new length**, and calls `fsync`. `workDir` is in `filesDir`, not in the cache, which Android may empty.
+- [x] **Step 4:** `DeviceActions.edit` asks with `MediaStore.createWriteRequest`, one question for a whole album, the way `delete` does. It gives null before Android 11, for videos, the demo song, files from other apps, and types other than MP3, M4A and FLAC.
+- [x] **Step 5:** At the start of the app, if `interrupted()` isn't empty: "Editing <title> was interrupted. Restore it?" Restoring asks Android for permission again.
+- [x] **Step 6:** `TagEditingTest` on the emulator puts its own MP3, M4A and FLAC into `Music/MusifyTest`, which it may write without asking, edits them, and reads them back with MediaStore and Media3. Expected: the same id, the new tags, and Media3 plays each to its end.
 
 ### Task 6: The form, and everything that follows an edit
 
@@ -235,7 +235,7 @@ assertEquals(0, fadeMs(6, a, b.copy(durationMs = 0)))                           
 - Consumes: Tasks 4 and 5.
 - Produces: `data class TagForm(...)` with `fun changes(from: TagForm): TagEdit` and `fun errors(): Map<Field, String>`; `fun UserData.moved(from: String, to: String): UserData`; `ItemActions.onEdit: (() -> Unit)?`; `AppSheet.EditSong(track)` and `AppSheet.EditAlbum(album)`; `PlayerViewModel.onEdited(tracks: List<Track>)`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 val user = UserData(savedIds = listOf("al1", "p5", "al2"), recentCollectionIds = listOf("al2", "al1"))
@@ -247,25 +247,38 @@ assertEquals(listOf("al2"), user.moved("al1", "al2").recentCollectionIds)
 // ScreensTest: both forms in `sheets`; editForm_saveIsReachable at SPLIT with 200 % text after scrolling
 ```
 
-- [ ] **Step 2:** Run them. Expected: compilation fails on `moved`. Implement.
-- [ ] **Step 3:** The form: a `MusifySheet` with the cover, "Change cover" and "Remove cover", the fields, and Save. Save is off while nothing changed or a field has an error. An album's form starts with what most of its songs have, and only writes the fields that were changed. Typed text survives turning the phone and Android's question. Pictures come from `PickVisualMedia`, are cut to a square, at most 1000 px, and saved as JPEG.
-- [ ] **Step 4:** After a write, wait until MediaStore has read the file again (`GENERATION_MODIFIED` went up; at most 5 s), then scan. If the old album or artist has no songs left, `moved` gives its place in the saved and recent lists to the edited song's new one. An open page of an album that got a new id is replaced by the new one instead of closing.
-- [ ] **Step 5:** `ArtworkLoader.forget(uri)` drops the covers and colors of the edited songs, and a counter makes `rememberArtwork` and `rememberBackdrop` load again. The notification keeps its last cover by uri (`CacheBitmapLoader`), so it must forget it too.
-- [ ] **Step 6:** `onEdited` gives edited queue items their new title and artist. The one that is playing is loaded again at the same place, as with picked subtitles, because its bytes have moved. A song that is already decoded for a crossfade follows from the same reload.
-- [ ] **Step 7:** Messages: "Saved", "3 of 12 songs couldn't be changed", "This file's tags can't be changed safely", "Not enough storage".
-- [ ] **Step 8:** Run unit and emulator tests. Expected: PASS. On the emulator, with the three formats: edit a song that isn't playing, one that is, and one that is next during a crossfade; rename a saved album; change and remove a cover; refuse Android's question; close the app right after Save. Expected: everything shows the new tags, the likes and playlists still have the songs, and the album is still saved.
+- [x] **Step 2:** Run them. Expected: compilation fails on `moved`. Implement.
+- [x] **Step 3:** The form: a `MusifySheet` with the cover, "Change cover" and "Remove cover", the fields, and Save. Save is off while nothing changed or a field has an error. An album's form starts with what most of its songs have, and only writes the fields that were changed. Typed text survives turning the phone and Android's question. Pictures come from `PickVisualMedia`, are cut to a square, at most 1000 px, and saved as JPEG.
+- [x] **Step 4:** After a write, wait until MediaStore has read the file again (`GENERATION_MODIFIED` went up; at most 5 s), then scan. If the old album or artist has no songs left, `moved` gives its place in the saved and recent lists to the edited song's new one. An open page of an album that got a new id is replaced by the new one instead of closing.
+- [x] **Step 5:** `ArtworkLoader.forget(uri)` drops the covers and colors of the edited songs, and a counter makes `rememberArtwork` and `rememberBackdrop` load again. The notification keeps its last cover by uri (`CacheBitmapLoader`), so it must forget it too.
+- [x] **Step 6:** `onEdited` gives edited queue items their new title and artist. The one that is playing is loaded again at the same place, as with picked subtitles, because its bytes have moved. A song that is already decoded for a crossfade follows from the same reload.
+- [x] **Step 7:** Messages: "Saved", "3 of 12 songs couldn't be changed", "This file's tags can't be changed safely", "Not enough storage".
+- [x] **Step 8:** Run unit and emulator tests. Expected: PASS. On the emulator, with the three formats: edit a song that isn't playing, one that is, and one that is next during a crossfade; rename a saved album; change and remove a cover; refuse Android's question; close the app right after Save. Expected: everything shows the new tags, the likes and playlists still have the songs, and the album is still saved.
 
 **Commit:** `feat: edit the tags and covers of songs and albums` (deletes B-21)
 
 ### Task 7: Finish
 
-- [ ] **Step 1:** Go through [FEATURES.md](../FEATURES.md) on the emulator with the release build, old features included, once with crossfade on.
-- [ ] **Step 2:** Check that the BACKLOG rows are right, and ARCHITECTURE (the sink, leveling, tag writing), CODEBASE (`media/tags/`, the new tests and script), FEATURES, README and CLAUDE.md. Add a screenshot of the form. Set this plan's `status` to `completed`.
-- [ ] **Step 3:** Have a subagent review the whole branch in detail, then fix everything it finds.
+- [x] **Step 1:** Go through [FEATURES.md](../FEATURES.md) on the emulator with the release build, old features included, once with crossfade on.
+- [x] **Step 2:** Check that the BACKLOG rows are right, and ARCHITECTURE (the sink, leveling, tag writing), CODEBASE (`media/tags/`, the new tests and script), FEATURES, README and CLAUDE.md. Add a screenshot of the form. Set this plan's `status` to `completed`.
+- [x] **Step 3:** Have a subagent review the whole branch in detail, then fix everything it finds.
 
 **Commit:** `docs: finish plan 6` together with the review fixes.
 
 ---
+
+## Built differently
+
+- **Covers after an edit:** no `ArtworkLoader.forget`. A cover's uri ends with the time of the file's last change, so every cache loads the new one by itself, also after edits by other apps.
+- **The queue after an edit:** `PlaybackService` follows it, not `PlayerViewModel`, so it also works while the app is closed. `SongEditing` runs the edit.
+- **An album only has "Edit" when all its songs can be edited.** Changing some of them would tear it apart.
+- **Refused, with a message:** MP3 files with ID3 2.2, unsynchronisation, an extended header or two tags in a row, and M4A files in fragments or cut off.
+- **All songs of an edit are opened for writing at its start,** and read through that. Otherwise Android's permission could end halfway, and a place recorded in an M4A file would be lost.
+- **Hidden songs of an album are changed too,** and the form says how many there are.
+- **After "Not now"**, the offer to restore a song also comes back after the next edit.
+- **The year is written twice** where Android doesn't read the usual tag (FLAC, ID3 2.4).
+- **One script** (`tools/make-test-tones.sh`) makes the small sounds for all tests.
+- **`CrossfadeSink`** asks whether to level instead of for a gain, and reads the tags itself. Songs in different formats are only converted when they fade.
 
 ## Left for later
 

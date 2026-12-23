@@ -99,9 +99,28 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
         }
     }
 
-    /** The end of a song that is fading out, in the output's format. */
-    private class Tail(val samples: FloatArray, val channels: Int) {
-        var at = 0
+    /** The end of a song that is fading out. It is brought into the output's format piece by piece, because all at once takes too long. */
+    private inner class Tail(private val song: Song, output: Format) {
+        val channels = output.channelCount
+        private val frames = (song.frames * output.sampleRate / song.format.sampleRate).coerceAtLeast(1)
+        private var done = 0L
+        private var piece = FloatArray(0)
+        private var at = 0
+
+        /** False at its end. */
+        fun hasMore(): Boolean {
+            while (at >= piece.size) {
+                piece = when {
+                    song.chunks.isNotEmpty() -> song.render(song.take(PIECE_FRAMES))
+                    else -> song.converter?.finish()?.also { song.converter = null } ?: return false
+                }
+                at = 0
+            }
+            return true
+        }
+
+        fun nextSample() = piece[at++]
+        fun nextProgress() = done++.toFloat() / frames
     }
 
     /** The song that is heard first, then those that were decoded after it. */
@@ -147,7 +166,7 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (songs.isEmpty()) configure(checkNotNull(lastConfig)) // After a jump within the song.
         var song = songs.last()
-        pump()
+        pumpNow()
         val waits = feeding != null || tail != null || songs.size > 1 || song.chunks.isNotEmpty()
         if (direct === buffer || (song.holds == 0 && !waits && song.gain == 1f && song.wantedGain() == 1f)) {
             if (jumped) out.handleDiscontinuity()
@@ -177,7 +196,7 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
             copy.put(buffer).flip()
             song.add(Chunk(copy, timeUs))
         }
-        pump()
+        pumpNow()
         return true
     }
 
@@ -211,6 +230,13 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
         }
     }
 
+    /** For calls from which the player doesn't expect an unknown format. It would end the app; this only ends the song. */
+    private fun pumpNow() = try {
+        pump()
+    } catch (e: AudioSink.ConfigurationException) {
+        throw IllegalStateException(e)
+    }
+
     private fun feed(): Boolean {
         if (direct != null) return false
         val chunk = feeding ?: return true
@@ -227,16 +253,7 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
 
     private fun startFade(old: Song, new: Song) {
         val output = checkNotNull(opened)
-        val pieces = ArrayList<FloatArray>()
-        while (old.chunks.isNotEmpty()) pieces += old.render(old.take())
-        old.converter?.let { pieces += it.finish() }
-        val samples = FloatArray(pieces.sumOf { it.size })
-        var at = 0
-        for (piece in pieces) {
-            piece.copyInto(samples, at)
-            at += piece.size
-        }
-        tail = Tail(samples, output.format.channelCount)
+        tail = Tail(old, output.format)
         songs.removeFirst()
         if (!new.format.soundsLike(output.format)) {
             new.converter = PcmConverter(new.format.sampleRate, new.format.channelCount, output.format.sampleRate, output.format.channelCount)
@@ -265,31 +282,30 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
         }
         val samples = song.render(chunk)
         if (samples.isEmpty()) return
-        mixTailInto(samples)
+        tail?.mixInto(samples)
         feeding = Chunk(samples.toPcm(checkNotNull(opened).isFloat), chunk.timeUs)
     }
 
-    private fun mixTailInto(samples: FloatArray) {
-        val tail = tail ?: return
-        val frames = tail.samples.size / tail.channels
+    /** Returns how many of the [samples] it reached before it ended. */
+    private fun Tail.mixInto(samples: FloatArray): Int {
         var i = 0
-        while (i < samples.size && tail.at < tail.samples.size) {
-            val (old, new) = fadeGains((tail.at / tail.channels).toFloat() / frames)
-            repeat(tail.channels) {
-                samples[i] = samples[i] * new + tail.samples[tail.at] * old
+        while (i < samples.size && hasMore()) {
+            val (old, new) = fadeGains(nextProgress())
+            repeat(channels) {
+                samples[i] = samples[i] * new + nextSample() * old
                 i++
-                tail.at++
             }
         }
-        if (tail.at >= tail.samples.size) this.tail = null
+        if (!hasMore()) tail = null
+        return i
     }
 
     /** The new song ended before the old one was gone. That only happens when a file isn't as long as it says. */
     private fun sendTail(song: Song) {
         val left = checkNotNull(tail)
-        val samples = FloatArray(minOf(left.samples.size - left.at, PIECE_FRAMES * left.channels))
-        mixTailInto(samples)
-        if (samples.isEmpty()) tail = null else sendAtEnd(song, samples)
+        val samples = FloatArray(PIECE_FRAMES.toInt() * left.channels)
+        val size = left.mixInto(samples)
+        if (size > 0) sendAtEnd(song, samples.copyOf(size))
     }
 
     /** What the converter still holds at the end of a song. False when that is nothing. */
@@ -324,9 +340,9 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
     override fun playToEndOfStream() {
         songs.lastOrNull()?.complete()
         try {
-            pump()
-        } catch (e: AudioSink.ConfigurationException) {
-            throw IllegalStateException(e) // The player only expects write errors here.
+            pumpNow()
+        } catch (e: AudioSink.InitializationException) {
+            throw IllegalStateException(e)
         }
         if (isEmpty) out.playToEndOfStream()
     }
@@ -364,7 +380,7 @@ class CrossfadeSink(private val out: AudioSink, private val seconds: () -> Int, 
     private companion object {
         /** Held on top of the fade, so that the next song has some sound when it starts. */
         const val SPARE_SECONDS = 2
-        const val PIECE_FRAMES = 4_096
+        const val PIECE_FRAMES = 4_096L
     }
 }
 

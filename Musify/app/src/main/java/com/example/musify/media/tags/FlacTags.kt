@@ -51,6 +51,7 @@ private class Reader(private val bytes: ByteArray) {
     var at = 0
     fun bigInt() = Integer.reverseBytes(int())
     fun int(): Int = (3 downTo 0).fold(0) { n, i -> (n shl 8) or (bytes[at + i].toInt() and 0xFF) }.also { at += 4 }
+    fun rest() = bytes.copyOfRange(at, bytes.size)
     fun block(): ByteArray {
         val size = int()
         if (size < 0 || size > bytes.size - at) cantEdit("wrong size")
@@ -92,7 +93,10 @@ private fun withLines(old: ByteArray?, edit: TagEdit): ByteArray {
     val reader = Reader(old ?: ByteArray(8))
     val program = reader.block()
     val lines = ArrayList<ByteArray>()
-    repeat(reader.int()) { lines += reader.block() }
+    val count = reader.int()
+    if (count < 0) cantEdit("$count lines")
+    repeat(count) { lines += reader.block() }
+    if (reader.rest().any { it != 0.toByte() }) cantEdit("more lines than it says")
 
     fun name(line: ByteArray) = String(line, Charsets.UTF_8).substringBefore('=').uppercase()
     fun set(name: String, text: String?, vararg others: String) {

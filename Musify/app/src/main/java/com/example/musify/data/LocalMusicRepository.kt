@@ -27,6 +27,7 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
     override fun video(id: String) = index.video(id)?.withPicked()
     override fun artist(id: String) = index.artist(id)
     override fun tracksOf(collection: MediaCollection) = index.tracksOf(collection).map { it.withPicked() }
+    override fun hiddenIn(albumId: String) = index.hiddenIn(albumId)
     override fun tracksByArtist(artistId: String) = index.tracksByArtist(artistId)
     override fun discography(artistId: String) = index.albumsByArtist(artistId)
 

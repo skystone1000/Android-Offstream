@@ -194,17 +194,24 @@ private fun ByteArray.field(at: Int, size: Int) = String(this, at, size, Charset
 /** A track number shortens the comment by two bytes: a zero, and the number. */
 private val ByteArray.oldNumber get() = if (this[COMMENT + 28] == 0.toByte()) this[COMMENT + 29].toInt() and 0xFF else 0
 
-/** What the block at the end says, as new tags. Players don't read it any more once there are some. */
+/**
+ * What the block at the end says, as new tags. Players don't read it any more once there are some. It doesn't say in which alphabet it is, so
+ * the same bytes are written again, and a player can guess as before.
+ */
 private fun oldTags(block: ByteArray): List<Frame> {
+    fun textFrame(id: String, text: String) = if (text.isEmpty()) null else frame(3, id) {
+        writeByte(0)
+        writeLatin(text)
+    }
     val genre = block[GENRE].toInt() and 0xFF
     val comment = block.field(COMMENT, 30)
     return listOfNotNull(
-        textFrame(3, "TIT2", block.field(TITLE, 30)),
-        textFrame(3, "TPE1", block.field(ARTIST, 30)),
-        textFrame(3, "TALB", block.field(ALBUM, 30)),
-        textFrame(3, "TYER", block.field(YEAR, 4)),
-        textFrame(3, "TRCK", block.oldNumber.takeIf { it > 0 }?.toString().orEmpty()),
-        textFrame(3, "TCON", if (genre < 192) "($genre)" else ""),
+        textFrame("TIT2", block.field(TITLE, 30)),
+        textFrame("TPE1", block.field(ARTIST, 30)),
+        textFrame("TALB", block.field(ALBUM, 30)),
+        textFrame("TYER", block.field(YEAR, 4)),
+        textFrame("TRCK", block.oldNumber.takeIf { it > 0 }?.toString().orEmpty()),
+        textFrame("TCON", if (genre < 192) "($genre)" else ""),
         if (comment.isEmpty()) null else frame(3, "COMM") {
             writeByte(0)
             writeLatin("eng\u0000$comment")

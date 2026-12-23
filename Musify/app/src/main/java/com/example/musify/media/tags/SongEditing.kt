@@ -30,7 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Edits songs of the library with [TagEditor], and then brings everything up to date that shows or keeps them. It goes on when the
- * app is closed. Writing to a song needs Android's permission first, which only the UI can ask for.
+ * screens are closed, as long as Android keeps the app itself. Writing to a song needs Android's permission first, which only the UI can ask for.
  */
 class SongEditing(
     resolver: ContentResolver,
@@ -64,8 +64,11 @@ class SongEditing(
 
     private val _damaged = MutableStateFlow(emptyList<EditedSong>())
 
-    /** Songs that an interrupted edit may have damaged. */
+    /** Songs that an interrupted edit may have damaged, until [restore] or [notNow]. */
     val damaged: StateFlow<List<EditedSong>> = _damaged.asStateFlow()
+
+    /** Asks again after the next edit, because a damaged song can't be edited, and at the next start. */
+    fun notNow() { _damaged.value = emptyList() }
 
     init {
         // Not before the library is there, because without access to the songs nothing can be said about them.
