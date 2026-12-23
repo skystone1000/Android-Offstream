@@ -1,10 +1,10 @@
-# Musify
+# Offstream
 
 A music and video player for the files on your Android phone, with the look and feel of a streaming app. Built with
 **Kotlin** and **Jetpack Compose**. It finds your songs and videos, plays them in the background, and keeps videos going
 in a small window or as sound only. Everything stays on the phone: no account, no ads, no internet permission.
 
-Musify uses its own brand: the name, an orange accent, a generated logo, and self-made demo media. The songs and videos in the screenshots are invented.
+Offstream uses its own brand: the name, an orange accent, a generated logo, and self-made demo media. The songs and videos in the screenshots are invented.
 It is not affiliated with Spotify and uses none of Spotify's names, logos or artwork.
 
 ## Screenshots
@@ -46,7 +46,7 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 - **Every size:** phones upright and sideways, foldables, tablets and split screen.
 - **For everyone:** works with TalkBack and with Android's largest text.
 - **Edit tags and covers** of songs and whole albums, in the files themselves (MP3, M4A and FLAC).
-- **Extras:** sleep timer, playback speed, crossfade, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".
+- **Extras:** sleep timer, playback speed, crossfade, volume leveling, the phone's equalizer, share, delete, and "Open with Offstream".
 
 [docs/FEATURES.md](docs/FEATURES.md) describes how each feature works, and [docs/BACKLOG.md](docs/BACKLOG.md) lists what isn't built yet.
 
@@ -60,17 +60,17 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 
 ### Build and install
 
-The Gradle project is in the `Musify/` folder, not the repository root.
+The Gradle project is in the `Offstream/` folder, not the repository root.
 
 ```bash
-git clone https://github.com/skystone1000/Android-Spotify-Clone.git
-cd Android-Spotify-Clone/Musify
+git clone https://github.com/skystone1000/Android-Offstream.git
+cd Android-Offstream/Offstream
 ./gradlew :app:installDebug
 ```
 
-Or open the `Musify/` folder in Android Studio and press **Run**.
+Or open the `Offstream/` folder in Android Studio and press **Run**.
 
-Other useful commands, all run from `Musify/`:
+Other useful commands, all run from `Offstream/`:
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -84,7 +84,7 @@ Other useful commands, all run from `Musify/`:
 ./gradlew :app:testDebugUnitTest
 ```
 
-The debug APK is written to `Musify/app/build/outputs/apk/debug/app-debug.apk`. A demo song and video are built in. To
+The debug APK is written to `Offstream/app/build/outputs/apk/debug/app-debug.apk`. A demo song and video are built in. To
 try more on an emulator, copy files to it:
 
 ```bash
@@ -101,7 +101,7 @@ Read these in order to go from an overview to the details:
 | [docs/CODEBASE.md](docs/CODEBASE.md) | What every folder and file is responsible for, entry points, build commands, conventions, and where to make common changes. |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every user-facing feature, end to end, with the files that implement it. |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | Everything still missing. |
-| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Musify into an on-device music and video player with background video playback. [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md) added lyrics, subtitle files, genres, cover colors and volume leveling. [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md) added Android Auto, the resume card, the home-screen widget and picked subtitle files. |
+| [docs/plans/](docs/plans/) | Numbered plans (`plan_<N>_<feature-slug>.md`). [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md) covers the analysis of the original Java app, the Compose migration, design tokens and the phase 0–4 roadmap. [plan_2_local-media-player](docs/plans/plan_2_local-media-player.md) turned Offstream into an on-device music and video player with background video playback. [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md) added lyrics, subtitle files, genres, cover colors and volume leveling. [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md) added Android Auto, the resume card, the home-screen widget and picked subtitle files. |
 | [docs/audits/](docs/audits/) | Numbered audits (`audit_<N>_<feature-slug>.md`). None yet. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, coding guidelines, and how to open a pull request. |
 | [CLAUDE.md](CLAUDE.md) | The standing protocol for Claude sessions working in this repo, including how docs are kept in sync. |
@@ -140,7 +140,7 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 
 - Tested on Android 16 only so far. It should run on Android 8.0 and newer, but the older versions haven't been tried.
 - The picture tests of the screens only run on the emulator they were made on (Medium Phone, Android 16).
-- Musify moves to a new phone by itself only from Android 12 or newer. On older phones, use a backup.
+- Offstream moves to a new phone by itself only from Android 12 or newer. On older phones, use a backup.
 
 ## Contributing
 

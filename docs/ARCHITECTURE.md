@@ -1,26 +1,26 @@
 ---
-title: Musify architecture
+title: Offstream architecture
 last_updated: 2026-12-23
-scope: System design of the Musify Android app (Musify/app): layers, components, data and control flow, dependencies, and the reasons behind key decisions.
+scope: System design of the Offstream Android app (Offstream/app): layers, components, data and control flow, dependencies, and the reasons behind key decisions.
 ---
 
-# Musify architecture
+# Offstream architecture
 
-Musify is a single-module Android app (`Musify/app`), written in Kotlin with Jetpack Compose. It plays the songs
+Offstream is a single-module Android app (`Offstream/app`), written in Kotlin with Jetpack Compose. It plays the songs
 and videos stored on the phone. It runs entirely on the device: there is no backend and no network access. One
 demo song and one demo video are bundled in `res/raw`.
 
-All paths below are relative to `Musify/app/src/main/java/com/example/musify/` unless they start with `Musify/` or `docs/`.
+All paths below are relative to `Offstream/app/src/main/java/com/skystone1000/offstream/` unless they start with `Offstream/` or `docs/`.
 
 ## 1. Big picture
 
 ```mermaid
 flowchart TD
     subgraph UI
-        MA["MainActivity"] --> App["MusifyApp<br/>(onboarding gate, shell, wiring)"]
+        MA["MainActivity"] --> App["OffstreamApp<br/>(onboarding gate, shell, wiring)"]
         App --> ND["NavDisplay + Navigator"]
         ND --> Screens["ui/screens/*"]
-        App --> Sheets["MusifySheets<br/>(options, playlists)"]
+        App --> Sheets["OffstreamSheets<br/>(options, playlists)"]
         App --> PVM["PlayerViewModel"]
     end
     subgraph Playback
@@ -53,8 +53,8 @@ flowchart TD
 
 | Layer | Package | Responsibility |
 |---|---|---|
-| Host | `MainActivity.kt`, `MusifyApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
-| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `EditTags.kt`, `BackupActions.kt`, `PlaylistFiles.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
+| Host | `MainActivity.kt`, `OffstreamApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
+| Shell / wiring | `OffstreamApp.kt`, `OffstreamSheets.kt`, `EditTags.kt`, `BackupActions.kt`, `PlaylistFiles.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
 | Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
 | Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
 | Widget | `widget/` | The home-screen widget, drawn without Compose. |
@@ -66,7 +66,7 @@ without Android types, and have unit tests. The Android classes around them are 
 ## 2. Major components
 
 ### AppContainer (`AppContainer.kt`)
-Made once by `MusifyApplication` and shared by the UI and the service: `settings`, `userData`, `session` (the last
+Made once by `OffstreamApplication` and shared by the UI and the service: `settings`, `userData`, `session` (the last
 queue), `library`, `artwork`, `lyrics` and `repository`, plus the coroutine scope they run in. There is no dependency injection framework.
 
 ### Media on the phone (`media/`)
@@ -85,7 +85,7 @@ queue), `library`, `artwork`, `lyrics` and `repository`, plus the coroutine scop
   a file ends with the time of its last change (`artworkUriOf`), so everything that remembers covers by it loads a new cover without being told. It
   also finds a cover's color with Palette; `ui/theme/ArtColor.kt` decides which one and how dark it gets.
 - `LyricsLoader` reads the lyrics of one song when a player screen asks, from the `.lrc` file or the tags (`Tags.kt`), and keeps the last 20.
-- `ExternalMedia.kt` describes a file another app asked Musify to open.
+- `ExternalMedia.kt` describes a file another app asked Offstream to open.
 
 Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar…`, folders `f:<path>`, genres `g:<name>`, playlists
 `p<time>`, files from other apps `ext:<hash>`. The demo pair is `t-1` and `v-1` (`data/DemoMedia.kt`).
@@ -96,7 +96,7 @@ Ids: songs are `t<MediaStore id>`, videos `v<id>`, albums `al…`, artists `ar�
 - `TagEditor` first opens all songs of an edit for writing. Android's permission ends with the screen that asked for it, but an open file stays usable. And only a file that is
   open for writing shows everything: from others, Android hides a recorded place by writing zeros over it, and saving those would really delete it. Then `TagEditor` puts the copy in the song's place without risking it: a backup, the new file, a comparison of the sound, a note that this song is being replaced, then the
   writing, and reading it back. If the writing fails, the backup goes back at once. If the app ends in between, the note is still there at the next
-  start, and Musify offers to restore the song. The backup only goes when the song is known to be whole.
+  start, and Offstream offers to restore the song. The backup only goes when the song is known to be whole.
 - `SongEditing` (in `AppContainer`, so closing the screens doesn't stop it, but the end of the app's process does) runs an edit and brings the rest up to date. Right after a file has changed, `PlaybackService` reads it again
   at the same place, and drops what it has loaded of the next few songs if the edited one is among them. When Android has scanned the file, the library is scanned too, the queue gets the new names, and `moved` replaces ids in the user's data: Android makes the ids of
   albums and artists from their names, so a renamed album is a new one. An open page follows through `SongEditing.moves`.
@@ -130,7 +130,7 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 - **Playlist files** (`media/M3u.kt`, `PlaylistFiles.kt`): they only hold paths, often of another device. `findPath` takes the file in the very place if the playlist's folder is known, and otherwise the one whose name and folders fit
   furthest from the end. The title and length in the playlist decide between several, and against a file of which only the name fits, such as another album's `01.mp3`. In doubt it is "not found": a wrong song would be worse than none. Saving asks MediaStore for the full paths (`DATA`), because other players know nothing else.
 - **A new phone:** `res/xml/data_extraction_rules.xml` lets Android 12 and newer move `userdata.json` and the settings when a new phone is set up from the old one. MediaStore's version is another one there, so the files are looked up again. Nothing goes to
-  Google's cloud backup. Android 11 and older have one rule for both, so nothing moves by itself there (`res/xml/backup_rules.xml`). Data without a version is only trusted after an update of Musify, not on a new install.
+  Google's cloud backup. Android 11 and older have one rule for both, so nothing moves by itself there (`res/xml/backup_rules.xml`). Data without a version is only trusted after an update of Offstream, not on a new install.
 
 ### PlaybackService (`playback/PlaybackService.kt`)
 A Media3 `MediaLibraryService` that owns the app's **one** `ExoPlayer`, for songs and videos:
@@ -142,7 +142,7 @@ A Media3 `MediaLibraryService` that owns the app's **one** `ExoPlayer`, for song
 - **History:** counts a play once 30 s or half of a song was heard (`PlayTimeTracker`, `countsAsPlay`), and saves a video's position every 5 s.
 - **Last queue:** saved when the queue changes, on pause, and every 30 s, including the shuffle order. Files opened from other apps leave it alone. `onPlaybackResumption` uses it, so a headset's play button and Android's resume card work after the app was closed. `readyRepository()` (`media/LibraryAccess.kt`) gets the library ready for it, at most 3 s, because without the app nobody has started a scan. `PlayButtonReceiver` first checks that there is something to play, because Android ends an app that starts a service for playback and then shows no notification. Without media access nothing is resumed, and the saved queue stays as it is. A queue that had finished starts over.
 - **Library for cars:** `BrowseTree` turns the repository into four tabs, lists and songs. A song's id is `<list id>/<track id>`, so a tap plays that list from that song. `onSetMediaItems` resolves it, and also what was asked for by voice.
-- **Who may read it:** `mayBrowse` allows Musify, Android's own controls, apps with access to notifications, and Android Auto. Android needs the service to be exported, and Media3 by default lets every app read a library service and its queue, so `onConnect` turns everyone else away. Only callers over Android's old session interface, which headset buttons use, get the read-only default without the library. `ArtworkProvider` (exported, read-only) gives covers to Musify, Android itself and Android Auto only. Android's resume card gets its cover from it too.
+- **Who may read it:** `mayBrowse` allows Offstream, Android's own controls, apps with access to notifications, and Android Auto. Android needs the service to be exported, and Media3 by default lets every app read a library service and its queue, so `onConnect` turns everyone else away. Only callers over Android's old session interface, which headset buttons use, get the read-only default without the library. `ArtworkProvider` (exported, read-only) gives covers to Offstream, Android itself and Android Auto only. Android's resume card gets its cover from it too.
 - **Volume:** only the service sets it. `VolumeControl` holds mute (a session command from the video screen). A song always ends it, also in the background.
 - **Crossfade and leveling:** `CrossfadeSink` sits between the player and Media3's own audio output. The player decodes a song faster than it is heard, so the sink can hold the last seconds of one back until the next has arrived, and mix the two (`fadeGains`). It then passes on the new song's times, and that moves the player, the notification and everything else to the next song. So one player is enough, and queue, focus and effects stay as they are. A song with another sample rate or channel count is converted during and after a fade (`PcmConverter`), because the output can only be reopened with a gap. Leveling is here too, because in a fade each song needs its own volume. `fadeMs` says which songs fade. The player calls some of the sink's methods without expecting every kind of error, and an unexpected one would end the app, so the sink turns those into errors that only end the song. If the decoder of the next song fails while that song is still held back, the player moves on to it at once, so up to 14 s of the current song can be lost. Damaged files didn't cause that in tests, because Android's decoders make silence from them. With both settings off, and for videos, the sound goes straight through.
 - **Widget:** the service puts the current item in `AppContainer.nowPlaying`, null when it has none or ends. `AppContainer` draws the widget on every change of it or of the library, and once at the start of the process, because Android may have ended the last one without a word. Play goes to `PlayButtonReceiver`, which may start the service. The other buttons only show while the service has a queue, and reach it as `AppContainer.widgetButtons`, because Android doesn't let a widget start a paused service.
@@ -159,9 +159,9 @@ in play order, shuffle, repeat, speed, where playback started from, sleep timer,
 rebuilds the state. The position is a flow of its own (`positionMs`), updated every 500 ms while playing, so that only the seek bar,
 the mini player's progress line and similar pieces redraw. Commands run in order, and wait until the controller has connected. On the first connection it restores the last queue, paused.
 
-### MusifyApp (`MusifyApp.kt`)
-- **Gate:** `OnboardingScreen` until Musify may read audio or video, unless a file from another app is open.
-- **Shell:** `ShellLayout` around a `NavDisplay`. Pages are `page<Route.X>` entries, which leave room for the side bar, and the player screens are plain `entry<Route.X>`. `MiniPlayer` and the tabs lie over every route that isn't full screen: `MusifyBottomBar`, or `MusifySideBar` in a window of 600 dp or more. The `NavDisplay` is the same one in both, so nothing restarts when the window changes. Then a snackbar and the open `AppSheet`.
+### OffstreamApp (`OffstreamApp.kt`)
+- **Gate:** `OnboardingScreen` until Offstream may read audio or video, unless a file from another app is open.
+- **Shell:** `ShellLayout` around a `NavDisplay`. Pages are `page<Route.X>` entries, which leave room for the side bar, and the player screens are plain `entry<Route.X>`. `MiniPlayer` and the tabs lie over every route that isn't full screen: `OffstreamBottomBar`, or `OffstreamSideBar` in a window of 600 dp or more. The `NavDisplay` is the same one in both, so nothing restarts when the window changes. Then a snackbar and the open `AppSheet`.
 - **Growing player:** a `SharedTransitionLayout` around the shell. The mini player and Now Playing share their bounds and their cover (`playerBounds`, `playerCover`). `NavDisplay` drives the movement on a back gesture, and the bars follow the same progress (`rememberBackProgress`, `barsTransition`), because they aren't part of the page.
 - **Screen readers:** `ShellPage` ends above the bars while TalkBack is on (`rememberScreenReader`). Otherwise pages run on behind them.
 - **Player screens:** Now Playing shows songs and the video player shows videos. `playerRouteFor` swaps the open one when the queue moves from one kind to the other.
@@ -183,7 +183,7 @@ stack. `push` ignores a route that is already on top, `replace` swaps the top on
 
 ## 3. Data and control flow
 
-State flows down and events flow up. `MusifyApp` and `MusifySheets` turn events into navigator, player or user-data calls.
+State flows down and events flow up. `OffstreamApp` and `OffstreamSheets` turn events into navigator, player or user-data calls.
 
 ### From the phone to the screen
 1. `LocalMediaLibrary.start()` runs once access is granted. The scanner reads MediaStore into rows.
@@ -191,7 +191,7 @@ State flows down and events flow up. `MusifyApp` and `MusifySheets` turn events 
 3. `AppContainer.repository` combines it with `UserData` in a `LocalMusicRepository`, and the screens recompose.
 
 ### Playing a song
-1. A screen calls `onPlayTracks(tracks, i)`, and `MusifyApp` calls `playerViewModel.play(...)` with a label, a title and the collection's id.
+1. A screen calls `onPlayTracks(tracks, i)`, and `OffstreamApp` calls `playerViewModel.play(...)` with a label, a title and the collection's id.
 2. The view model sends the items to the service through the controller, with the context as playlist metadata.
 3. The service plays and publishes the notification. Player events come back and become `PlayerState`.
 
@@ -211,7 +211,7 @@ Where picture-in-picture isn't supported, that mode keeps the sound. Android 12 
 
 ## 4. External dependencies and integrations
 
-Versions come from `Musify/gradle/libs.versions.toml`.
+Versions come from `Offstream/gradle/libs.versions.toml`.
 
 | Dependency | Version | Used for |
 |---|---|---|
@@ -246,7 +246,7 @@ At runtime:
 | The picture is only decoded while the video screen shows | A video in the background goes on as sound without a second player or a jump, and costs no more than a song. |
 | DataStore with JSON instead of a database | What's stored is small (ids, counts, positions) and always read as a whole. The media itself is already in MediaStore's database. |
 | An in-memory `MediaIndex` | Search, grouping and sorting are plain Kotlin with unit tests. A test builds 10,000 songs in under 2 seconds. |
-| Missing files are skipped, not forgotten | Only deleting a file in Musify, or "Remove missing songs", takes it out of playlists and likes. The one exception: an id that Musify never saw a file for is dropped when MediaStore starts over, because it could be any song then. |
+| Missing files are skipped, not forgotten | Only deleting a file in Offstream, or "Remove missing songs", takes it out of playlists and likes. The one exception: an id that Offstream never saw a file for is dropped when MediaStore starts over, because it could be any song then. |
 | No per-screen view models | Screens are functions of the repository, `PlayerState` and callbacks, so each one has a preview. |
 | Navigation 3 with a back stack per tab | The stacks are plain lists the app owns. |
 | Own artwork loader instead of an image library | Local thumbnails and embedded covers need Android's own calls anyway. |

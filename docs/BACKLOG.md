@@ -1,10 +1,10 @@
 ---
-title: Musify backlog
+title: Offstream backlog
 last_updated: 2026-12-23
 scope: Every feature, screen and control that is missing from the app today. Checked against the code on 2026-12-23.
 ---
 
-# Musify backlog
+# Offstream backlog
 
 [plan_7_backup-and-move](plans/plan_7_backup-and-move.md) has finished B-28, B-57, B-62 and B-63. The other rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
 B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58),

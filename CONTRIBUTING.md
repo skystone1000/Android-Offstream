@@ -1,6 +1,6 @@
-# Contributing to Musify
+# Contributing to Offstream
 
-Thanks for your interest in improving Musify. This guide covers how to set up the project, how the code is
+Thanks for your interest in improving Offstream. This guide covers how to set up the project, how the code is
 organised, and how to get a change merged.
 
 ## Ways to help
@@ -15,10 +15,10 @@ organised, and how to get a change merged.
 ## Setting up
 
 1. Fork the repository and clone your fork.
-2. Open the **`Musify/`** folder (not the repository root) in Android Studio, or work from the command line:
+2. Open the **`Offstream/`** folder (not the repository root) in Android Studio, or work from the command line:
 
    ```bash
-   cd Musify
+   cd Offstream
    ./gradlew :app:assembleDebug
    ```
 
@@ -62,9 +62,9 @@ organised, and how to get a change merged.
 - Follow the official [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html)
   and Android Studio's default formatter.
 - Screens take state and callbacks as parameters, and don't create a ViewModel or a `Navigator` themselves.
-  `MusifyApp.kt` wires them together. This keeps screens previewable and testable.
+  `OffstreamApp.kt` wires them together. This keeps screens previewable and testable.
 - Give every component in `ui/components` a `modifier: Modifier = Modifier` parameter and apply it to the root element.
-- Add a `@Preview` for new components and screens, wrapped in `MusifyTheme` (screens that need a real
+- Add a `@Preview` for new components and screens, wrapped in `OffstreamTheme` (screens that need a real
   player, such as Video, are the exception).
 - Use `LazyColumn` or `LazyVerticalGrid` for lists. End them with `Spacer(Modifier.height(LocalShellClearance.current))`,
   so content isn't hidden behind the mini player and bottom bar.
@@ -73,7 +73,7 @@ organised, and how to get a change merged.
 
 ### Design system
 
-- Use the tokens in `ui/theme`, such as `MusifyColors`, `MaterialTheme.typography`, `Spacing` and `Radii`,
+- Use the tokens in `ui/theme`, such as `OffstreamColors`, `MaterialTheme.typography`, `Spacing` and `Radii`,
   instead of hard-coded colors and sizes.
 - Reuse what's in `ui/components` before you write a new component. If a pattern appears on two or
   more screens, move it to `ui/components`.
@@ -84,7 +84,7 @@ organised, and how to get a change merged.
 
 | What | Where |
 |---|---|
-| A new screen | `ui/screens/<feature>/<Name>Screen.kt`, plus a `Route` in `navigation/Navigator.kt` and a `page<Route.X>` in `MusifyApp.kt` (`entry<Route.X>` for a full-screen one). Add it to `pages` in `ScreensTest` too |
+| A new screen | `ui/screens/<feature>/<Name>Screen.kt`, plus a `Route` in `navigation/Navigator.kt` and a `page<Route.X>` in `OffstreamApp.kt` (`entry<Route.X>` for a full-screen one). Add it to `pages` in `ScreensTest` too |
 | A reusable UI piece | `ui/components/` |
 | Data models | `data/model/Models.kt` |
 | Content for previews | `data/PreviewData.kt` |

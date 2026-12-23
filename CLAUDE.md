@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-Standing instructions for Claude sessions in this repository. Musify is a Kotlin + Jetpack Compose Android
-app. The Gradle project is in `Musify/`, and every Gradle command runs from there.
+Standing instructions for Claude sessions in this repository. Offstream is a Kotlin + Jetpack Compose Android
+app. The Gradle project is in `Offstream/`, and every Gradle command runs from there.
 
 ## 1. Read the docs before the code
 
@@ -63,7 +63,7 @@ known differences between the code and plan_1.
 
 ## Quick reference
 
-- Build: `cd Musify && ./gradlew :app:assembleDebug`
+- Build: `cd Offstream && ./gradlew :app:assembleDebug`
 - Install: `./gradlew :app:installDebug`
 - Lint: `./gradlew :app:lintDebug` (currently 0 errors)
 - Unit tests: `./gradlew :app:testDebugUnitTest` (JVM only, no emulator). Tests on a running emulator: `./gradlew :app:connectedDebugAndroidTest`, which removes the installed app's data. A change to how a screen looks needs new pictures: `tools/screens.sh record`. Rules go in plain functions with a test.

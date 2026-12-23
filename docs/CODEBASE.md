@@ -1,15 +1,15 @@
 ---
-title: Musify codebase guide
+title: Offstream codebase guide
 last_updated: 2026-12-23
 scope: Repository layout, what each folder and file is responsible for, entry points, build and run commands, conventions, and where to make common changes.
 ---
 
-# Musify codebase guide
+# Offstream codebase guide
 
 ## Repository layout
 
 ```
-Android-Spotify-Clone/                 repository root
+Android-Offstream/                 repository root
 ├── README.md                          project overview and quick start
 ├── CONTRIBUTING.md                    how to contribute
 ├── CLAUDE.md                          standing instructions for Claude sessions
@@ -22,7 +22,7 @@ Android-Spotify-Clone/                 repository root
 │   ├── plans/                         plan_<N>_<feature-slug>.md
 │   ├── audits/                        audit_<N>_<feature-slug>.md (none yet)
 │   └── screenshots/                   current app screenshots used by README
-└── Musify/                            the Gradle project (open this in Android Studio)
+└── Offstream/                            the Gradle project (open this in Android Studio)
     ├── settings.gradle.kts            plugin and dependency repositories, foojay toolchain resolver, includes :app
     ├── build.gradle.kts               declares plugins (apply false)
     ├── gradle.properties              JVM args, configuration cache, AndroidX
@@ -34,7 +34,7 @@ Android-Spotify-Clone/                 repository root
     │                                  make-test-tones.sh: the small sounds the tests use (in git)
     │                                  screens.sh: compares the pictures of all screens, or makes new ones
     └── app/
-        ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
+        ├── build.gradle.kts           namespace/appId com.skystone1000.offstream, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
         └── src/main/
             ├── AndroidManifest.xml    permissions, MainActivity, PlaybackService, ArtworkProvider, widget, play button receiver
@@ -45,24 +45,24 @@ Android-Spotify-Clone/                 repository root
             │   ├── raw/               demo_song.mp3, demo_video.mp4 (made by tools/)
             │   ├── values/            strings (app name, widget), dimens (widget corners, also in values-v31), colors, themes (window theme), font_certs (Google Fonts)
             │   └── xml/               data_extraction_rules and backup_rules (what moves to a new phone), automotive_app_desc (Android Auto), player_widget
-            └── java/com/example/musify/   (Kotlin sources, below)
+            └── java/com/skystone1000/offstream/   (Kotlin sources, below)
 ```
 
-Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
+Unit tests are in `app/src/test/java/com/skystone1000/offstream/`, in the same packages as the code they test. They run on
 the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows, and `src/test/resources/` has the small songs for the tag tests, which `TagEditingTest` uses too. The tests in
 `app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, `CrossfadeSinkTest` plays short tones and measures what would be heard (`CrossfadeSinkErrorsTest`: what happens when the output fails), `TagEditingTest` edits songs that it puts into the phone's library with `TestSongs`, `EditWhilePlayingTest` does so while they play, and `ScreensTest` draws
 screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is. Its `pages_…` and `sheets_canBeUsedByAll_…` tests go through every page and sheet with
 Google's accessibility checks, as far as one screenful shows. `ScreenPicturesTest` compares each of them with its picture in `app/src/androidTest/assets/screens/`. `BackupsTest` and `PlaylistImportTest` use real files, but stores of their own.
 Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line there, and then `tools/screens.sh record`.
 
-### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)
+### Kotlin sources (`Offstream/app/src/main/java/com/skystone1000/offstream/`)
 
 | Path | Responsibility |
 |---|---|
-| `MusifyApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, last queue, library, artwork, and the repository made from them. Also what is playing, for the widget. |
+| `OffstreamApplication.kt`, `AppContainer.kt` | The long-lived objects: settings, user data, last queue, library, artwork, and the repository made from them. Also what is playing, for the widget. |
 | `MainActivity.kt` | The only activity: edge-to-edge, picture-in-picture (`PipHost`), and "open with" intents. |
-| `MusifyApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, and what `ShellLayout` shows. **The only place screens are wired to the player, user data and navigator.** |
-| `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
+| `OffstreamApp.kt` | The onboarding gate and the app shell: `NavDisplay`, transitions, and what `ShellLayout` shows. **The only place screens are wired to the player, user data and navigator.** |
+| `OffstreamSheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
 | `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
 | `EditTags.kt` | The edit form for a song or album: its state, picking a cover, Android's question, and the offer to restore a song. |
 | `BackupActions.kt` | Saving and restoring a backup: the file picker, reading and writing the file, the question and the messages. |
@@ -101,12 +101,12 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `playback/CrossfadeSink.kt`, `Crossfade.kt`, `Pcm.kt` | Fading and leveling the sound on its way to the output; which songs fade and how; converting sample rates and channels. |
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
-| `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `MusifyTheme`. |
+| `ui/theme/` | `OffstreamColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `OffstreamTheme`. |
 | `ui/layout/WindowLayout.kt` | How screens arrange themselves by the window's size: `usesSideBar`, `isSideBySide`, `stackedCoverSize`, `sideCoverSize`, `columns` (`FittingColumns` for grids), `sideRoom`, `sideInsets`. |
 | `ui/pip/Pip.kt` | `PipHost`, `rememberIsInPipMode`, `pipAspect`. |
 | `ui/components/Buttons.kt`, `Chips.kt`, `SearchField.kt`, `SortBar.kt`, `Banner.kt` | Buttons, filter chips, search inputs, the sort and grid bar, message banners. |
 | `ui/components/Cards.kt`, `Rows.kt`, `VideoItems.kt` | Tiles, cards, shelves, `TrackRow`, `LibraryRow`, `VideoCard`, `VideoRow`. |
-| `ui/components/CoverArt.kt`, `MusifyLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
+| `ui/components/CoverArt.kt`, `OffstreamLogo.kt`, `Subtitles.kt` | Artwork with generated fallback, the logo, subtitle texts for collections. |
 | `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport; the mini player, bottom bar, side bar and `ShellLayout` around the pages; headers. |
 | `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
 | `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `LabeledField.kt` | The edit form; what is in its fields, what changed and what is wrong; a text field with a label and an error. |
@@ -125,7 +125,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 
 ## Entry points
 
-- **App launch:** `MainActivity`, then `MusifyApp`. The first screen is `OnboardingScreen` until media access is granted, then Home.
+- **App launch:** `MainActivity`, then `OffstreamApp`. The first screen is `OnboardingScreen` until media access is granted, then Home.
 - **Open with:** a `VIEW` intent for `audio/*` or `video/*` also starts `MainActivity`.
 - **Playback:** `PlaybackService`, started by the app's `MediaController`, or by a play button through `PlayButtonReceiver`.
   Android Auto and Android's resume card connect to it by themselves.
@@ -134,7 +134,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 
 ## Build and run
 
-Run these from `Musify/`. You need JDK 17 (the foojay resolver can download it) and an Android SDK with API 37.
+Run these from `Offstream/`. You need JDK 17 (the foojay resolver can download it) and an Android SDK with API 37.
 
 | Task | Command |
 |---|---|
@@ -159,8 +159,8 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 - Each destination is a `Route.<Name>` in `navigation/Navigator.kt`. Objects are used for singletons, and
   data classes carry ids.
 - Callbacks are named `on<Verb><Thing>` (`onOpenCollection`, `onPlayTracks`, `onBack`).
-- Components carry the `Musify` prefix only where a Material name would clash (`MusifyButton`,
-  `MusifyFilterChip`, `MusifyIconButton`, `MusifySeekBar`, `MusifyBottomBar`, `MusifySideBar`).
+- Components carry the `Offstream` prefix only where a Material name would clash (`OffstreamButton`,
+  `OffstreamFilterChip`, `OffstreamIconButton`, `OffstreamSeekBar`, `OffstreamBottomBar`, `OffstreamSideBar`).
 - Ids start with their kind: `t` song, `v` video, `al` album, `ar` artist, `f:` folder, `g:` genre, `p` playlist, `ext:` a file from another app.
 
 ### Code
@@ -172,7 +172,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
   function without Android types, with a JVM test. Write the test first.
 - Every change to stored data is an extension on `UserData` in `UserDataOps.kt`.
 - Components take `modifier: Modifier = Modifier` and apply it to their root.
-- Use theme tokens (`MusifyColors`, `MaterialTheme.typography`, `Spacing`, `Radii`) rather than literal
+- Use theme tokens (`OffstreamColors`, `MaterialTheme.typography`, `Spacing`, `Radii`) rather than literal
   colors and sizes. Literal colors appear only for one-off gradient stops, such as the Home header gradient.
 - Scrolling screens under the shell end with `Spacer(Modifier.height(LocalShellClearance.current))`, so the last
   row clears the mini player and bottom bar.
@@ -190,15 +190,15 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 
 | Task | Where |
 |---|---|
-| Add a screen | Create `ui/screens/<feature>/<Name>Screen.kt` (stateless, with a `@Preview`), add `Route.<Name>` in `navigation/Navigator.kt` (and to `isFullScreen` if it should hide the shell), and add a `page<Route.<Name>>` (or an `entry<Route.<Name>>` if it is full screen) in `MusifyApp.kt` that wires the callbacks. |
+| Add a screen | Create `ui/screens/<feature>/<Name>Screen.kt` (stateless, with a `@Preview`), add `Route.<Name>` in `navigation/Navigator.kt` (and to `isFullScreen` if it should hide the shell), and add a `page<Route.<Name>>` (or an `entry<Route.<Name>>` if it is full screen) in `OffstreamApp.kt` that wires the callbacks. |
 | Add a tab | `Tab` in `navigation/Navigator.kt` and `Tabs` in `ui/components/Shell.kt`. |
-| Change what happens on a tap | Find the callback in `MusifyApp.kt` first. Screens only raise events. |
+| Change what happens on a tap | Find the callback in `OffstreamApp.kt` first. Screens only raise events. |
 | Change what a car shows | `playback/BrowseTree.kt`, with a test in `BrowseTreeTest` |
-| Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
+| Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `OffstreamApp.kt`. |
 | Change what is found on the phone | `MediaStoreScanner.kt` (what is read) and `MediaIndex.kt` (how it's grouped and named). |
 | Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. If it holds ids, add it to `idsInUse` and `withIds` in `StoredFiles.kt` too. |
 | Add a setting | `settings/Settings.kt` (field with a default, and key; it goes into backups), then a row in `SettingsScreen.kt`. |
-| Add an action to the `…` menus | `ItemActions` in `ui/components/Sheets.kt`, wired in `MusifySheets.kt`. |
+| Add an action to the `…` menus | `ItemActions` in `ui/components/Sheets.kt`, wired in `OffstreamSheets.kt`. |
 | Edit another kind of tag or file | `TagEdit` and the writers in `media/tags/`, with a test in `TagWritingTest`; the fields: `TagForm.kt`; the types that show "Edit": `EDITABLE_TYPES` in `EditTags.kt`. |
 | Change search matching | `MediaIndex.search()`; playlists are added in `LocalMusicRepository.search()`. |
 | Change content in previews | `data/PreviewData.kt`. |
@@ -207,7 +207,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Change how lyrics are read or followed | `parseLyrics` and `currentLineIndex` in `data/Lyrics.kt`; where they come from: `media/LyricsLoader.kt`. |
 | Change colors taken from covers | `ui/theme/ArtColor.kt`. |
 | Change what happens when leaving a video | `VideoPolicies.kt` and `rememberVideoPlayback` in `VideoPlayerScreen.kt`. |
-| Change the demo song or video | `Musify/tools/`, then `data/DemoMedia.kt` if the length changes. |
+| Change the demo song or video | `Offstream/tools/`, then `data/DemoMedia.kt` if the length changes. |
 | Change the launcher icon | `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/`. |
-| Add a dependency | `Musify/gradle/libs.versions.toml`, then `app/build.gradle.kts`. |
+| Add a dependency | `Offstream/gradle/libs.versions.toml`, then `app/build.gradle.kts`. |
 | Write a plan or audit | `docs/plans/plan_<N>_<slug>.md` or `docs/audits/audit_<N>_<slug>.md` (see `CLAUDE.md` for numbering). |

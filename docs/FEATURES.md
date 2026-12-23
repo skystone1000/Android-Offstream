@@ -1,20 +1,20 @@
 ---
-title: Musify features
+title: Offstream features
 last_updated: 2026-12-23
 scope: Every user-facing feature of the app as it is implemented today, how each works end to end, and which files implement it. What isn't built is in BACKLOG.md.
 ---
 
-# Musify features
+# Offstream features
 
-Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" means the matching
-`page<Route.…>` or `entry<Route.…>` block in `MusifyApp.kt`, which connects a screen's callbacks to the `Navigator`, `PlayerViewModel` and user data.
+Paths are relative to `Offstream/app/src/main/java/com/skystone1000/offstream/`. "Wiring" means the matching
+`page<Route.…>` or `entry<Route.…>` block in `OffstreamApp.kt`, which connects a screen's callbacks to the `Navigator`, `PlayerViewModel` and user data.
 
 ## Access to your media (onboarding)
 - **What it does:** on the first start, asks for access to the music and videos on the phone. After access was turned
   down for good, the button opens the system settings instead. With only part of the access the app opens
   too: a banner on Home offers to allow music, and one on Videos to allow videos or, when only some were picked (Android 14+), to pick more.
 - **How it works:** `mediaAccess()` turns the granted permissions into `Full`, `AudioOnly`, `VideoOnly`,
-  `PartialVideo` or `None`. `MusifyApp` shows `OnboardingScreen` for `None`. Access is checked again each time the app comes to the front.
+  `PartialVideo` or `None`. `OffstreamApp` shows `OnboardingScreen` for `None`. Access is checked again each time the app comes to the front.
 - **Files:** `media/MediaAccess.kt`, `ui/screens/onboarding/OnboardingScreen.kt`, `ui/components/Banner.kt`.
 
 ## Finding songs and videos
@@ -30,7 +30,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   After Android closed the app in the background, it opens again on the same tab and page, with the player in the mini player.
   The mini player and the tabs sit over every screen except the player screens. Tapping the mini player makes it grow into Now
   Playing, its cover with it, and closing Now Playing shrinks it back. During a back gesture both follow the finger.
-- **Files:** `navigation/Navigator.kt`, `NavigatorState.kt`, `MusifyApp.kt`, `ui/components/Shell.kt`.
+- **Files:** `navigation/Navigator.kt`, `NavigatorState.kt`, `OffstreamApp.kt`, `ui/components/Shell.kt`.
 
 ## Tablets, foldables and sideways phones
 - **What it does:** from 600 dp of width the tabs move to a bar on the left, lists get more columns, and album, playlist and folder
@@ -38,7 +38,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   "Allow access" its pictures beside the text. The video player shows the details beside the picture on a tablet; on a sideways phone the picture fills the screen.
   Queue, Lyrics and Settings stay one centered column. Turning the phone or resizing the window doesn't interrupt a song or video.
 - **How it works:** the rules look at the window, so split screen follows them too.
-- **Files:** `ui/layout/WindowLayout.kt`, `ui/components/Shell.kt` (`MusifySideBar`, `ShellLayout`), and the screens themselves.
+- **Files:** `ui/layout/WindowLayout.kt`, `ui/components/Shell.kt` (`OffstreamSideBar`, `ShellLayout`), and the screens themselves.
 
 ## Large text and TalkBack
 - **What it does:** every page and sheet stays usable with Android's largest text, 200 %: rows and buttons grow, titles wrap, and pages
@@ -92,10 +92,10 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   and drag them into order. The queue can be saved as a playlist.
 - **How it works:** each change is a function in `UserDataOps.kt`. Files that can't be found right now are left out of the list but keep their place.
 - **Missing songs:** a playlist, or Liked, whose files aren't on the phone says "3 songs aren't on this phone", and its `…` menu can remove them, after a
-  question. They come back by themselves with their files, also after a file was moved, renamed with the same id, or got a new id. Hidden songs, and files that Musify has no access to, don't count as missing.
-- **Playlist files:** Settings, "Import playlists" lists the `.m3u` and `.m3u8` files on the phone, and can open others. Each becomes a playlist with the file's name, and Musify says how many songs weren't found, and how many the settings hide.
+  question. They come back by themselves with their files, also after a file was moved, renamed with the same id, or got a new id. Hidden songs, and files that Offstream has no access to, don't count as missing.
+- **Playlist files:** Settings, "Import playlists" lists the `.m3u` and `.m3u8` files on the phone, and can open others. Each becomes a playlist with the file's name, and Offstream says how many songs weren't found, and how many the settings hide.
   "Save as a file" in the `…` menu of a playlist, or of Liked, writes an `.m3u8` file for other players, without the songs that aren't on the phone.
-- **Files:** `userdata/` (`StoredFiles.kt` finds files again), `ui/components/Sheets.kt`, `MissingSongs.kt`, `ImportPlaylistsSheet.kt`, `PlaylistFiles.kt`, `media/M3u.kt`, `PlaylistDialogs.kt`, `Reorder.kt`, `MusifySheets.kt`.
+- **Files:** `userdata/` (`StoredFiles.kt` finds files again), `ui/components/Sheets.kt`, `MissingSongs.kt`, `ImportPlaylistsSheet.kt`, `PlaylistFiles.kt`, `media/M3u.kt`, `PlaylistDialogs.kt`, `Reorder.kt`, `OffstreamSheets.kt`.
 
 ## Playback in the background
 - **What it does:** music keeps playing with the app closed, with a media notification, lock-screen controls and
@@ -107,18 +107,18 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 
 ## Home-screen widget
 - **What it does:** shows the current song or video with its cover and buttons for play, pause and next. Made taller, it also has
-  a button for the previous item. After Musify was closed it shows the last queue, and play goes on with it without opening the app.
-  A tap anywhere else opens Musify. Before anything was played it says "Tap to choose music".
+  a button for the previous item. After Offstream was closed it shows the last queue, and play goes on with it without opening the app.
+  A tap anywhere else opens Offstream. Before anything was played it says "Tap to choose music".
 - **How it works:** `PlaybackService` puts what is playing in `AppContainer.nowPlaying`, and `AppContainer` draws the widget
-  again when that or the library changes. Without media access, the play button opens Musify. The other buttons go through the widget itself to the running player.
+  again when that or the library changes. Without media access, the play button opens Offstream. The other buttons go through the widget itself to the running player.
 - **Files:** `widget/PlayerWidget.kt`, `widget/WidgetState.kt`, `res/layout/widget_*.xml`, `res/xml/player_widget.xml`.
 
 ## Android Auto
-- **What it does:** Musify is a media app in Android Auto. It has four tabs: Home (all songs, then the quick picks), Playlists,
+- **What it does:** Offstream is a media app in Android Auto. It has four tabs: Home (all songs, then the quick picks), Playlists,
   Albums and Artists. A tap on a song plays it with the rest of its list. Search works too, also by voice.
-  On the phone, an assistant can also ask Musify to play something. Videos and empty playlists aren't listed. Musify, Android itself, Android Auto and apps you gave access to notifications (such as a watch's) can read these lists; other apps can't connect.
+  On the phone, an assistant can also ask Offstream to play something. Videos and empty playlists aren't listed. Offstream, Android itself, Android Auto and apps you gave access to notifications (such as a watch's) can read these lists; other apps can't connect.
 - **How it works:** the car reads `BrowseTree` through `PlaybackService`, and covers through `ArtworkProvider`. It works without
-  opening Musify first, but needs the media access. It was checked with an automated test, not in a car yet. Known limits: a car that asks for a whole list at once gets very long ones cut short, and a car with its own Android system, without Android Auto, shows no covers.
+  opening Offstream first, but needs the media access. It was checked with an automated test, not in a car yet. Known limits: a car that asks for a whole list at once gets very long ones cut short, and a car with its own Android system, without Android Auto, shows no covers.
 - **Files:** `playback/BrowseTree.kt`, `playback/BrowseAccess.kt`, `playback/PlaybackService.kt`, `media/ArtworkProvider.kt`, `media/LibraryAccess.kt`.
 
 ## Now Playing
@@ -180,22 +180,22 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
   player going and only the picture is switched off. If a song follows in the small window, it shows its cover.
 - **Files:** `ui/screens/video/VideoPolicies.kt`, `VideoPlayerScreen.kt`, `ui/pip/Pip.kt`, `MainActivity.kt`.
 
-## Share, delete, and open with Musify
+## Share, delete, and open with Offstream
 - **What it does:** `…` shares a song or video, or deletes it from the phone after Android's own confirmation
-  (Android 11+). Other apps can open audio and video files with Musify, even before it has access to your media. If the
+  (Android 11+). Other apps can open audio and video files with Offstream, even before it has access to your media. If the
   file is in the library, it plays as that song or video.
 - **How it works:** a deleted file is also removed from the queue, playlists and likes. Files from other apps are kept
-  out of the history, likes, playlists and the saved queue, because Musify can't open them again later.
+  out of the history, likes, playlists and the saved queue, because Offstream can't open them again later.
 - **Files:** `DeviceActions.kt`, `media/ExternalMedia.kt`, `MainActivity.kt`.
 
 ## Editing tags and covers
 - **What it does:** "Edit" in the `…` menu of a song changes its title, artist, album, track number, year, genre and cover. For an album it changes the name, year, genre and cover
-  of all its songs, also of those that Musify hides because they are short or in a hidden folder. The form says how many. Android asks before each edit. The changes are in the files themselves, so other apps see them too. It works for MP3, M4A and FLAC files on Android 11 and newer; other
+  of all its songs, also of those that Offstream hides because they are short or in a hidden folder. The form says how many. Android asks before each edit. The changes are in the files themselves, so other apps see them too. It works for MP3, M4A and FLAC files on Android 11 and newer; other
   songs have no "Edit", and an album only has it when all its songs can be edited.
 - **How it works:** only what was changed is written, and the sound stays the same to the byte. A song that is playing goes on at the same place. Likes, playlists and play
   counts stay with the song, and a renamed album stays saved. Covers come from Android's photo picker, which needs no permission, and are saved as a square of at most 1000 pixels.
-  Musify keeps a copy of each song until the new file is written and checked. If that was interrupted, it offers to restore the song at the next start, and after a "Not now" again after the next edit. A file with tags that
-  Musify doesn't fully understand is left as it is, with a message. "Remove cover" only shows for a cover in the file itself, not for a picture that lies in the song's folder.
+  Offstream keeps a copy of each song until the new file is written and checked. If that was interrupted, it offers to restore the song at the next start, and after a "Not now" again after the next edit. A file with tags that
+  Offstream doesn't fully understand is left as it is, with a message. "Remove cover" only shows for a cover in the file itself, not for a picture that lies in the song's folder.
 - **Files:** `EditTags.kt`, `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `media/tags/`.
 
 ## Settings
