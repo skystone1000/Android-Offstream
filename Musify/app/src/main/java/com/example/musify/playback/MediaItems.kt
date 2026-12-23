@@ -17,7 +17,7 @@ import com.example.musify.userdata.StoredSession
 
 fun Track.toStoredItem() = StoredItem(id, uri, title, artistNames, isVideo)
 
-fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle).buildUpon()
+fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle, collectionId, trackNumber).buildUpon()
     .setSubtitleConfigurations(
         subtitles.mapIndexed { i, file ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(file.uri)).setId(file.uri).setMimeType(file.mimeType).setLanguage(file.language).setLabel(file.label)
@@ -28,8 +28,13 @@ fun Track.toMediaItem(): MediaItem = toStoredItem().toMediaItem(albumTitle).buil
     )
     .build()
 
-/** The item's own uri is also its artwork uri: [ArtworkBitmapLoader] reads the cover or a frame from the file. */
-fun StoredItem.toMediaItem(albumTitle: String = ""): MediaItem = MediaItem.Builder()
+private const val ALBUM_ID = "albumId"
+
+/**
+ * The item's own uri is also its artwork uri: [ArtworkBitmapLoader] reads the cover or a frame from the file.
+ * The album and the track number tell [CrossfadeSink] which songs belong together.
+ */
+fun StoredItem.toMediaItem(albumTitle: String = "", albumId: String = "", trackNumber: Int? = null): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(uri)
     .setMediaMetadata(
@@ -37,6 +42,8 @@ fun StoredItem.toMediaItem(albumTitle: String = ""): MediaItem = MediaItem.Build
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(albumTitle.ifEmpty { null })
+            .setTrackNumber(trackNumber)
+            .setExtras(Bundle().apply { putString(ALBUM_ID, albumId) })
             .setArtworkUri(Uri.parse(uri))
             .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsBrowsable(false)
@@ -81,6 +88,15 @@ fun MediaItem.toStoredItem() = StoredItem(
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
     isVideo = mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
+)
+
+/** What decides whether this item fades. [durationMs] is what the player found in the file. */
+fun MediaItem.toFadeItem(durationMs: Long) = FadeItem(
+    id = mediaId,
+    isVideo = mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
+    albumId = mediaMetadata.extras?.getString(ALBUM_ID).orEmpty(),
+    trackNumber = mediaMetadata.trackNumber,
+    durationMs = durationMs.coerceAtLeast(0),
 )
 
 /** Where the queue came from. It travels as the player's playlist metadata, so the service and a new activity see it. */

@@ -1,6 +1,7 @@
 package com.example.musify.playback
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
@@ -16,10 +17,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
-import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -33,9 +35,7 @@ import com.example.musify.MainActivity
 import com.example.musify.appContainer
 import com.example.musify.data.model.Track
 import com.example.musify.media.changes
-import com.example.musify.media.entries
 import com.example.musify.media.readyRepository
-import com.example.musify.media.replayGainDb
 import com.example.musify.player.toPlayer
 import com.example.musify.player.toRepeatMode
 import com.example.musify.userdata.StoredItem
@@ -53,8 +53,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,7 +95,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         container = checkNotNull(appContainer)
         val audioSession = getSystemService(AudioManager::class.java).generateAudioSessionId()
-        player = ExoPlayer.Builder(this)
+        player = ExoPlayer.Builder(this, renderers())
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus = */ true,
@@ -121,9 +119,6 @@ class PlaybackService : MediaLibraryService() {
             .setSessionExtras(sessionExtras())
             .build()
         sendAudioSession(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-        lifecycleScope.launch {
-            container.settings.settings.filterNotNull().collect { settings -> updateVolume { copy(level = settings.levelVolume) } }
-        }
         followWidget()
     }
 
@@ -153,14 +148,6 @@ class PlaybackService : MediaLibraryService() {
             updateVolume { onItem(isVideo = mediaItem?.toStoredItem()?.isVideo == true) }
             counted = mediaItem?.toStoredItem()
             countedDurationMs = 0
-        }
-
-        override fun onTracksChanged(tracks: Tracks) {
-            if (tracks.isEmpty) return // Between two items after a jump: the next one's tags aren't known yet.
-            val isVideo = player.currentMediaItem?.toStoredItem()?.isVideo == true
-            val tags = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                .flatMap { group -> List(group.length) { group.getTrackFormat(it).metadata }.flatMap { it.entries() } }
-            updateVolume { copy(gainDb = if (isVideo) null else replayGainDb(tags)) }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -359,6 +346,16 @@ class PlaybackService : MediaLibraryService() {
                 savedOrder = queue.shuffleOrder.takeIf { stored.shuffle }
                 MediaSession.MediaItemsWithStartPosition(items, queue.index, queue.positionMs)
             }
+        }
+    }
+
+    /** What decodes and plays. Only the end is Musify's own: it fades songs into each other and levels their volume. */
+    private fun renderers() = object : DefaultRenderersFactory(this) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? {
+            val out = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams) ?: return null
+            // Read on the player's thread, whenever it needs them.
+            val settings = container.settings.settings
+            return CrossfadeSink(out, seconds = { settings.value?.crossfadeSec ?: 0 }, level = { settings.value?.levelVolume == true })
         }
     }
 

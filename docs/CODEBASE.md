@@ -31,6 +31,7 @@ Android-Spotify-Clone/                 repository root
     ├── gradlew, gradlew.bat
     ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the bundled demo song and video;
     │                                  make-test-media.sh: songs and videos for testing, into tools/out (not in git)
+    │                                  make-test-tones.sh: the small sounds the tests use (in git)
     └── app/
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
@@ -48,7 +49,7 @@ Android-Spotify-Clone/                 repository root
 
 Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages as the code they test. They run on
 the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows. The tests in
-`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, and `ScreensTest` draws
+`app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, `CrossfadeSinkTest` plays short tones and measures what would be heard, and `ScreensTest` draws
 screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is. Its `pages_…` and `sheets_canBeUsedByAll_…` tests go through every page and sheet with
 Google's accessibility checks, as far as one screenful shows. A new page or sheet needs a line in `pages` or `sheets` there.
 
@@ -87,7 +88,8 @@ Google's accessibility checks, as far as one screenful shows. A new page or shee
 | `playback/PlaybackPolicies.kt` | Rules for errors, counting plays, the sleep timer and restoring the queue. |
 | `playback/SessionRepository.kt` | Saving and loading the last queue. |
 | `playback/VideoQueue.kt`, `QueueShuffleOrder.kt` | Where a tapped video goes in the queue; shuffle that respects "play next". |
-| `playback/VolumeControl.kt` | The player's volume from mute and leveling. |
+| `playback/VolumeControl.kt` | The player's volume when muted, and how much quieter leveling plays a song. |
+| `playback/CrossfadeSink.kt`, `Crossfade.kt`, `Pcm.kt` | Fading and leveling the sound on its way to the output; which songs fade and how; converting sample rates and channels. |
 | `playback/MediaItems.kt`, `SessionCommands.kt`, `ArtworkBitmapLoader.kt` | Mapping to and from Media3, custom commands, notification art. |
 | `player/PlayerViewModel.kt` | `PlayerViewModel` (a `MediaController` for the service), `PlayerState`, `RepeatMode`. |
 | `ui/theme/` | `MusifyColors`, `shade()`/`tint()`, `ArtColor.kt` (choosing and darkening cover colors), typography, `Spacing`, `Radii`, `MusifyTheme`. |

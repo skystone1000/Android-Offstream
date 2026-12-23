@@ -134,9 +134,16 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 ## Volume leveling
 - **What it does:** "Level the volume" in Settings plays loud songs quieter, using the ReplayGain tags in the files. It is off by
   default, never makes a song louder, and leaves videos and songs without tags alone.
-- **How it works:** the service reads the gain from the tags of the song that starts, and `VolumeControl` turns it into the
-  player's volume. Muting a video goes through it too, so the two can't undo each other.
-- **Files:** `playback/VolumeControl.kt`, `playback/PlaybackService.kt`, `media/Tags.kt` (`replayGainDb`).
+- **How it works:** `CrossfadeSink` reads the gain from the song's tags and makes its sound quieter on the way to the output.
+- **Files:** `playback/CrossfadeSink.kt`, `playback/VolumeControl.kt` (`levelGain`), `media/Tags.kt` (`replayGainDb`).
+
+## Crossfade
+- **What it does:** "Crossfade" in Settings fades each song into the next over 3, 6 or 12 seconds. It is off by default. Songs that
+  follow each other on the same album play on without a fade or a gap, and videos never fade. Short songs get a shorter fade, at
+  most half of the song. When the fade starts, the app already shows the next song.
+- **How it works:** the player's own output mixes the end of one song with the start of the next. Skipping, or stopping at the end
+  of a song with the sleep timer, doesn't fade. A new choice counts from the next song on.
+- **Files:** `playback/CrossfadeSink.kt`, `playback/Crossfade.kt` (`fadeMs`: which songs fade), `playback/Pcm.kt`.
 
 ## Queue
 - **What it does:** shows what is playing and what comes next, in play order. Drag to reorder, swipe to remove, tap
@@ -178,7 +185,7 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **Files:** `DeviceActions.kt`, `media/ExternalMedia.kt`, `MainActivity.kt`.
 
 ## Settings
-- **What it does:** rescan, hide short audio (off, 30 s, 1 min), hide folders, open the equalizer, level the volume, choose what happens
+- **What it does:** rescan, hide short audio (off, 30 s, 1 min), hide folders, open the equalizer, level the volume, crossfade, choose what happens
   when you leave a video, turn resuming on or off, and see the version. The gear on every tab opens it.
 - **Files:** `ui/screens/settings/SettingsScreen.kt`, `settings/Settings.kt`.
 

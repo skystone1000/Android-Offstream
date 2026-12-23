@@ -1,6 +1,7 @@
 package com.example.musify.settings
 
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.junit.Assert.assertEquals
@@ -23,8 +24,10 @@ class SettingsMappingTest {
 
     @Test fun minDuration_roundTrip() = assertEquals(0, roundTrip(Settings(minTrackDurationSec = 0)).minTrackDurationSec)
 
+    @Test fun unknownCrossfade_isOff() = assertEquals(0, mutablePreferencesOf(intPreferencesKey("crossfade_sec") to 7).toSettings().crossfadeSec)
+
     @Test fun everythingElse_roundTrip() {
-        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, askedForMedia = true, levelVolume = true)
+        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, askedForMedia = true, levelVolume = true, crossfadeSec = 6)
         assertEquals(s, roundTrip(s))
     }
 }

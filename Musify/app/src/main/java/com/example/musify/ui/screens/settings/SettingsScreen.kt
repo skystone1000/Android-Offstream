@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.JoinInner
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -40,6 +41,7 @@ import com.example.musify.data.model.folderName
 import com.example.musify.media.FolderSummary
 import com.example.musify.media.isExcluded
 import com.example.musify.settings.BackgroundVideoMode
+import com.example.musify.settings.CROSSFADE_CHOICES
 import com.example.musify.settings.Settings
 import com.example.musify.ui.components.BackBar
 import com.example.musify.ui.components.ChoiceRow
@@ -97,6 +99,14 @@ fun SettingsScreen(
                     Icons.AutoMirrored.Rounded.VolumeUp, "Level the volume", "Plays loud songs quieter. Uses the ReplayGain tags in your files.",
                     checked = settings.levelVolume, onCheckedChange = { on -> onUpdate { it.copy(levelVolume = on) } },
                 )
+                SettingDivider()
+                SettingRow(Icons.Rounded.JoinInner, "Crossfade", "Fades each song into the next. Songs of the same album play on without a fade.")
+                Column(Modifier.selectableGroup()) {
+                    CROSSFADE_CHOICES.forEach { seconds ->
+                        val label = if (seconds == 0) "Off" else "$seconds seconds"
+                        ChoiceRow(label, settings.crossfadeSec == seconds, { onUpdate { it.copy(crossfadeSec = seconds) } })
+                    }
+                }
             }
             VideoSection(settings, pipSupported, onUpdate)
             SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }

@@ -44,7 +44,7 @@ Screenshots of the original 2021 Java version are in [`Screenshots/`](Screenshot
 - **Colors from the cover** on album pages and in the players.
 - **Every size:** phones upright and sideways, foldables, tablets and split screen.
 - **For everyone:** works with TalkBack and with Android's largest text.
-- **Extras:** sleep timer, playback speed, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".
+- **Extras:** sleep timer, playback speed, crossfade, volume leveling, the phone's equalizer, share, delete, and "Open with Musify".
 
 [docs/FEATURES.md](docs/FEATURES.md) describes how each feature works, and [docs/BACKLOG.md](docs/BACKLOG.md) lists what isn't built yet.
 
@@ -129,6 +129,7 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] [plan_3_richer-local-library](docs/plans/plan_3_richer-local-library.md): lyrics, subtitle files, genres, cover colors, liked videos and volume leveling, all offline.
 - [x] [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md): Android Auto, Android's resume card, a home-screen widget and picking subtitle files, all offline.
 - [x] [plan_5_adaptive-and-accessible](docs/plans/plan_5_adaptive-and-accessible.md): layouts for tablets, foldables and sideways phones, large text and TalkBack, and a mini player that grows into the player.
+- [ ] [plan_6_crossfade-and-tag-editing](docs/plans/plan_6_crossfade-and-tag-editing.md): songs that fade into each other, and correcting the tags and covers of songs and albums
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 
