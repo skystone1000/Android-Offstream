@@ -69,6 +69,7 @@ import com.example.musify.ui.screens.video.VideoPlayerScreen
 import com.example.musify.ui.screens.videos.VideosScreen
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.ui.theme.MusifyTheme
+import com.example.musify.userdata.RestoreSummary
 import java.lang.reflect.Proxy
 
 /** Fits the emulator, so that a dp is as large as Google's checks think it is. */
@@ -155,7 +156,7 @@ object ScreenCatalog {
         }
         shell("artist") { ArtistScreen(repository.artists.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
         BrowseKind.entries.forEach { kind -> shell("browse $kind") { BrowseScreen(kind, repository, nothing, {}, { _, _ -> }, {}, {}, {}) } }
-        shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}) }
+        shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}, {}, {}) }
         shell("folders") { FoldersScreen(Settings(), FOLDERS, {}, {}) }
         put("onboarding") { OnboardingScreen(OnboardingAction.Request, {}, {}) }
         put("now playing") { NowPlaying() }
@@ -186,6 +187,9 @@ object ScreenCatalog {
         "delete playlist" to { ConfirmDialog("Delete “Road”?", "The playlist is deleted. Its songs and videos stay on your phone.", "Delete", {}, {}) },
         "remove missing songs" to {
             ConfirmDialog("Remove 3 missing songs?", "They leave “Road” for good. If the files come back later, you have to add them again.", "Remove", {}, {})
+        },
+        "restore a backup" to {
+            ConfirmDialog("Restore this backup?", restoreText("23 December 2026", RestoreSummary(4, 120, 3)), "Restore", {}, {}, ButtonVariant.Primary)
         },
         "edit song" to { EditSong() },
         "edit song with errors" to { EditSong(mapOf(TagField.Title to "A song needs a title", TagField.Year to "Use 1000 to 2999")) },

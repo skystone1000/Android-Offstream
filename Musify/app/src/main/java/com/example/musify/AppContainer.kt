@@ -24,6 +24,7 @@ import com.example.musify.media.scanOr
 import com.example.musify.media.tags.SongEditing
 import com.example.musify.playback.SessionRepository
 import com.example.musify.playback.afterNewIds
+import com.example.musify.settings.DeviceState
 import com.example.musify.settings.SettingsRepository
 import com.example.musify.userdata.JsonSerializer
 import com.example.musify.userdata.StoredPlace
@@ -71,18 +72,27 @@ class AppContainer(private val app: Application) {
         scope,
     )
 
+    val device = DeviceState(
+        PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        ) { app.preferencesDataStoreFile("device") },
+        scope,
+    )
+
     val library = LocalMediaLibrary(
         MediaStoreScanner(app.contentResolver), app.contentResolver, app.packageName, ::mediaVersion, app::grantedMedia, settings.settings.filterNotNull(), scope,
     )
 
     val userData = UserDataRepository(app.jsonStore("userdata.json", UserDataSerializer), scope, library.files, canReadSubtitle = { uri ->
         app.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri.toString() == uri }
-    })
+    }, isNewInstall = { app.packageManager.getPackageInfo(app.packageName, 0).run { firstInstallTime == lastUpdateTime } })
 
     val artwork = ArtworkLoader(app)
     val lyrics = LyricsLoader(app)
     // Its copies of songs are not in the cache, which Android may empty at any time.
     val editing = SongEditing(app.contentResolver, File(app.filesDir, "edits"), library, userData, scope)
+
+    val backups = Backups(app.contentResolver, userData, settings, library.files, scope)
 
     /** Set by the playback service, for the widget. Null while the service has nothing to play or isn't running. */
     val nowPlaying = MutableStateFlow<NowPlaying?>(null)

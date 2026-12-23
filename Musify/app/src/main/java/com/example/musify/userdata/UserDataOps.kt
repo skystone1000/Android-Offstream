@@ -2,7 +2,7 @@ package com.example.musify.userdata
 
 import com.example.musify.media.isExternalId
 
-private const val MAX_RECENTS = 20
+internal const val MAX_RECENTS = 20
 private const val WATCHED_ENOUGH_MS = 5_000L
 private const val MAX_SUBTITLES = 5
 

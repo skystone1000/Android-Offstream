@@ -44,7 +44,7 @@ Android-Spotify-Clone/                 repository root
             │   ├── mipmap-anydpi/     ic_launcher, ic_launcher_round (adaptive icons)
             │   ├── raw/               demo_song.mp3, demo_video.mp4 (made by tools/)
             │   ├── values/            strings (app name, widget), dimens (widget corners, also in values-v31), colors, themes (window theme), font_certs (Google Fonts)
-            │   └── xml/               data_extraction_rules (no backup), automotive_app_desc (Android Auto), player_widget
+            │   └── xml/               data_extraction_rules and backup_rules (what moves to a new phone), automotive_app_desc (Android Auto), player_widget
             └── java/com/example/musify/   (Kotlin sources, below)
 ```
 
@@ -65,6 +65,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `MusifySheets.kt` | `AppSheet` (every sheet and dialog) and what their actions do; the equalizer. |
 | `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
 | `EditTags.kt` | The edit form for a song or album: its state, picking a cover, Android's question, and the offer to restore a song. |
+| `BackupActions.kt` | Saving and restoring a backup: the file picker, reading and writing the file, the question and the messages. |
 | `navigation/Navigator.kt` | `Route`, `BrowseKind`, `Tab`, `Navigator`, `playerRouteFor`. |
 | `navigation/NavigatorState.kt` | Saving and restoring the tabs and their pages. |
 | `media/MediaAccess.kt` | Permission rules per Android version, and asking for them. |
@@ -85,9 +86,9 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `data/Lyrics.kt` | Reading LRC text, finding the current line, picking and formatting lines to share. |
 | `data/DemoMedia.kt` | The bundled demo song and video. |
 | `data/PreviewData.kt` | Invented content for `@Preview`s only. |
-| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `StoredFiles` (which file an id is, and finding it again), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
+| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `StoredFiles` (which file an id is, and finding it again), `Backup` (the backup file, and adding one to what is there), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
 | `widget/` | The home-screen widget: `WidgetState` (what it shows, plain functions) and `PlayerWidget` (drawing it, and its buttons). |
-| `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
+| `settings/Settings.kt`, `DeviceState.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`; what is only true on this phone, and so is in no backup. |
 | `playback/PlaybackService.kt` | The service that owns the player and the media session, and answers cars. |
 | `playback/BrowseTree.kt`, `BrowseAccess.kt` | The library as lists for a car, and what a tap plays; who may read them. |
 | `playback/PlayButtonReceiver.kt` | Play buttons of headsets, the system and the widget while the app is closed. |
@@ -193,7 +194,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
 | Change what is found on the phone | `MediaStoreScanner.kt` (what is read) and `MediaIndex.kt` (how it's grouped and named). |
 | Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. If it holds ids, add it to `idsInUse` and `withIds` in `StoredFiles.kt` too. |
-| Add a setting | `settings/Settings.kt` (field and key), then a row in `SettingsScreen.kt`. |
+| Add a setting | `settings/Settings.kt` (field with a default, and key; it goes into backups), then a row in `SettingsScreen.kt`. |
 | Add an action to the `…` menus | `ItemActions` in `ui/components/Sheets.kt`, wired in `MusifySheets.kt`. |
 | Edit another kind of tag or file | `TagEdit` and the writers in `media/tags/`, with a test in `TagWritingTest`; the fields: `TagForm.kt`; the types that show "Edit": `EDITABLE_TYPES` in `EditTags.kt`. |
 | Change search matching | `MediaIndex.search()`; playlists are added in `LocalMusicRepository.search()`. |

@@ -72,4 +72,21 @@ class UserDataRepositoryTest {
         phone.value = after
         assertEquals(emptyMap<String, Any>(), store.data.value.subtitles)
     }
+
+    /** Android moved the data of a version that didn't store files yet to this phone. */
+    @Test fun dataWithoutAVersion_isNotTrusted_onANewInstall() = runTest {
+        val store = MemoryStore(UserData(likedTrackIds = listOf("t1", "t-1")))
+        phone.value = after
+        UserDataRepository(store, TestScope(UnconfinedTestDispatcher(testScheduler)), phone, { true }, UnconfinedTestDispatcher(testScheduler), isNewInstall = { true })
+        assertEquals(listOf("t-1"), store.data.value.likedTrackIds)
+    }
+
+    @Test fun restore_addsABackupOfAnotherPhone() = runTest {
+        val store = MemoryStore(UserData())
+        phone.value = before
+        val repository = repository(store)
+        repository.update { toggleLike("t1") }
+        repository.restore(UserData(likedTrackIds = listOf("t1"), files = mapOf("t1" to StoredFile("Music/", "sun.mp3", "Title 2", "Artist", 200_000)), mediaVersion = "their phone"))
+        assertEquals(listOf("t1", "t2"), store.data.value.likedTrackIds)
+    }
 }

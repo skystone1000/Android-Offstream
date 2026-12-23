@@ -113,7 +113,8 @@ fun MusifyApp(container: AppContainer, opened: OpenRequest? = null, onOpenedClos
     val scope = rememberCoroutineScope()
     val granted by rememberGrantedMedia()
     val access = mediaAccess(Build.VERSION.SDK_INT, granted)
-    val request = rememberMediaRequest(settings.askedForMedia) { scope.launch { container.settings.update { it.copy(askedForMedia = true) } } }
+    val askedBefore = container.device.askedForMedia.collectAsStateWithLifecycle().value ?: return Splash()
+    val request = rememberMediaRequest(askedBefore) { scope.launch { container.device.setAskedForMedia() } }
 
     // Scan at the start, and again whenever the user grants more.
     LaunchedEffect(granted, opened != null) { if (access != MediaAccess.None || opened != null) container.library.start() }
@@ -131,6 +132,7 @@ fun MusifyApp(container: AppContainer, opened: OpenRequest? = null, onOpenedClos
         repository = repository,
         library = container.library,
         editing = container.editing,
+        backups = container.backups,
         user = user,
         userData = container.userData,
         settings = settings,
@@ -159,6 +161,7 @@ private fun MusifyShell(
     repository: MusicRepository,
     library: LocalMediaLibrary,
     editing: SongEditing,
+    backups: Backups,
     user: UserData,
     userData: UserDataRepository,
     settings: Settings,
@@ -185,6 +188,7 @@ private fun MusifyShell(
         scope.launch { snackbar.showSnackbar(text) }
     }
     LaunchedEffect(editing) { editing.messages.collect(showMessage) }
+    LaunchedEffect(backups) { backups.messages.collect(showMessage) }
     LaunchedEffect(player.lastError) {
         player.lastError?.let {
             playerViewModel.consumeError()
@@ -229,6 +233,8 @@ private fun MusifyShell(
     )
     // Not in the video screen: it isn't there any more if Android had to end the activity behind the file picker.
     val pickSubtitle = rememberSubtitlePicker(controller, playerViewModel::addSubtitle, showMessage)
+
+    val backupActions = rememberBackupActions(backups, showMessage)
 
     val resolver = LocalContext.current.contentResolver
     LaunchedEffect(opened) {
@@ -413,6 +419,8 @@ private fun MusifyShell(
                             onRescan = library::rescan,
                             onOpenFolders = { navigator.push(Route.FolderSettings) },
                             onOpenEqualizer = rememberEqualizer(player.audioSessionId),
+                            onBackUp = backupActions.save,
+                            onRestore = backupActions.restore,
                             onBack = { navigator.pop() },
                         )
                     }
@@ -478,6 +486,7 @@ private fun MusifyShell(
     }
 
     MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, editing, resumePosition, showMessage)
+    RestoreQuestion(backups)
     RestoreEdits(editing, editing.damaged.collectAsStateWithLifecycle().value)
 }
 

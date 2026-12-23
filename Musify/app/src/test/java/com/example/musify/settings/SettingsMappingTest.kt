@@ -1,10 +1,12 @@
 package com.example.musify.settings
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SettingsMappingTest {
@@ -27,7 +29,13 @@ class SettingsMappingTest {
     @Test fun unknownCrossfade_isOff() = assertEquals(0, mutablePreferencesOf(intPreferencesKey("crossfade_sec") to 7).toSettings().crossfadeSec)
 
     @Test fun everythingElse_roundTrip() {
-        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, askedForMedia = true, levelVolume = true, crossfadeSec = 6)
+        val s = Settings(BackgroundVideoMode.Pause, resumeVideos = false, levelVolume = true, crossfadeSec = 6)
         assertEquals(s, roundTrip(s))
+    }
+
+    /** Settings are moved to a new phone, where nobody has turned the media permission down yet. Older versions kept that with them. */
+    @Test fun turnedDownPermission_isNotASetting() {
+        assertEquals(Settings(), mutablePreferencesOf(booleanPreferencesKey("asked_for_media") to true).toSettings())
+        assertFalse(Settings::class.java.declaredFields.any { it.name == "askedForMedia" })
     }
 }

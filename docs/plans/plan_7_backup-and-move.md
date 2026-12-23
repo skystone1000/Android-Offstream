@@ -174,7 +174,7 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 - Consumes: Task 3.
 - Produces: `@Serializable data class Backup(val app: String = "musify", val format: Int = 1, val createdAtMs: Long, val user: UserData, val settings: Settings)`; `fun writeBackup(user: UserData, settings: Settings, nowMs: Long): ByteArray`; `fun readBackup(input: InputStream): BackupResult`; `sealed interface BackupResult { data class Ok(val backup: Backup); data object NotABackup; data object TooNew }`; `fun UserData.plus(backup: UserData): UserData`; `data class RestoreSummary(val playlists: Int, val liked: Int, val missing: Int)`; `AppSheet.Restore`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // writeBackup, then readBackup: the same data, without `subtitles`; the settings too
@@ -187,12 +187,12 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 // settings: a new phone doesn't think that the user has turned the media permission down
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*BackupTest' --tests '*SettingsMappingTest'`. Expected: compilation fails on `writeBackup`. Implement.
-- [ ] **Step 3:** `askedForMedia` moves out of `Settings` into a small store of its own, `device.preferences_pb`, which is neither in backups nor transferred. Users who turned the permission down for good see "Allow access" once more after this update instead of "Open settings"; that is fine.
-- [ ] **Step 4:** Settings, "Your data": **Back up** opens `ACTION_CREATE_DOCUMENT` with the name `Musify backup 2026-12-23.json`. **Restore** opens `ACTION_OPEN_DOCUMENT`, then asks: "Restore this backup? From 23 December 2026: 4 playlists and 120 liked. 3 songs aren't on this phone yet. What you have now stays, only your settings are replaced." Both call `beforeOwnScreen()` like the subtitle picker, run in `AppContainer.scope`, and survive Android ending the app behind its dialog.
-- [ ] **Step 5:** Messages: "Backup saved", "Restored", "This isn't a Musify backup", "This backup is from a newer version of Musify", "Couldn't save. Is the storage full?". A backup that failed halfway is deleted again.
-- [ ] **Step 6:** Android's transfer: `allowBackup="true"`. In `data_extraction_rules.xml`, `cloud-backup` excludes everything as today, and `device-transfer` includes only `datastore/userdata.json` and `datastore/settings.preferences_pb`. **Android 11 and older would also turn on the cloud backup**, so `android:fullBackupContent="@xml/backup_rules"` excludes everything there.
-- [ ] **Step 7:** Run unit tests. Expected: PASS. On the emulator with the release build:
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*BackupTest' --tests '*SettingsMappingTest'`. Expected: compilation fails on `writeBackup`. Implement.
+- [x] **Step 3:** `askedForMedia` moves out of `Settings` into a small store of its own, `device.preferences_pb`, which is neither in backups nor transferred. Users who turned the permission down for good see "Allow access" once more after this update instead of "Open settings"; that is fine.
+- [x] **Step 4:** Settings, "Your data": **Back up** opens `ACTION_CREATE_DOCUMENT` with the name `Musify backup 2026-12-23.json`. **Restore** opens `ACTION_OPEN_DOCUMENT`, then asks: "Restore this backup? From 23 December 2026: 4 playlists and 120 liked. 3 songs aren't on this phone yet. What you have now stays, only your settings are replaced." Both call `beforeOwnScreen()` like the subtitle picker, run in `AppContainer.scope`, and survive Android ending the app behind its dialog.
+- [x] **Step 5:** Messages: "Backup saved", "Restored", "This isn't a Musify backup", "This backup is from a newer version of Musify", "Couldn't save. Is the storage full?". A backup that failed halfway is deleted again.
+- [x] **Step 6:** Android's transfer: `allowBackup="true"`. In `data_extraction_rules.xml`, `cloud-backup` excludes everything as today, and `device-transfer` includes only `datastore/userdata.json` and `datastore/settings.preferences_pb`. **Android 11 and older would also turn on the cloud backup**, so `android:fullBackupContent="@xml/backup_rules"` excludes everything there.
+- [x] **Step 7:** Run unit tests. Expected: PASS. On the emulator with the release build:
   - Back up, clear the app's data, restore. Expected: the same playlists, likes, counts and settings.
   - Restore before allowing access, and with half of the songs moved away. Expected: the count of missing songs; they appear when they are back.
   - With the debug build, `bmgr` with the local transport and `is_device_transfer=true`, then uninstall, install and restore. Expected: everything is there, and the first start asks for access. With `is_device_transfer=false`. Expected: nothing is saved. Put the emulator's backup settings back afterwards.

@@ -54,7 +54,7 @@ flowchart TD
 | Layer | Package | Responsibility |
 |---|---|---|
 | Host | `MainActivity.kt`, `MusifyApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
-| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `EditTags.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
+| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `EditTags.kt`, `BackupActions.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
 | Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
 | Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
 | Widget | `widget/` | The home-screen widget, drawn without Compose. |
@@ -123,8 +123,11 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
 - `Stores.kt` has the shared JSON serializer and error handling. Failed reads are tried again, and a failed save is
   reported instead of crashing: creating a playlist then shows a message.
 - `Settings` is kept in a Preferences DataStore: background video mode, resume videos, hide short audio, hidden
-  folders, leveling the volume, crossfade, and whether the media permission was ever denied.
-- Backup and device transfer are off (`res/xml/data_extraction_rules.xml`), because media ids mean other files on another phone.
+  folders, leveling the volume, and crossfade. Whether the media permission was ever denied is only true on this phone, so it is in a store of its own (`DeviceState`, `device.preferences_pb`).
+- **Backups** (`Backup.kt`, `BackupActions.kt`): one JSON file with the `UserData`, without picked subtitle files, and the `Settings`. A `format` number says when an older version can't read it.
+  Restoring is `forPhone` (its ids become this phone's, or wait) and then `plus`, which only adds; the settings are replaced. `Backups` lives in `AppContainer`, so an open question survives the end of the activity behind Android's file picker.
+- **A new phone:** `res/xml/data_extraction_rules.xml` lets Android 12 and newer move `userdata.json` and the settings when a new phone is set up from the old one. MediaStore's version is another one there, so the files are looked up again. Nothing goes to
+  Google's cloud backup. Android 11 and older have one rule for both, so nothing moves by itself there (`res/xml/backup_rules.xml`). Data without a version is only trusted after an update of Musify, not on a new install.
 
 ### PlaybackService (`playback/PlaybackService.kt`)
 A Media3 `MediaLibraryService` that owns the app's **one** `ExoPlayer`, for songs and videos:

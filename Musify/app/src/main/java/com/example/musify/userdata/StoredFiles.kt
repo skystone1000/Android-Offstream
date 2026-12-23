@@ -35,7 +35,7 @@ private enum class IdKind(val prefix: String, val waiting: String) {
 /** Whether the id is of a video, on the phone or not. */
 fun isVideoId(id: String): Boolean = kindOf(id) == IdKind.Video
 
-private fun isWaiting(id: String) = id.startsWith("x")
+internal fun isWaiting(id: String) = id.startsWith("x")
 
 /** Null for ids that mean the same on every phone: folders, genres, the user's playlists, Liked, and the demo media with its negative ids. */
 private fun kindOf(id: String): IdKind? = IdKind.entries.firstOrNull { kind ->
@@ -127,7 +127,7 @@ private fun UserData.idsInUse(): Set<String> = buildSet {
 }
 
 /** Replaces all ids in one go: one after the other would mix up two songs that swapped theirs. */
-private fun UserData.withIds(new: (String) -> String?): UserData {
+internal fun UserData.withIds(new: (String) -> String?): UserData {
     fun List<String>.moved() = mapNotNull(new).distinct()
     fun <T> Map<String, T>.moved(merge: (T, T) -> T): Map<String, T> {
         val moved = LinkedHashMap<String, T>(size)

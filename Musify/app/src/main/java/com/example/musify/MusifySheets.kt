@@ -94,7 +94,7 @@ val AppSheetSaver = Saver<AppSheet?, List<String>>(
     },
 )
 
-private const val COULD_NOT_SAVE = "Couldn’t save. Is the phone’s storage full?"
+internal const val COULD_NOT_SAVE = "Couldn’t save. Is the phone’s storage full?"
 
 /** Draws [sheet] and wires what the user picks in it to the player, the user's data and the navigator. */
 @Composable

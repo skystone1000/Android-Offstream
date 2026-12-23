@@ -6,7 +6,7 @@ scope: Every feature, screen and control that is missing from the app today. Che
 
 # Musify backlog
 
-[plan_7_backup-and-move](plans/plan_7_backup-and-move.md) covers B-62 and B-63, and has finished B-28 and B-57. The other rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
+[plan_7_backup-and-move](plans/plan_7_backup-and-move.md) covers B-63, and has finished B-28, B-57 and B-62. The other rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
 B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58),
 [plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60),
 [plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) (B-23, B-24, B-26 and the screen tests of B-28) and
@@ -49,7 +49,6 @@ These need an online music source.
 
 | Id | Feature | Today |
 |---|---|---|
-| B-62 | **Back up, restore and move to a new phone** | None. Playlists, likes and play counts are lost with the app or the phone. Android's own backup is off. Likes and playlists already find their files again under new ids. |
 | B-63 | **Import and export playlist files** (`.m3u`, `.m3u8`) | None. Playlists from other players can't be used, and Musify's can't leave it. |
 
 ### Project and release

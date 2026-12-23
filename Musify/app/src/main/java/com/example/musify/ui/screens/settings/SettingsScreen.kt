@@ -21,12 +21,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.JoinInner
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,7 +71,7 @@ private val LEAVING_VIDEO = listOf(
 private val MAX_WIDTH = 640.dp
 
 /**
- * 19 Settings: the library, playback, videos, and about the app.
+ * 19 Settings: the library, playback, videos, the user's data, and about the app.
  *
  * @param onOpenEqualizer null when the phone has no equalizer.
  */
@@ -83,6 +85,8 @@ fun SettingsScreen(
     onRescan: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenEqualizer: (() -> Unit)?,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
@@ -109,6 +113,11 @@ fun SettingsScreen(
                 }
             }
             VideoSection(settings, pipSupported, onUpdate)
+            SettingsSection("Your data") {
+                SettingRow(Icons.Rounded.Backup, "Back up", "Playlists, likes, play counts and settings in one file", onClick = onBackUp)
+                SettingDivider()
+                SettingRow(Icons.Rounded.SettingsBackupRestore, "Restore", "Adds a backup to what you have now", onClick = onRestore)
+            }
             SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }
             Spacer(Modifier.height(LocalShellClearance.current))
         }
@@ -203,7 +212,7 @@ private val PreviewFolders = listOf(FolderSummary("Demo/", 1, 1), FolderSummary(
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SettingsPreview() = MusifyTheme {
-    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {})
+    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(widthDp = 390, heightDp = 844)
