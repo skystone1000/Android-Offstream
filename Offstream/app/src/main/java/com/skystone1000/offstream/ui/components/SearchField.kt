@@ -113,7 +113,7 @@ private fun SearchFieldPreview() = OffstreamTheme {
     Surface(color = OffstreamColors.Surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SearchLauncher(onClick = {})
-            SearchField(rememberTextFieldState("halcyon"))
+            SearchField(rememberTextFieldState("tessel"))
         }
     }
 }

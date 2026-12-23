@@ -318,7 +318,7 @@ private fun ShellPreview() = OffstreamTheme {
     Surface(color = OffstreamColors.Background) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MiniPlayer(
-                Track("t", "Neon Tides", listOf("a"), "Halcyon Drive", "c", OffstreamColors.Ember, 227_000),
+                Track("t", "Neon Tides", listOf("a"), "Tessel Row", "c", OffstreamColors.Ember, 227_000),
                 isPlaying = true, progress = { 0.38f }, onClick = {}, onTogglePlay = {},
                 modifier = Modifier.padding(horizontal = 8.dp),
             )

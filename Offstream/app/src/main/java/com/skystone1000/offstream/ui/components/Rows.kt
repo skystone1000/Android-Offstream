@@ -239,12 +239,12 @@ fun FolderRow(title: String, subtitle: String, color: Color, onClick: () -> Unit
 private fun RowsPreview() = OffstreamTheme {
     Surface(color = OffstreamColors.Background) {
         Column {
-            val t = Track("t", "Neon Tides", listOf("a"), "Halcyon Drive", "c", OffstreamColors.Ember, 227_000)
+            val t = Track("t", "Neon Tides", listOf("a"), "Tessel Row", "c", OffstreamColors.Ember, 227_000)
             TrackRow(t, {}, isCurrent = true, isPlaying = false)
             TrackRow(t.copy(title = "Harbour lights", isVideo = true, color = OffstreamColors.Orchid), {}, onMore = {})
             TrackRow(t, {}, number = 1, artSize = 44.dp, subtitle = "48,201,577")
             LibraryRow("Liked", "Playlist · 6 songs", OffstreamColors.Cobalt, {}, pinned = true)
-            LibraryRow("Halcyon Drive", "Artist", OffstreamColors.Cobalt, {}, circle = true)
+            LibraryRow("Tessel Row", "Artist", OffstreamColors.Cobalt, {}, circle = true)
             FolderRow("Road", "Music/Road · 18 songs", OffstreamColors.Cobalt, {})
         }
     }

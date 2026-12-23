@@ -82,7 +82,7 @@ fun LabeledField(
 @Composable
 private fun LabeledFieldPreview() = OffstreamTheme {
     Column(Modifier.background(OffstreamColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        LabeledField("Artist", TextFieldState("Halcyon Drive"))
+        LabeledField("Artist", TextFieldState("Tessel Row"))
         LabeledField("Year", TextFieldState("21"), error = "Use 1000 to 2999")
     }
 }

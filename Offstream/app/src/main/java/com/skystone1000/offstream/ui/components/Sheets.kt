@@ -273,7 +273,7 @@ private fun ChoiceSection(icon: ImageVector, title: String, value: String, choic
 private fun SheetsPreview() = OffstreamTheme {
     Surface(color = OffstreamColors.Surface) {
         Column(Modifier.padding(top = 16.dp)) {
-            SheetHeader("Neon Tides", "Halcyon Drive", OffstreamColors.Ember, null)
+            SheetHeader("Neon Tides", "Tessel Row", OffstreamColors.Ember, null)
             SheetAction(Icons.Rounded.Add, "Add to playlist", {})
             ChoiceSection(Icons.Rounded.Speed, "Playback speed", "1×", Speeds.map { it.speedLabel() }, 2) {}
         }

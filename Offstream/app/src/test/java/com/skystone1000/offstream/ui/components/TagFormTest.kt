@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TagFormTest {
-    private val old = TagForm("Neon Tides", "Halcyon Drive", "Glass Highway", "3", "2019", "Synthwave")
+    private val old = TagForm("Neon Tides", "Tessel Row", "Glass Highway", "3", "2019", "Synthwave")
     private fun errors(new: TagForm) = new.errors(old)
 
     @Test fun onlyWhatWasChanged_isWritten() {
@@ -19,7 +19,7 @@ class TagFormTest {
 
     @Test fun spacesAtTheEnds_dontCount() {
         assertEquals(TagEdit(), old.copy(title = " Neon Tides ").changes(old))
-        assertEquals(TagEdit(artist = "Halcyon"), old.copy(artist = " Halcyon ").changes(old))
+        assertEquals(TagEdit(artist = "Tessel"), old.copy(artist = " Tessel ").changes(old))
     }
 
     @Test fun aSongNeedsATitle_andAnAlbumAName() {
