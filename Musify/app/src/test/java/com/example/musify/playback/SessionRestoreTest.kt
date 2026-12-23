@@ -1,5 +1,7 @@
 package com.example.musify.playback
 
+import androidx.compose.ui.graphics.Color
+import com.example.musify.data.model.Track
 import com.example.musify.player.RepeatMode
 import com.example.musify.userdata.StoredItem
 import com.example.musify.userdata.StoredSession
@@ -58,5 +60,23 @@ class SessionRestoreTest {
         assertEquals(1 to 199_980L, session("a", "b", "c", index = 1).copy(positionMs = 199_980).afterItsEnd())
         val unknownLength = session("a", index = 0).copy(positionMs = 199_980).toRestorable { true }!!
         assertEquals(199_980L, unknownLength.startingOverIfFinished { 0 }.positionMs)
+    }
+
+    private fun stored(vararg items: Pair<String, String>, index: Int = 0, contextId: String? = null) = StoredSession(
+        items.map { (id, title) -> StoredItem(id, "content://$id", title, "Artist", false) }, index, 5_000, "", "", contextId, false, RepeatMode.Off,
+    )
+
+    private fun library(vararg titles: Pair<String, String>): (String) -> Track? = { id ->
+        titles.toMap()[id]?.let { Track(id, it, listOf("ar1"), "Artist", "al1", Color.Red, 60_000) }
+    }
+
+    @Test fun afterNewIds_onlySongsThatAreStillTheSameStay() {
+        val session = stored("t1" to "Rain", "t2" to "Sun", "t3" to "Snow", index = 2, contextId = "al1")
+        val kept = session.afterNewIds(library("t1" to "Sun", "t3" to "Snow"))!!
+        assertEquals(listOf("t3"), kept.items.map { it.id })
+        assertEquals(0 to 5_000L, kept.index to kept.positionMs)
+        assertNull(kept.contextId) // Another album now, for all anybody knows.
+        assertNull(session.afterNewIds(library("t1" to "Sun")))
+        assertEquals("p1", stored("t1" to "Rain", contextId = "p1").afterNewIds(library("t1" to "Rain"))!!.contextId)
     }
 }

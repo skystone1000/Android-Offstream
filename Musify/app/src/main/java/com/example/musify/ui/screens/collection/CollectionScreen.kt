@@ -52,10 +52,12 @@ import com.example.musify.ui.components.DragHandle
 import com.example.musify.ui.components.IconToggle
 import com.example.musify.ui.components.LocalShellClearance
 import com.example.musify.ui.components.LocalSideBar
+import com.example.musify.ui.components.MissingSongs
 import com.example.musify.ui.components.MusifyIconButton
 import com.example.musify.ui.components.PlayButton
 import com.example.musify.ui.components.TrackRow
 import com.example.musify.ui.components.contents
+import com.example.musify.ui.components.missingSongs
 import com.example.musify.ui.components.rememberReorderState
 import com.example.musify.ui.components.reorderable
 import com.example.musify.ui.layout.LOW_WINDOW_DP
@@ -114,7 +116,7 @@ fun CollectionScreen(
                                 if (collection.id != LIKED_ID) {
                                     IconToggle(Icons.Rounded.FavoriteBorder, "Save to Your Library", saved, onToggleSaved, activeIcon = Icons.Rounded.Favorite)
                                 }
-                                if (tracks.isNotEmpty() || collection.isUserPlaylist) MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions)
+                                if (tracks.isNotEmpty() || collection.isUserPlaylist || collection.missing > 0) MusifyIconButton(Icons.Rounded.MoreHoriz, "More options", onOptions)
                                 Spacer(Modifier.weight(1f))
                                 IconToggle(Icons.Rounded.Shuffle, "Shuffle", player.shuffle, onToggleShuffle, iconSize = 26.dp)
                                 Spacer(Modifier.size(8.dp))
@@ -158,7 +160,7 @@ fun CollectionScreen(
                     },
                 )
             }
-            if (tracks.isEmpty()) {
+            if (tracks.isEmpty() && collection.missing == 0) {
                 item {
                     Text(
                         if (collection.id == LIKED_ID) "Songs and videos you like will show up here." else "Nothing here yet.",
@@ -190,6 +192,7 @@ private fun Facts(collection: MediaCollection, repository: MusicRepository, meta
         }
     }
     Text(meta, style = MaterialTheme.typography.bodyMedium, color = MusifyColors.TextMuted, modifier = Modifier.padding(top = 6.dp))
+    collection.missingSongs?.let { MissingSongs(it, Modifier.padding(top = 6.dp)) }
 }
 
 private fun meta(c: MediaCollection, tracks: List<Track>): String {

@@ -112,6 +112,12 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
   `UserDataOps.kt` has one pure function per change (`toggleLike`, `addToPlaylist`, `forget`, …).
   `UserDataRepository` keeps it in a typed DataStore as JSON (`files/datastore/userdata.json`). A file that can't be
   parsed is replaced with an empty one.
+- **Which file an id is** (`StoredFiles.kt`): ids only mean something on this phone, until MediaStore starts over. So `UserData` also stores the folder, name,
+  title, artist and length behind every id, and `MediaStore.getVersion`. `matched` looks files up again when that version changes, or when an id is gone: first the same
+  folder and name, then the only file with the same name, title, artist and length (within 1 s). A file that isn't there gets a waiting id (`xt:Music/a.mp3`)
+  and its real one when it arrives. All ids are replaced in one go, so two songs can swap theirs.
+  `UserDataRepository` matches before and after every change and after each scan, and `AppContainer.repository` matches to the very scan it shows, so an old id is never taken for another song.
+  The last queue stores the version too; after a new one, `AppContainer.savedSession` only keeps songs whose id still has the same title and artist.
 - The last queue is kept by `playback/SessionRepository.kt` in `queue.json`, which is written only when the queue changes, and
   `place.json`, which holds the position in it.
 - `Stores.kt` has the shared JSON serializer and error handling. Failed reads are tried again, and a failed save is
@@ -246,7 +252,7 @@ At runtime:
 ## 6. Known gaps
 
 - Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
-- MediaStore may give files new ids, for example on a new phone. Playlists and likes then lose those files. On Android 16 the ids survived every test (B-57).
+- Two different files with the same name, title, artist and length can't be told apart once their folder has changed. A playlist then waits instead of guessing.
 - `ScreensTest` draws the real screens in five window shapes and checks what must be visible, and on a phone, upright and sideways and with normal and 200 % text, labels, roles, touch areas, contrast and cut-off text. `ScreenPicturesTest` compares every page and sheet with a picture of it, only on a phone, upright, and only on the Android 16 emulator that the pictures were made on.
 - The growing player was smooth in the app's own work (1 to 6 ms a frame) but slower than the old slide on the emulator, which draws without a graphics chip. It wasn't tried on a real phone.
 - Android Auto was only checked with `BrowseServiceTest`, not in a car (B-61).

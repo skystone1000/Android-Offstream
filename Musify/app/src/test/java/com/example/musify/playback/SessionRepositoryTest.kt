@@ -108,4 +108,12 @@ class SessionRepositoryTest {
         repository().save(session("a"))
         assertNull(repository().load())
     }
+
+    @Test fun mediaVersion_isKept_untilAnotherOneIsKnown() = runTest {
+        repository().save(session("a").copy(mediaVersion = "v1"))
+        repository().apply { load(); save(session("a", "b")) } // The library isn't read yet.
+        assertEquals("v1", repository().load()!!.mediaVersion)
+        repository().save(session("a", "b").copy(mediaVersion = "v2"))
+        assertEquals("v2", repository().load()!!.mediaVersion)
+    }
 }

@@ -38,6 +38,7 @@ import com.example.musify.ui.components.PlaylistNameDialog
 import com.example.musify.ui.components.ShareLyricsSheet
 import com.example.musify.ui.components.TrackOptionsSheet
 import com.example.musify.ui.components.contentsOf
+import com.example.musify.ui.components.missingSongs
 import com.example.musify.ui.components.subtitleOf
 import com.example.musify.ui.pip.LocalPipHost
 import com.example.musify.userdata.UserDataRepository
@@ -45,6 +46,7 @@ import com.example.musify.userdata.addToPlaylist
 import com.example.musify.userdata.createPlaylist
 import com.example.musify.userdata.deletePlaylist
 import com.example.musify.userdata.removeFromPlaylist
+import com.example.musify.userdata.removeMissing
 import com.example.musify.userdata.renamePlaylist
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -65,6 +67,9 @@ sealed interface AppSheet {
     data class NewPlaylist(val tracks: List<Track> = emptyList(), val name: String = "") : AppSheet
     data class RenamePlaylist(val playlist: MediaCollection) : AppSheet
     data class DeletePlaylist(val playlist: MediaCollection) : AppSheet
+
+    /** Of a playlist or of Liked. */
+    data class RemoveMissing(val playlist: MediaCollection) : AppSheet
 
     /** The edit forms go by id, so that they can be saved and opened again (see [AppSheetSaver]). */
     data class EditSong(val trackId: String) : AppSheet
@@ -160,6 +165,8 @@ fun MusifySheets(
                 c.title, repository.subtitleOf(c), c.color, c.artworkUri,
                 actions(songs).copy(
                     onRename = { onSheet(AppSheet.RenamePlaylist(c)) }.takeIf { c.isUserPlaylist },
+                    onRemoveMissing = { onSheet(AppSheet.RemoveMissing(c)) }.takeIf { c.missing > 0 },
+                    missing = c.missingSongs,
                     onDeletePlaylist = { onSheet(AppSheet.DeletePlaylist(c)) }.takeIf { c.isUserPlaylist },
                     // Changing only some of them would tear the album apart.
                     onEdit = { onSheet(AppSheet.EditAlbum(c.id)) }.takeIf { c.type == CollectionType.Album && songs.isNotEmpty() && (songs + repository.hiddenIn(c.id)).all(::canEdit) },
@@ -214,6 +221,12 @@ fun MusifySheets(
                 userData.update { deletePlaylist(sheet.playlist.id) }
             },
             onDismiss = dismiss,
+        )
+        is AppSheet.RemoveMissing -> ConfirmDialog(
+            "Remove ${sheet.playlist.missingSongs?.name}?",
+            if (sheet.playlist.missing == 1) "It leaves “${sheet.playlist.title}” for good. If the file comes back later, you have to add it again."
+            else "They leave “${sheet.playlist.title}” for good. If the files come back later, you have to add them again.",
+            "Remove", onConfirm = { userData.update { removeMissing(sheet.playlist.id, latest::isMissing) } }, onDismiss = dismiss,
         )
         is AppSheet.EditSong -> {
             val track = remember(sheet) { repository.track(sheet.trackId) }

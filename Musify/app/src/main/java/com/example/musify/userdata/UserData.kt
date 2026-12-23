@@ -20,6 +20,11 @@ data class UserData(
     val videoPositions: Map<String, Long> = emptyMap(),
     /** The subtitle files the user added to a video, by the video's id. Newest first. */
     val subtitles: Map<String, List<StoredSubtitle>> = emptyMap(),
+    /** Which file every song and video above is, and which album or artist, as far as known. See [matched]. */
+    val files: Map<String, StoredFile> = emptyMap(),
+    val groups: Map<String, StoredGroup> = emptyMap(),
+    /** MediaStore's version that the ids are from. Empty in files from before Musify kept it. */
+    val mediaVersion: String = "",
 )
 
 /** A subtitle file outside the library, which Musify may read for as long as it keeps the permission. */
@@ -41,6 +46,8 @@ data class StoredQueue(
     val contextTitle: String = "",
     val contextId: String? = null,
     val shuffleOrder: List<Int> = emptyList(),
+    /** MediaStore's version that the ids are from. Empty when it isn't known. */
+    val mediaVersion: String = "",
 )
 
 /** Where in the last queue the player was. */
@@ -64,4 +71,6 @@ data class StoredSession(
     val shuffle: Boolean,
     val repeat: RepeatMode,
     val shuffleOrder: List<Int> = emptyList(),
+    /** MediaStore's version that the ids are from. Empty when it isn't known. */
+    val mediaVersion: String = "",
 )

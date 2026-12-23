@@ -12,6 +12,7 @@ import com.example.musify.media.SubtitleFile
 import com.example.musify.media.subtitleFile
 import com.example.musify.ui.theme.MusifyColors
 import com.example.musify.userdata.UserData
+import com.example.musify.userdata.isVideoId
 
 /**
  * The device's media ([index]) combined with what the user did with it ([user]). Pure and immutable. Ids that
@@ -28,6 +29,7 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
     override fun artist(id: String) = index.artist(id)
     override fun tracksOf(collection: MediaCollection) = index.tracksOf(collection).map { it.withPicked() }
     override fun hiddenIn(albumId: String) = index.hiddenIn(albumId)
+    override fun isMissing(id: String) = index.isMissing(id)
     override fun tracksByArtist(artistId: String) = index.tracksByArtist(artistId)
     override fun discography(artistId: String) = index.albumsByArtist(artistId)
 
@@ -106,9 +108,11 @@ class LocalMusicRepository(private val index: MediaIndex, private val user: User
 
     private fun playlist(id: String, title: String, ids: List<String>): MediaCollection {
         val tracks = ids.mapNotNull(index::track)
+        val missing = ids.filter(index::isMissing)
         return MediaCollection(
             id = id, type = CollectionType.Playlist, title = title, description = "", owner = "You",
             color = paletteColor(id), trackIds = tracks.map { it.id }, artworkUri = tracks.firstOrNull()?.artworkUri,
+            missing = missing.size, missingVideos = missing.count { isVideoId(it) },
         )
     }
 }

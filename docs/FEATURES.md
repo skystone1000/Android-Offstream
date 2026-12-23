@@ -91,7 +91,9 @@ Paths are relative to `Musify/app/src/main/java/com/example/musify/`. "Wiring" m
 - **What it does:** create, rename and delete playlists, add songs and videos (nothing is added twice), remove them,
   and drag them into order. The queue can be saved as a playlist.
 - **How it works:** each change is a function in `UserDataOps.kt`. Files that can't be found right now are left out of the list but keep their place.
-- **Files:** `userdata/`, `ui/components/Sheets.kt`, `PlaylistDialogs.kt`, `Reorder.kt`, `MusifySheets.kt`.
+- **Missing songs:** a playlist, or Liked, whose files aren't on the phone says "3 songs aren't on this phone", and its `…` menu can remove them, after a
+  question. They come back by themselves with their files, also after a file was moved, renamed with the same id, or got a new id. Hidden songs, and files that Musify has no access to, don't count as missing.
+- **Files:** `userdata/` (`StoredFiles.kt` finds files again), `ui/components/Sheets.kt`, `MissingSongs.kt`, `PlaylistDialogs.kt`, `Reorder.kt`, `MusifySheets.kt`.
 
 ## Playback in the background
 - **What it does:** music keeps playing with the app closed, with a media notification, lock-screen controls and

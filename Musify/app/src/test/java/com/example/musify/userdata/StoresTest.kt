@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -36,7 +37,7 @@ class StoresTest {
     @Test fun failedUpdate_doesNotCrash_andSaysSo() = runTest {
         val failure = CompletableDeferred<Throwable>()
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler) + CoroutineExceptionHandler { _, e -> failure.complete(e) })
-        val repository = UserDataRepository(BrokenStore(stored), scope)
+        val repository = UserDataRepository(BrokenStore(stored), scope, MutableStateFlow(null), { true })
         repository.update { toggleLike("t2") }
         assertNull(repository.updateAndGet { createPlaylist("Road", 1) })
         assertEquals(false, failure.isCompleted)

@@ -23,6 +23,9 @@ interface MusicRepository {
     /** Songs of an album that the settings hide. */
     fun hiddenIn(albumId: String): List<Track>
 
+    /** Whether a song or video that the user has in a playlist isn't on the phone. */
+    fun isMissing(id: String): Boolean
+
     /** The artist's most played songs, at most 5. */
     fun popularTracks(artistId: String): List<Track>
     fun tracksByArtist(artistId: String): List<Track>

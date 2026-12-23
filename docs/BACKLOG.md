@@ -6,7 +6,7 @@ scope: Every feature, screen and control that is missing from the app today. Che
 
 # Musify backlog
 
-[plan_7_backup-and-move](plans/plan_7_backup-and-move.md) covers B-57, B-62 and B-63, and has finished B-28. The other rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
+[plan_7_backup-and-move](plans/plan_7_backup-and-move.md) covers B-62 and B-63, and has finished B-28 and B-57. The other rows have no plan yet. What [plan_2_local-media-player](plans/plan_2_local-media-player.md) (B-31 to B-52 and
 B-56), [plan_3_richer-local-library](plans/plan_3_richer-local-library.md) (B-06, B-13 to B-17, B-22, B-25 and B-58),
 [plan_4_beyond-the-app](plans/plan_4_beyond-the-app.md) (B-19, B-20, B-59 and B-60),
 [plan_5_adaptive-and-accessible](plans/plan_5_adaptive-and-accessible.md) (B-23, B-24, B-26 and the screen tests of B-28) and
@@ -49,7 +49,7 @@ These need an online music source.
 
 | Id | Feature | Today |
 |---|---|---|
-| B-62 | **Back up, restore and move to a new phone** | None. Playlists, likes and play counts are lost with the app or the phone. Android's own backup is off, because the stored ids mean other files on another phone (B-57). |
+| B-62 | **Back up, restore and move to a new phone** | None. Playlists, likes and play counts are lost with the app or the phone. Android's own backup is off. Likes and playlists already find their files again under new ids. |
 | B-63 | **Import and export playlist files** (`.m3u`, `.m3u8`) | None. Playlists from other players can't be used, and Musify's can't leave it. |
 
 ### Project and release
@@ -63,4 +63,3 @@ These need an online music source.
 | B-53 | **Test on Android 17** | Put off. On an API 37 emulator, run `adb shell cmd audio set-enable-hardening throw`, play in the background and resume from the notification. Expected: no `AudioHardening` exception in logcat. The app targets Android 17, where background audio that breaks the rules goes silent without an error. |
 | B-54 | **Test on Android 8 to 12** | Put off. These versions use a different storage permission, file paths and cover-art loading, and Android 8 to 11 enter picture-in-picture another way and choose the widget's layout another way. On Android 8 a car that starts a song can't be recognised, so nothing plays there. Test at least Android 8 (API 26), the oldest supported version. Also check that genres show up on all of them, and that lyrics and subtitle files are found: Android 10 may hide them from apps. |
 | B-55 | **Test on Android 13 to 15** | Put off. Lower risk: Android 14 and 15 use the same media permissions as the Android 16 emulator. Android 13 has no "allow only some videos" choice. |
-| B-57 | **Keep playlists when MediaStore gives files new ids** (after its data was cleared, or on a new phone) | Playlists and likes only store ids, so they lose those files. They could also store the path and match by it. On Android 16 it couldn't be reproduced: moving, renaming, copying back and wiping MediaStore's data all kept the ids, and so did a memory card that Android had been told to forget. Check older versions first (B-54). |

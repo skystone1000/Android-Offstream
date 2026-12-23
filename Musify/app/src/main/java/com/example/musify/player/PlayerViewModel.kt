@@ -221,7 +221,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Brings back the queue of last time, paused. It isn't prepared, so no notification appears until play. */
     private suspend fun restoreLastSession(controller: MediaController) {
-        val stored = container.session.load() ?: return
+        val stored = container.savedSession() ?: return
         val library = container.repository.filterNotNull().first()
         if (controller.mediaItemCount > 0) return
         val queue = withContext(Dispatchers.Default) {

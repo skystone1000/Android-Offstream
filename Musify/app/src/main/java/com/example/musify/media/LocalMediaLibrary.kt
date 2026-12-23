@@ -2,6 +2,7 @@ package com.example.musify.media
 
 import android.content.ContentResolver
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -9,6 +10,7 @@ import android.util.Log
 import androidx.annotation.OptIn
 import com.example.musify.data.DemoMedia
 import com.example.musify.settings.Settings
+import com.example.musify.userdata.PhoneFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One folder with media in it. [path] ends with a slash; empty is the storage root. */
 data class FolderSummary(val path: String, val songs: Int, val videos: Int)
@@ -45,10 +48,13 @@ class LocalMediaLibrary(
     private val scanner: MediaStoreScanner,
     private val resolver: ContentResolver,
     private val packageName: String,
+    /** MediaStore's version, which changes when its ids do. */
+    private val mediaVersion: () -> String?,
+    private val granted: () -> Set<String>,
     settings: Flow<Settings>,
     private val scope: CoroutineScope,
 ) {
-    private class Rows(val audio: List<AudioRow>, val video: List<VideoRow>, val sidecars: List<SidecarRow> = emptyList())
+    private class Rows(val audio: List<AudioRow>, val video: List<VideoRow>, val sidecars: List<SidecarRow> = emptyList(), val phone: PhoneFiles? = null)
 
     private val rows = MutableStateFlow<Rows?>(null)
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -70,8 +76,12 @@ class LocalMediaLibrary(
             minTrackDurationMs = minSeconds * 1000L,
             excludedFolders = excluded,
             sidecars = Sidecars(rows.sidecars),
+            phone = rows.phone,
         )
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Which files the ids of the last scan stand for. Null before it, or without access. */
+    val files: StateFlow<PhoneFiles?> = rows.map { it?.phone }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Every folder with media in it, hidden ones included. */
     val allFolders: StateFlow<List<FolderSummary>> = rows.filterNotNull()
@@ -110,17 +120,33 @@ class LocalMediaLibrary(
 
     fun rescan() { requests.trySend(Unit) }
 
+    private suspend fun version(): String? = withContext(Dispatchers.IO) { scanOr(null) { mediaVersion() } }
+
+    private suspend fun phoneFiles(version: String?, granted: Set<String>, songs: List<AudioRow>, videos: List<VideoRow>): PhoneFiles? {
+        val access = mediaAccess(Build.VERSION.SDK_INT, granted)
+        if (version == null || access == MediaAccess.None) return rows.value?.phone
+        return withContext(Dispatchers.Default) {
+            phoneFilesOf(version, songs, videos, canReadAudio(Build.VERSION.SDK_INT, granted), access == MediaAccess.Full || access == MediaAccess.VideoOnly)
+        }
+    }
+
     private suspend fun scan() {
         _scanning.value = true
         try {
             val demo = Rows(listOf(DemoMedia.audio(packageName)), listOf(DemoMedia.video(packageName)))
             rows.value = scanOr(rows.value ?: demo) {
                 coroutineScope {
+                    // Before the scan: what is granted during it may not be in it.
+                    val access = granted()
+                    val version = version()
                     val audio = async { scanner.audio() }
                     val video = async { scanner.videos() }
                     // On its own, so trouble with these files never costs the songs.
                     val sidecars = async { scanOr(rows.value?.sidecars.orEmpty()) { scanner.sidecars() } }
-                    Rows(demo.audio + audio.await(), demo.video + video.await(), sidecars.await())
+                    val (songs, videos) = audio.await() to video.await()
+                    // While MediaStore starts over, nobody knows which ids these are.
+                    val phone = if (version == version()) phoneFiles(version, access, songs, videos) else rows.value?.phone.also { rescan() }
+                    Rows(demo.audio + songs, demo.video + videos, sidecars.await(), phone)
                 }
             }
         } finally {

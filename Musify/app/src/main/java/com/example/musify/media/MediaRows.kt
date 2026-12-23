@@ -1,5 +1,9 @@
 package com.example.musify.media
 
+import com.example.musify.userdata.PhoneFiles
+import com.example.musify.userdata.StoredFile
+import com.example.musify.userdata.StoredGroup
+
 /**
  * One song as MediaStore describes it, before any clean-up. [uri] is null for MediaStore rows, whose uri comes
  * from the id; only the bundled demo rows set it.
@@ -62,4 +66,26 @@ fun folderOf(relativePath: String?, dataPath: String?): String {
     if (dataPath == null) return ""
     val volume = Regex("^/storage/(emulated/\\d+|[^/]+)/").find(dataPath)?.value ?: "/"
     return dataPath.removePrefix(volume).substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+}
+
+/** A tag's text, or null when the file has none. */
+internal fun known(value: String?): String? = value?.trim()?.takeUnless { it.isEmpty() || it == "<unknown>" }
+
+internal fun titleOf(title: String?, displayName: String): String =
+    known(title) ?: displayName.substringBeforeLast('.').ifBlank { displayName }.ifBlank { "Untitled" }
+
+/** What a scan says about which file every id stands for. The demo media comes with the app and has the same ids everywhere. */
+fun phoneFilesOf(
+    version: String, audio: List<AudioRow>, video: List<VideoRow>, readsAudio: Boolean = true, readsAllVideos: Boolean = true,
+): PhoneFiles {
+    val songs = audio.filter { it.uri == null && it.id >= 0 }
+    val files = LinkedHashMap<String, StoredFile>()
+    songs.forEach { files["t${it.id}"] = StoredFile(it.folder, it.displayName, titleOf(it.title, it.displayName), known(it.artist).orEmpty(), it.durationMs) }
+    video.filter { it.uri == null && it.id >= 0 }.forEach { files["v${it.id}"] = StoredFile(it.folder, it.displayName, titleOf(it.title, it.displayName), "", it.durationMs) }
+    val groups = LinkedHashMap<String, StoredGroup>()
+    songs.groupBy { it.albumId }.forEach { (id, rows) ->
+        groups["al$id"] = StoredGroup(known(rows.first().album).orEmpty(), rows.groupingBy { known(it.artist).orEmpty() }.eachCount().maxBy { it.value }.key)
+    }
+    songs.forEach { groups.getOrPut("ar${it.artistId}") { StoredGroup("", known(it.artist).orEmpty()) } }
+    return PhoneFiles(version, files, groups, readsAudio, readsAllVideos)
 }

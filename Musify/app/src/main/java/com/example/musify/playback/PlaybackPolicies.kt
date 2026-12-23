@@ -1,5 +1,6 @@
 package com.example.musify.playback
 
+import com.example.musify.data.model.Track
 import com.example.musify.media.isExternalId
 import com.example.musify.userdata.StoredItem
 import com.example.musify.userdata.StoredSession
@@ -88,6 +89,15 @@ fun StoredSession.toRestorable(exists: (String) -> Boolean): RestorableQueue? {
     return RestorableQueue(
         survivors, newIndex, if (kept[current]) positionMs else 0, shuffleOrder.mapNotNull { i -> newIndices.getOrNull(i)?.takeIf { it >= 0 } },
     )
+}
+
+/** The queue after MediaStore's ids started over: only the songs whose id is still the same song, by title and artist. Null when none is. */
+fun StoredSession.afterNewIds(track: (String) -> Track?): StoredSession? {
+    val byId = items.associateBy { it.id }
+    val kept = toRestorable { id -> track(id)?.let { it.title == byId.getValue(id).title && it.artistNames == byId.getValue(id).artist } == true } ?: return null
+    // An album's or artist's id may be another one's now. A folder's or playlist's isn't.
+    val context = contextId?.takeUnless { it.startsWith("al") || it.startsWith("ar") }
+    return copy(items = kept.items, index = kept.index, positionMs = kept.positionMs, shuffleOrder = kept.shuffleOrder, contextId = context)
 }
 
 /** The queue from its first item if the last one had played to its end: nothing would be left to play. */

@@ -31,4 +31,11 @@ class UserDataSerializerTest {
 
     /** Files written before Musify could keep subtitles. */
     @Test fun oldFile_withoutSubtitles_stillLoads() = runTest { assertEquals(emptyMap<String, List<StoredSubtitle>>(), read("""{"likedTrackIds":["t1"]}""").subtitles) }
+
+    /** Files written before Musify stored which file an id is: their ids are good. */
+    @Test fun oldFile_withoutFiles_isTrusted() = runTest {
+        val old = read("""{"likedTrackIds":["t1"]}""")
+        assertEquals("", old.mediaVersion)
+        assertEquals(listOf("t1"), old.matched(PhoneFiles("v", emptyMap(), emptyMap())).likedTrackIds)
+    }
 }

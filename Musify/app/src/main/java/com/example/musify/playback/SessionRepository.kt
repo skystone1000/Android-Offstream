@@ -23,6 +23,9 @@ class SessionRepository(
     private var written: StoredQueue? = null
     private val writing = Mutex()
 
+    /** MediaStore's version that the last known queue is from. */
+    private var mediaVersion = ""
+
     /** The player's queue is the saved one. Only then does emptying the player empty the file. */
     private var holdsQueue = false
 
@@ -39,8 +42,9 @@ class SessionRepository(
         val kept = session.toRestorable { true }
         if (kept != null) {
             holdsQueue = true
+            if (session.mediaVersion.isNotEmpty()) mediaVersion = session.mediaVersion
             write(
-                StoredQueue(kept.items, session.contextLabel, session.contextTitle, session.contextId, kept.shuffleOrder),
+                StoredQueue(kept.items, session.contextLabel, session.contextTitle, session.contextId, kept.shuffleOrder, mediaVersion),
                 StoredPlace(kept.items[kept.index].id, kept.index, kept.positionMs, session.shuffle, session.repeat),
             )
         } else {
@@ -65,11 +69,12 @@ class SessionRepository(
         val queue = queueStore.dataOr(StoredQueue()).first()
         val place = placeStore.dataOr(StoredPlace()).first()
         if (queue.items.isEmpty()) return@withLock null
+        if (mediaVersion.isEmpty()) mediaVersion = queue.mediaVersion
         // The app can be closed between writing the two files, so the place may belong to the queue before this one.
         val index = if (queue.items.getOrNull(place.index)?.id == place.itemId) place.index else queue.items.indexOfFirst { it.id == place.itemId }
         StoredSession(
             queue.items, index.coerceAtLeast(0), if (index >= 0) place.positionMs else 0,
-            queue.contextLabel, queue.contextTitle, queue.contextId, place.shuffle, place.repeat, queue.shuffleOrder,
+            queue.contextLabel, queue.contextTitle, queue.contextId, place.shuffle, place.repeat, queue.shuffleOrder, queue.mediaVersion,
         )
     }
 }

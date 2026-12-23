@@ -5,6 +5,7 @@ import com.example.musify.media.MediaIndex
 import com.example.musify.media.SidecarRow
 import com.example.musify.media.Sidecars
 import com.example.musify.media.index
+import com.example.musify.media.phoneFilesOf
 import com.example.musify.media.row
 import com.example.musify.media.videoRow
 import com.example.musify.ui.components.contentsOf
@@ -131,5 +132,27 @@ class LocalMusicRepositoryTest {
     @Test fun pickedSubtitle_thatWasFoundToo_isListedOnce() {
         val r = repo(UserData(subtitles = mapOf("v1" to listOf(StoredSubtitle("content://mine", "film.ES.srt")))), withSubtitles)
         assertEquals(listOf("content://mine", "content://found"), r.video("v1")!!.subtitles.map { it.uri })
+    }
+
+    private fun scanned(hiddenFolder: String? = null, readsAllVideos: Boolean = true): MediaIndex {
+        val rows = listOf(row(id = 1), row(id = 2, folder = "Memos/"))
+        return MediaIndex.build(
+            rows, emptyList(), "", "", excludedFolders = setOfNotNull(hiddenFolder), phone = phoneFilesOf("v", rows, emptyList(), readsAllVideos = readsAllVideos),
+        )
+    }
+
+    @Test fun playlist_saysHowManyAreMissing() {
+        val user = UserData(likedTrackIds = listOf("t9"), playlists = listOf(StoredPlaylist("p1", "Road", listOf("t1", "t2", "t8", "xt:Music/a.mp3", "v7"), 1)))
+        val r = repo(user, scanned())
+        assertEquals(3 to 1, r.collection("p1")!!.let { it.missing to it.missingVideos })
+        assertEquals(1 to 0, r.collection("liked")!!.let { it.missing to it.missingVideos })
+        assertTrue(r.isMissing("t8") && !r.isMissing("t1"))
+        assertEquals(2, repo(user, scanned(readsAllVideos = false)).collection("p1")!!.missing)
+        assertEquals(0, repo(user).collection("p1")!!.missing) // Without a scan nobody knows.
+    }
+
+    @Test fun songInAHiddenFolder_isNotMissing() {
+        val r = repo(UserData(playlists = listOf(StoredPlaylist("p1", "Road", listOf("t1", "t2"), 1))), scanned(hiddenFolder = "Memos/"))
+        assertEquals(listOf("t1") to 0, r.collection("p1")!!.let { it.trackIds to it.missing })
     }
 }

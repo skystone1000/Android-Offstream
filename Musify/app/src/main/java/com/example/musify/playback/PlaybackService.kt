@@ -329,7 +329,7 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             return answer {
-                val stored = container.session.load() ?: throw UnsupportedOperationException("Nothing to resume")
+                val stored = container.savedSession() ?: throw UnsupportedOperationException("Nothing to resume")
                 val library = container.readyRepository()
                 val (queue, items) = withContext(Dispatchers.Default) {
                     val queue = stored.toRestorable { library == null || library.track(it) != null }
@@ -510,6 +510,7 @@ class PlaybackService : MediaLibraryService() {
                 contextLabel = context.label, contextTitle = context.title, contextId = context.id,
                 shuffle = shuffle, repeat = player.repeatMode.toRepeatMode(),
                 shuffleOrder = if (shuffle) (player.shuffleOrder as? QueueShuffleOrder)?.playOrder.orEmpty() else emptyList(),
+                mediaVersion = container.library.files.value?.version.orEmpty(),
             ),
         )
     }

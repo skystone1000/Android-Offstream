@@ -9,6 +9,7 @@ import com.example.musify.data.model.Video
 import com.example.musify.data.model.asTrack
 import com.example.musify.data.model.folderName
 import com.example.musify.data.model.paletteColor
+import com.example.musify.userdata.PhoneFiles
 
 const val UNKNOWN_ARTIST = "Unknown artist"
 const val UNKNOWN_ALBUM = "Unknown album"
@@ -25,6 +26,8 @@ class MediaIndex private constructor(
     val genres: List<MediaCollection>,
     val videos: List<Video>,
     hidden: List<Track> = emptyList(),
+    /** Which files the ids of this scan stand for. Null while Musify may not read any. */
+    val phone: PhoneFiles? = null,
 ) {
     private val tracksById = tracks.associateBy { it.id }
     private val hiddenByAlbum = hidden.groupBy { it.collectionId }
@@ -63,6 +66,9 @@ class MediaIndex private constructor(
     /** Songs of an album that the settings hide, because they are short or in a hidden folder. They aren't in anything else here. */
     fun hiddenIn(albumId: String): List<Track> = hiddenByAlbum[albumId].orEmpty()
 
+    /** Whether [id] isn't on the phone. What the settings hide is, and so may be what Musify has no access to. */
+    fun isMissing(id: String): Boolean = phone?.isMissing(id) == true
+
     companion object {
         val Empty = MediaIndex(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
@@ -74,6 +80,7 @@ class MediaIndex private constructor(
             minTrackDurationMs: Long = 30_000,
             excludedFolders: Set<String> = emptySet(),
             sidecars: Sidecars = Sidecars(emptyList()),
+            phone: PhoneFiles? = null,
         ): MediaIndex {
             fun isShown(row: AudioRow): Boolean {
                 val longEnough = row.durationMs == 0L || row.durationMs >= minTrackDurationMs || row.uri != null
@@ -177,15 +184,10 @@ class MediaIndex private constructor(
                 )
             }.sortedByDescending { it.dateAddedSec }
 
-            return MediaIndex(tracks, albums, artists, folders, genres, videos, hidden.map(::trackOf).sortedWith(byTitle))
+            return MediaIndex(tracks, albums, artists, folders, genres, videos, hidden.map(::trackOf).sortedWith(byTitle), phone)
         }
 
         private val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, Track::title)
-
-        private fun known(value: String?) = value?.trim()?.takeUnless { it.isEmpty() || it == "<unknown>" }
-
-        private fun titleOf(title: String?, displayName: String) =
-            known(title) ?: displayName.substringBeforeLast('.').ifBlank { displayName }.ifBlank { "Untitled" }
 
         /** Sorts by disc, then track. Files without a disc count as disc 1, files without a track go last. */
         private fun albumPosition(raw: Int?): Int {

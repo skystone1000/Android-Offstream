@@ -85,7 +85,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `data/Lyrics.kt` | Reading LRC text, finding the current line, picking and formatting lines to share. |
 | `data/DemoMedia.kt` | The bundled demo song and video. |
 | `data/PreviewData.kt` | Invented content for `@Preview`s only. |
-| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
+| `userdata/` | `UserData` (the stored model), `UserDataOps` (every change as a pure function), `StoredFiles` (which file an id is, and finding it again), `UserDataRepository` (DataStore), `Stores.kt` (JSON files, and handling failed reads and saves). |
 | `widget/` | The home-screen widget: `WidgetState` (what it shows, plain functions) and `PlayerWidget` (drawing it, and its buttons). |
 | `settings/Settings.kt` | `Settings`, `BackgroundVideoMode`, `SettingsRepository`. |
 | `playback/PlaybackService.kt` | The service that owns the player and the media session, and answers cars. |
@@ -107,6 +107,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `ui/components/PlayerControls.kt`, `Shell.kt`, `TopBars.kt` | Seek bar and transport; the mini player, bottom bar, side bar and `ShellLayout` around the pages; headers. |
 | `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
 | `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `LabeledField.kt` | The edit form; what is in its fields, what changed and what is wrong; a text field with a label and an error. |
+| `ui/components/MissingSongs.kt` | The line on a playlist's page for songs that aren't on the phone, and its wording. |
 | `ui/components/ScreenReader.kt` | `rememberScreenReader`: whether TalkBack is on. A test can say so with `LocalScreenReader`. |
 | `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
 | `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |
@@ -191,7 +192,7 @@ To try the app with files, copy some to an emulator with `adb push song.mp3 /sdc
 | Change what a car shows | `playback/BrowseTree.kt`, with a test in `BrowseTreeTest` |
 | Change playback behaviour | What the player does by itself: `playback/PlaybackService.kt`. What the UI asks of it: `player/PlayerViewModel.kt`. Add new shared player callbacks to `PlayerActions` in `ui/screens/player/NowPlayingScreen.kt` and to the `actions` built in `MusifyApp.kt`. |
 | Change what is found on the phone | `MediaStoreScanner.kt` (what is read) and `MediaIndex.kt` (how it's grouped and named). |
-| Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. |
+| Store something new about the user | A field with a default in `userdata/UserData.kt`, an operation in `UserDataOps.kt`, and a test. If it holds ids, add it to `idsInUse` and `withIds` in `StoredFiles.kt` too. |
 | Add a setting | `settings/Settings.kt` (field and key), then a row in `SettingsScreen.kt`. |
 | Add an action to the `…` menus | `ItemActions` in `ui/components/Sheets.kt`, wired in `MusifySheets.kt`. |
 | Edit another kind of tag or file | `TagEdit` and the writers in `media/tags/`, with a test in `TagWritingTest`; the fields: `TagForm.kt`; the types that show "Edit": `EDITABLE_TYPES` in `EditTags.kt`. |

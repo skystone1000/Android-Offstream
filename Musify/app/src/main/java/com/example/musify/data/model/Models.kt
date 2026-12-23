@@ -61,6 +61,9 @@ data class MediaCollection(
     val artworkUri: String? = null,
     /** Made by the user, so it can be renamed, reordered and deleted. */
     val isUserPlaylist: Boolean = false,
+    /** How many of its songs and videos aren't on the phone. They aren't in [trackIds]. */
+    val missing: Int = 0,
+    val missingVideos: Int = 0,
 )
 
 /** Something in Your Library. */

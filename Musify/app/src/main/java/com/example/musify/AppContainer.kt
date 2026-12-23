@@ -2,6 +2,7 @@ package com.example.musify
 
 import android.app.Application
 import android.os.Build
+import android.provider.MediaStore
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -18,8 +19,11 @@ import com.example.musify.media.MediaAccess
 import com.example.musify.media.MediaStoreScanner
 import com.example.musify.media.grantedMedia
 import com.example.musify.media.mediaAccess
+import com.example.musify.media.readyRepository
+import com.example.musify.media.scanOr
 import com.example.musify.media.tags.SongEditing
 import com.example.musify.playback.SessionRepository
+import com.example.musify.playback.afterNewIds
 import com.example.musify.settings.SettingsRepository
 import com.example.musify.userdata.JsonSerializer
 import com.example.musify.userdata.StoredPlace
@@ -27,6 +31,7 @@ import com.example.musify.userdata.StoredQueue
 import com.example.musify.userdata.StoredSession
 import com.example.musify.userdata.UserDataRepository
 import com.example.musify.userdata.UserDataSerializer
+import com.example.musify.userdata.matched
 import com.example.musify.widget.NowPlaying
 import com.example.musify.widget.PlayerWidget
 import com.example.musify.widget.WidgetButton
@@ -47,6 +52,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The app's long-lived objects, made once per process and shared by the UI and the playback service. */
 class AppContainer(private val app: Application) {
@@ -59,8 +65,6 @@ class AppContainer(private val app: Application) {
         scope,
     )
 
-    val userData = UserDataRepository(app.jsonStore("userdata.json", UserDataSerializer), scope)
-
     val session = SessionRepository(
         app.jsonStore("queue.json", JsonSerializer(StoredQueue.serializer(), StoredQueue())),
         app.jsonStore("place.json", JsonSerializer(StoredPlace.serializer(), StoredPlace())),
@@ -68,8 +72,12 @@ class AppContainer(private val app: Application) {
     )
 
     val library = LocalMediaLibrary(
-        MediaStoreScanner(app.contentResolver), app.contentResolver, app.packageName, settings.settings.filterNotNull(), scope,
+        MediaStoreScanner(app.contentResolver), app.contentResolver, app.packageName, ::mediaVersion, app::grantedMedia, settings.settings.filterNotNull(), scope,
     )
+
+    val userData = UserDataRepository(app.jsonStore("userdata.json", UserDataSerializer), scope, library.files, canReadSubtitle = { uri ->
+        app.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri.toString() == uri }
+    })
 
     val artwork = ArtworkLoader(app)
     val lyrics = LyricsLoader(app)
@@ -88,9 +96,20 @@ class AppContainer(private val app: Application) {
         scope.launch { combine(nowPlaying, library.index, ::Pair).collectLatest { PlayerWidget.update(app, this@AppContainer) } }
     }
 
+    private fun mediaVersion(): String? = MediaStore.getVersion(app)
+
+    /** The last queue as it was saved, but without songs whose id is another song's by now. */
+    suspend fun savedSession(): StoredSession? {
+        val stored = session.load() ?: return null
+        val version = withContext(Dispatchers.IO) { scanOr(null) { mediaVersion() } }
+        if (stored.mediaVersion.isEmpty() || version == null || stored.mediaVersion == version) return stored
+        val library = readyRepository()
+        return stored.afterNewIds { id -> library?.track(id) }
+    }
+
     /** The last queue where play would go on with it, without the files that are gone as far as the library knows. */
     suspend fun lastSession(): StoredSession? {
-        val stored = session.load() ?: return null
+        val stored = savedSession() ?: return null
         val index = library.index.value?.takeIf { canReadMedia() }
         return stored.goingOn(exists = { index == null || index.track(it) != null }, durationMs = { index?.track(it)?.durationMs ?: 0 })
     }
@@ -100,12 +119,15 @@ class AppContainer(private val app: Application) {
 
     fun canPlay(trackId: String): Boolean = canReadMedia() || DemoMedia.isDemo(trackId)
 
-    /** The library combined with what the user did with it, made off the main thread. Null until both have been read. */
+    /**
+     * The library combined with what the user did with it, made off the main thread. Null until both have been read.
+     * They arrive one after the other, so the ids are matched to the very scan they are shown with.
+     */
     val repository: StateFlow<LocalMusicRepository?> = combine(
         library.index.filterNotNull(),
         // These change every few seconds during a video, and nothing in the repository depends on them.
         userData.data.filterNotNull().map { it.copy(videoPositions = emptyMap()) }.distinctUntilChanged(),
-    ) { index, user -> LocalMusicRepository(index, user).apply { prepare() } }
+    ) { index, user -> LocalMusicRepository(index, index.phone?.let(user::matched) ?: user).apply { prepare() } }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 }

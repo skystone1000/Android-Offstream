@@ -39,6 +39,7 @@ import com.example.musify.ui.components.EditTagsSheet
 import com.example.musify.ui.components.FormCover
 import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.MiniPlayer
+import com.example.musify.ui.components.Missing
 import com.example.musify.ui.components.PlayerSheet
 import com.example.musify.ui.components.PlaylistNameDialog
 import com.example.musify.ui.components.ShareLyricsSheet
@@ -149,6 +150,9 @@ object ScreenCatalog {
         shell("library") { LibraryScreen(repository, "p1", true, {}, {}, {}, {}, {}) }
         shell("album") { CollectionScreen(repository.albums.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
         shell("playlist") { CollectionScreen(repository.playlists.last(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}, onMoveTrack = { _, _ -> }) }
+        shell("playlist with missing songs") {
+            CollectionScreen(repository.playlists.last().copy(missing = 3), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}, onMoveTrack = { _, _ -> })
+        }
         shell("artist") { ArtistScreen(repository.artists.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
         BrowseKind.entries.forEach { kind -> shell("browse $kind") { BrowseScreen(kind, repository, nothing, {}, { _, _ -> }, {}, {}, {}) } }
         shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}) }
@@ -169,6 +173,10 @@ object ScreenCatalog {
     val sheets: Map<String, @Composable () -> Unit> = mapOf(
         "track options" to { TrackOptionsSheet(song, ALL_ACTIONS) {} },
         "collection options" to { CollectionOptionsSheet("Demo playlist", "Playlist · 3 songs", MusifyColors.Cobalt, null, ALL_ACTIONS, {}) },
+        "options of a playlist with missing songs" to {
+            val actions = ItemActions(onAddToPlaylist = {}, onRename = {}, onRemoveMissing = {}, missing = Missing(3, 0), onDeletePlaylist = {})
+            CollectionOptionsSheet("Demo playlist", "Playlist · 3 songs", MusifyColors.Cobalt, null, actions, {})
+        },
         "add to playlist" to { AddToPlaylistSheet(repository.playlists, listOf("t2"), { "3 songs" }, {}, {}, {}) },
         "player options" to { PlayerSheet(song, SleepOption.Off, null, 1f, {}, {}, {}, ALL_ACTIONS, {}) },
         "speed" to { SpeedSheet(1f, {}, {}) },
@@ -176,6 +184,9 @@ object ScreenCatalog {
         "share lyrics" to { ShareLyricsSheet(PreviewData.lyrics, 0, {}, {}) },
         "new playlist" to { PlaylistNameDialog("New playlist", "Create", "Road", {}, {}) },
         "delete playlist" to { ConfirmDialog("Delete “Road”?", "The playlist is deleted. Its songs and videos stay on your phone.", "Delete", {}, {}) },
+        "remove missing songs" to {
+            ConfirmDialog("Remove 3 missing songs?", "They leave “Road” for good. If the files come back later, you have to add them again.", "Remove", {}, {})
+        },
         "edit song" to { EditSong() },
         "edit song with errors" to { EditSong(mapOf(TagField.Title to "A song needs a title", TagField.Year to "Use 1000 to 2999")) },
         "edit album" to {

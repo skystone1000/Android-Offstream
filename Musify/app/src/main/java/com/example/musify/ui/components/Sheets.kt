@@ -149,6 +149,9 @@ data class ItemActions(
     val onShare: (() -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
     val onEdit: (() -> Unit)? = null,
+    /** Takes what [missing] counts out of a playlist. */
+    val onRemoveMissing: (() -> Unit)? = null,
+    val missing: Missing? = null,
 )
 
 @Composable
@@ -179,6 +182,7 @@ private fun ItemActionRows(actions: ItemActions, close: CloseSheet) {
     actions.onGoToArtist?.let { SheetAction(Icons.Rounded.PersonOutline, "Go to artist", { close(it) }) }
     actions.onEdit?.let { SheetAction(Icons.Rounded.Edit, "Edit", { close(it) }) }
     actions.onRename?.let { SheetAction(Icons.Rounded.Edit, "Rename", { close(it) }) }
+    actions.onRemoveMissing?.let { SheetAction(Icons.Rounded.Close, "Remove ${actions.missing?.name ?: "missing songs"}", { close(it) }) }
     actions.onDeletePlaylist?.let { SheetAction(Icons.Rounded.DeleteOutline, "Delete playlist", { close(it) }) }
     actions.onShare?.let { SheetAction(Icons.Rounded.IosShare, "Share", { close(it) }) }
     actions.onDelete?.let { SheetAction(Icons.Rounded.DeleteOutline, "Delete from phone", { close(it) }) }

@@ -98,9 +98,9 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 
 ### Task 1: Designs
 
-- [ ] **Step 1:** Update the existing canvas. Add frames for: "Your data" in Settings, the restore question with its numbers, a playlist with missing songs, its `…` menu with "Save as a file" and "Remove 3 missing songs", the import sheet with files and without any, and the import sheet at 200 % text.
-- [ ] **Step 2:** Use the rows, sheets and dialogs of the `Components` sheet. Only the line for missing songs is new; add it there.
-- [ ] **Step 3:** Show it to the user and wait for their OK.
+- [x] **Step 1:** Update the existing canvas. Add frames for: "Your data" in Settings, the restore question with its numbers, a playlist with missing songs, its `…` menu with "Save as a file" and "Remove 3 missing songs", the import sheet with files and without any, and the import sheet at 200 % text.
+- [x] **Step 2:** Use the rows, sheets and dialogs of the `Components` sheet. Only the line for missing songs is new; add it there.
+- [x] **Step 3:** Show it to the user and wait for their OK.
 
 ### Task 2: Pictures of every screen
 
@@ -134,7 +134,7 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 - `fun waitingId(isVideo: Boolean, file: StoredFile): String`: `"xt:Music/a.mp3"` or `"xv:…"`, for a file that isn't on the phone
 - `fun MediaIndex.isMissing(id: String): Boolean`: neither shown nor hidden, although Musify may read all files of that kind; `MediaCollection.missing: Int = 0`; `fun UserData.removeMissing(playlistId: String, isMissing: (String) -> Boolean): UserData`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // matched, ids trusted: every id in likes, playlists, play counts and video places gets its file in `files`; ids that nothing uses lose theirs;
@@ -157,12 +157,12 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 // with access to music only, or to some videos, no video is missing, and removeMissing keeps them all
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*StoredFilesTest'`. Expected: compilation fails on `StoredFile`. Implement. `matched` first makes one map from old to new ids and then replaces all of them in one go, never one after the other.
-- [ ] **Step 3:** Wire it. After each scan with access to media, `AppContainer` saves `userData.update { matched(files) }`. Until that is saved, `AppContainer.repository` applies the same `matched` itself, so no screen, car or widget ever sees a wrong song. A failed `getVersion` or a scan without access changes nothing.
-- [ ] **Step 4:** Subtitle files the user picked: when ids aren't trusted, keep only those that `contentResolver.persistedUriPermissions` still allows.
-- [ ] **Step 5:** The last queue: `StoredQueue.mediaVersion: String = ""`, written by `save`. When it differs, only songs whose id still has the same title and artist are kept. Three places read the queue today (`AppContainer.lastSession`, `PlaybackService` and `PlayerViewModel` call `session.load()`), so this check goes in one new `AppContainer.savedSession()` that all three use.
-- [ ] **Step 6:** A playlist's page shows "3 songs aren't on this phone" under its subtitle. Its `…` menu has "Remove 3 missing songs", after a question. Hidden songs don't count as missing, and neither do files that Musify has no access to: removing those would delete them from the playlist for good.
-- [ ] **Step 7:** Run all unit tests and `ScreensTest`. Expected: PASS. On the emulator: like songs and make a playlist; then change `userdata.json` with `run-as` so that `mediaVersion` is another one and two ids are swapped, and start Musify. Expected: the right songs, in the right order. Move a song to another folder while Musify is closed. Expected: still in the playlist.
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*StoredFilesTest'`. Expected: compilation fails on `StoredFile`. Implement. `matched` first makes one map from old to new ids and then replaces all of them in one go, never one after the other.
+- [x] **Step 3:** Wire it. After each scan with access to media, `AppContainer` saves `userData.update { matched(files) }`. Until that is saved, `AppContainer.repository` applies the same `matched` itself, so no screen, car or widget ever sees a wrong song. A failed `getVersion` or a scan without access changes nothing.
+- [x] **Step 4:** Subtitle files the user picked: when ids aren't trusted, keep only those that `contentResolver.persistedUriPermissions` still allows.
+- [x] **Step 5:** The last queue: `StoredQueue.mediaVersion: String = ""`, written by `save`. When it differs, only songs whose id still has the same title and artist are kept. Three places read the queue today (`AppContainer.lastSession`, `PlaybackService` and `PlayerViewModel` call `session.load()`), so this check goes in one new `AppContainer.savedSession()` that all three use.
+- [x] **Step 6:** A playlist's page shows "3 songs aren't on this phone" under its subtitle. Its `…` menu has "Remove 3 missing songs", after a question. Hidden songs don't count as missing, and neither do files that Musify has no access to: removing those would delete them from the playlist for good.
+- [x] **Step 7:** Run all unit tests and `ScreensTest`. Expected: PASS. On the emulator: like songs and make a playlist; then change `userdata.json` with `run-as` so that `mediaVersion` is another one and two ids are swapped, and start Musify. Expected: the right songs, in the right order. Move a song to another folder while Musify is closed. Expected: still in the playlist.
 
 **Commit:** `feat: playlists and likes find their files again` (deletes B-57)
 
