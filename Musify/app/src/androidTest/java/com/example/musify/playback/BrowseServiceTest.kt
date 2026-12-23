@@ -3,7 +3,6 @@ package com.example.musify.playback
 import android.content.ComponentName
 import android.graphics.BitmapFactory
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
@@ -35,8 +34,12 @@ class BrowseServiceTest {
 
     @Before fun connect() {
         requiredPermissions(android.os.Build.VERSION.SDK_INT).forEach { instrumentation.uiAutomation.grantRuntimePermission(app.packageName, it) }
+        browser = newBrowser()
+    }
+
+    private fun newBrowser(): MediaBrowser {
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
-        browser = onMain { MediaBrowser.Builder(app, token).buildAsync() }.await()
+        return onMain { MediaBrowser.Builder(app, token).buildAsync() }.await()
     }
 
     @After fun disconnect() = onMain { browser.stop(); browser.clearMediaItems(); browser.release() }
@@ -91,11 +94,12 @@ class BrowseServiceTest {
         waitUntil { onMain { browser.currentMediaItem?.mediaId } == DEMO }
         val size = onMain { browser.mediaItemCount }
         onMain { browser.setMediaItem(MediaItem.Builder().setMediaId("al99999/t1").build()) }
-        // The service answers in order, so the first request is done when the second one shows.
-        onMain { browser.repeatMode = Player.REPEAT_MODE_ONE }
+        // The service answers in order, so the first request is done when this one is answered.
         assertEquals(LibraryResult.RESULT_SUCCESS, onMain { browser.getChildren(BrowseTree.ALL, 0, 10, null) }.await().resultCode)
-        waitUntil { onMain { browser.mediaItemCount } == size && onMain { browser.currentMediaItem?.mediaId } == DEMO }
-        onMain { browser.repeatMode = Player.REPEAT_MODE_OFF }
+        // This browser may go on showing what it asked for. A new one shows what the service has.
+        val other = newBrowser()
+        assertEquals(size to DEMO, onMain { other.mediaItemCount to other.currentMediaItem?.mediaId })
+        onMain { other.release() }
     }
 
     /** A play button without media access leaves the player set to play. The queue that comes back then has to stay quiet. */

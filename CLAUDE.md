@@ -51,7 +51,7 @@ the doc's front matter to the date of the change.
   ---
   ```
 
-Current files: `docs/plans/plan_1_compose-revamp.md`, `docs/plans/plan_2_local-media-player.md`, `docs/plans/plan_3_richer-local-library.md`, `docs/plans/plan_4_beyond-the-app.md`, `docs/plans/plan_5_adaptive-and-accessible.md` and `docs/plans/plan_6_crossfade-and-tag-editing.md`, so the next plan is `plan_7_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
+Current files: `docs/plans/plan_1_compose-revamp.md`, `docs/plans/plan_2_local-media-player.md`, `docs/plans/plan_3_richer-local-library.md`, `docs/plans/plan_4_beyond-the-app.md`, `docs/plans/plan_5_adaptive-and-accessible.md`, `docs/plans/plan_6_crossfade-and-tag-editing.md` and `docs/plans/plan_7_backup-and-move.md`, so the next plan is `plan_8_<slug>.md`. There are no audits yet, so the first one is `audit_1_<slug>.md`.
 
 ## 5. The docs are the source of truth
 
@@ -66,5 +66,5 @@ known differences between the code and plan_1.
 - Build: `cd Musify && ./gradlew :app:assembleDebug`
 - Install: `./gradlew :app:installDebug`
 - Lint: `./gradlew :app:lintDebug` (currently 0 errors)
-- Unit tests: `./gradlew :app:testDebugUnitTest` (JVM only, no emulator). Tests on a running emulator: `./gradlew :app:connectedDebugAndroidTest`, which removes the installed app's data. Rules go in plain functions with a test.
+- Unit tests: `./gradlew :app:testDebugUnitTest` (JVM only, no emulator). Tests on a running emulator: `./gradlew :app:connectedDebugAndroidTest`, which removes the installed app's data. A change to how a screen looks needs new pictures: `tools/screens.sh record`. Rules go in plain functions with a test.
 - Content must stay original: no real artists, cover art, lyrics, or another service's branding.

@@ -131,6 +131,7 @@ The details are in [plan_1_compose-revamp](docs/plans/plan_1_compose-revamp.md#5
 - [x] [plan_4_beyond-the-app](docs/plans/plan_4_beyond-the-app.md): Android Auto, Android's resume card, a home-screen widget and picking subtitle files, all offline.
 - [x] [plan_5_adaptive-and-accessible](docs/plans/plan_5_adaptive-and-accessible.md): layouts for tablets, foldables and sideways phones, large text and TalkBack, and a mini player that grows into the player.
 - [x] [plan_6_crossfade-and-tag-editing](docs/plans/plan_6_crossfade-and-tag-editing.md): songs that fade into each other, and correcting the tags and covers of songs and albums.
+- [ ] [plan_7_backup-and-move](docs/plans/plan_7_backup-and-move.md): backing up playlists and likes, moving them to a new phone, playlist files, and picture tests of every screen.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) lists every feature that is still missing.
 

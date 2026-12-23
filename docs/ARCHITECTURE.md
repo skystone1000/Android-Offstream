@@ -247,7 +247,7 @@ At runtime:
 
 - Only tested on Android 16. Other versions are in the [backlog](BACKLOG.md) (B-53 to B-55).
 - MediaStore may give files new ids, for example on a new phone. Playlists and likes then lose those files. On Android 16 the ids survived every test (B-57).
-- `ScreensTest` draws the real screens in five window shapes and checks what must be visible, and on a phone, upright and sideways and with normal and 200 % text, labels, roles, touch areas, contrast and cut-off text. There are no screenshot tests (B-28).
+- `ScreensTest` draws the real screens in five window shapes and checks what must be visible, and on a phone, upright and sideways and with normal and 200 % text, labels, roles, touch areas, contrast and cut-off text. `ScreenPicturesTest` compares every page and sheet with a picture of it, only on a phone, upright, and only on the Android 16 emulator that the pictures were made on.
 - The growing player was smooth in the app's own work (1 to 6 ms a frame) but slower than the old slide on the emulator, which draws without a graphics chip. It wasn't tried on a real phone.
 - Android Auto was only checked with `BrowseServiceTest`, not in a car (B-61).
 

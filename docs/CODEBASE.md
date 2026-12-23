@@ -32,6 +32,7 @@ Android-Spotify-Clone/                 repository root
     ├── tools/                         make-demo-media.sh and make_demo_video.py: generate the bundled demo song and video;
     │                                  make-test-media.sh: songs and videos for testing, into tools/out (not in git)
     │                                  make-test-tones.sh: the small sounds the tests use (in git)
+    │                                  screens.sh: compares the pictures of all screens, or makes new ones
     └── app/
         ├── build.gradle.kts           namespace/appId com.example.musify, SDK levels, Compose, dependencies
         ├── proguard-rules.pro         template only (no custom rules)
@@ -51,7 +52,8 @@ Unit tests are in `app/src/test/java/com/example/musify/`, in the same packages 
 the JVM without an emulator. `media/Rows.kt` there has helpers for building test rows, and `src/test/resources/` has the small songs for the tag tests, which `TagEditingTest` uses too. The tests in
 `app/src/androidTest/` need a running emulator and reinstall the app: `BrowseServiceTest` reads the library the way a car does, `CrossfadeSinkTest` plays short tones and measures what would be heard (`CrossfadeSinkErrorsTest`: what happens when the output fails), `TagEditingTest` edits songs that it puts into the phone's library with `TestSongs`, `EditWhilePlayingTest` does so while they play, and `ScreensTest` draws
 screens in the window of a phone, a sideways phone, a foldable, a tablet and a split screen, whatever the emulator's own size is. Its `pages_…` and `sheets_canBeUsedByAll_…` tests go through every page and sheet with
-Google's accessibility checks, as far as one screenful shows. A new page or sheet needs a line in `pages` or `sheets` there.
+Google's accessibility checks, as far as one screenful shows. `ScreenPicturesTest` compares each of them with its picture in `app/src/androidTest/assets/screens/`.
+Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line there, and then `tools/screens.sh record`.
 
 ### Kotlin sources (`Musify/app/src/main/java/com/example/musify/`)
 
@@ -135,6 +137,7 @@ Run these from `Musify/`. You need JDK 17 (the foojay resolver can download it) 
 | Install on a running emulator or device | `./gradlew :app:installDebug` |
 | Unit tests | `./gradlew :app:testDebugUnitTest`, with a report in `app/build/reports/tests/` |
 | Tests on an emulator | `./gradlew :app:connectedDebugAndroidTest`. It removes the installed app and its data. The cover test needs the files of `tools/make-test-media.sh --push`. |
+| Pictures of all screens | `tools/screens.sh check` compares them on the running emulator and puts what differs in `tools/out/screens/`. After an intended change, `tools/screens.sh record` makes new ones; look at them before committing. |
 | Lint | `./gradlew :app:lintDebug`, with reports in `app/build/reports/lint-results-debug.*` |
 | Check dependency resolution | `./gradlew :app:dependencies` |
 | Release build (R8 + resource shrinking) | `./gradlew :app:assembleRelease`, which writes `app/build/outputs/apk/release/app-release-unsigned.apk` (there is no signing config) |
