@@ -77,6 +77,31 @@ class MediaStoreScanner(private val resolver: ContentResolver) {
         }
     }
 
+    /** Every playlist file, by its extension: Android has several types for them. */
+    suspend fun playlistFiles(): List<PlaylistFile> {
+        val files = MediaStore.Files.getContentUri("external")
+        return query(
+            files,
+            arrayOf(MediaStore.Files.FileColumns._ID, NAME_COLUMN, FOLDER_COLUMN),
+            selection = "$NAME_COLUMN LIKE '%.m3u' OR $NAME_COLUMN LIKE '%.m3u8'",
+            sort = "$NAME_COLUMN COLLATE NOCASE",
+        ) { c ->
+            PlaylistFile(ContentUris.withAppendedId(files, c.getLong(0)).toString(), c.getString(1).orEmpty().substringAfterLast('/'), folder(c.getString(2)))
+        }
+    }
+
+    /** Where each song and video is right now, by its id in Musify. For other players, which only know paths. */
+    @Suppress("DEPRECATION") // DATA may not be a way to open files any more, but it still says where they are.
+    suspend fun paths(): Map<String, String> {
+        val paths = HashMap<String, String>()
+        for ((uri, prefix) in listOf(Audio.Media.EXTERNAL_CONTENT_URI to "t", Video.Media.EXTERNAL_CONTENT_URI to "v")) {
+            query(uri, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA), null, MediaStore.MediaColumns._ID) { c ->
+                "$prefix${c.getLong(0)}" to c.getString(1)
+            }.forEach { (id, path) -> if (path != null) paths[id] = path }
+        }
+        return paths
+    }
+
     suspend fun videos(): List<VideoRow> = query(
         Video.Media.EXTERNAL_CONTENT_URI,
         arrayOf(

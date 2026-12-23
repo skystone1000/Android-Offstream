@@ -7,12 +7,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import com.example.musify.data.LIKED_ID
 import com.example.musify.data.Lyrics
 import com.example.musify.data.MusicRepository
 import com.example.musify.data.model.Artist
@@ -22,6 +24,7 @@ import com.example.musify.data.model.Track
 import com.example.musify.data.model.Video
 import com.example.musify.data.model.counted
 import com.example.musify.data.shareText
+import com.example.musify.media.PlaylistFile
 import com.example.musify.media.isExternalId
 import com.example.musify.media.tags.SongEditing
 import com.example.musify.navigation.Navigator
@@ -32,6 +35,7 @@ import com.example.musify.player.PlayerViewModel
 import com.example.musify.ui.components.AddToPlaylistSheet
 import com.example.musify.ui.components.CollectionOptionsSheet
 import com.example.musify.ui.components.ConfirmDialog
+import com.example.musify.ui.components.ImportPlaylistsSheet
 import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.PlayerSheet
 import com.example.musify.ui.components.PlaylistNameDialog
@@ -67,6 +71,7 @@ sealed interface AppSheet {
     data class NewPlaylist(val tracks: List<Track> = emptyList(), val name: String = "") : AppSheet
     data class RenamePlaylist(val playlist: MediaCollection) : AppSheet
     data class DeletePlaylist(val playlist: MediaCollection) : AppSheet
+    data object ImportPlaylists : AppSheet
 
     /** Of a playlist or of Liked. */
     data class RemoveMissing(val playlist: MediaCollection) : AppSheet
@@ -108,6 +113,8 @@ fun MusifySheets(
     navigator: Navigator,
     deviceActions: DeviceActions,
     editing: SongEditing,
+    playlistFiles: PlaylistFiles,
+    playlistFileActions: PlaylistFileActions,
     resumePosition: (Video) -> Long,
     onMessage: (String) -> Unit,
 ) {
@@ -165,6 +172,7 @@ fun MusifySheets(
                 c.title, repository.subtitleOf(c), c.color, c.artworkUri,
                 actions(songs).copy(
                     onRename = { onSheet(AppSheet.RenamePlaylist(c)) }.takeIf { c.isUserPlaylist },
+                    onExport = { playlistFileActions.export(c) }.takeIf { (c.isUserPlaylist || c.id == LIKED_ID) && songs.any(::isOnPhone) },
                     onRemoveMissing = { onSheet(AppSheet.RemoveMissing(c)) }.takeIf { c.missing > 0 },
                     missing = c.missingSongs,
                     onDeletePlaylist = { onSheet(AppSheet.DeletePlaylist(c)) }.takeIf { c.isUserPlaylist },
@@ -222,6 +230,10 @@ fun MusifySheets(
             },
             onDismiss = dismiss,
         )
+        AppSheet.ImportPlaylists -> {
+            val files by produceState<List<PlaylistFile>?>(null) { value = playlistFiles.onPhone() }
+            ImportPlaylistsSheet(files, onPick = playlistFiles::import, onChooseOther = playlistFileActions.import, onDismiss = dismiss)
+        }
         is AppSheet.RemoveMissing -> ConfirmDialog(
             "Remove ${sheet.playlist.missingSongs?.name}?",
             if (sheet.playlist.missing == 1) "It leaves “${sheet.playlist.title}” for good. If the file comes back later, you have to add it again."

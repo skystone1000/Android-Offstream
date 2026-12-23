@@ -79,8 +79,10 @@ class AppContainer(private val app: Application) {
         scope,
     )
 
+    private val scanner = MediaStoreScanner(app.contentResolver)
+
     val library = LocalMediaLibrary(
-        MediaStoreScanner(app.contentResolver), app.contentResolver, app.packageName, ::mediaVersion, app::grantedMedia, settings.settings.filterNotNull(), scope,
+        scanner, app.contentResolver, app.packageName, ::mediaVersion, app::grantedMedia, settings.settings.filterNotNull(), scope,
     )
 
     val userData = UserDataRepository(app.jsonStore("userdata.json", UserDataSerializer), scope, library.files, canReadSubtitle = { uri ->
@@ -93,6 +95,7 @@ class AppContainer(private val app: Application) {
     val editing = SongEditing(app.contentResolver, File(app.filesDir, "edits"), library, userData, scope)
 
     val backups = Backups(app.contentResolver, userData, settings, library.files, scope)
+    val playlistFiles = PlaylistFiles(app.contentResolver, scanner, userData, library.files, scope)
 
     /** Set by the playback service, for the widget. Null while the service has nothing to play or isn't running. */
     val nowPlaying = MutableStateFlow<NowPlaying?>(null)

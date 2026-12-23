@@ -1,6 +1,7 @@
 package com.example.musify.userdata
 
 import com.example.musify.data.LIKED_ID
+import java.text.Normalizer
 import kotlin.math.abs
 import kotlinx.serialization.Serializable
 
@@ -42,6 +43,17 @@ private fun kindOf(id: String): IdKind? = IdKind.entries.firstOrNull { kind ->
     id.startsWith(kind.waiting) || (id.startsWith(kind.prefix) && id.length > kind.prefix.length && (kind.prefix.length until id.length).all { id[it] in '0'..'9' })
 }
 
+/** A path as it can be compared with one of another device: "/Music/Rock/../a.MP3" is "music/a.mp3". */
+internal fun plainPath(path: String): String {
+    val parts = ArrayList<String>()
+    for (part in Normalizer.normalize(path, Normalizer.Form.NFC).lowercase().split('/')) when (part) {
+        "", "." -> Unit
+        ".." -> parts.removeLastOrNull()
+        else -> parts += part
+    }
+    return parts.joinToString("/")
+}
+
 /**
  * Every song and video of one scan, also those that the settings hide, by id. [version] is MediaStore's: while it stays the same, so do the ids.
  * The last two say whether Musify may read all files of that kind, because only then can one be missing.
@@ -67,6 +79,16 @@ class PhoneFiles(
         fun List<String>.same() = filter { id -> files.getValue(id).let { it.title == file.title && it.artist == file.artist && abs(it.durationMs - file.durationMs) <= SAME_LENGTH_MS } }
         // A memory card can have the same folder and name as the phone. Two copies of one song in the same place are equally good.
         return samePlace.same().firstOrNull() ?: byFacts[facts(isVideo, file)].orEmpty().same().singleOrNull()
+    }
+
+    /** The files by every end of their path: "music/rock/a.mp3", "rock/a.mp3" and "a.mp3". */
+    internal val byPathEnd: Map<String, List<String>> by lazy {
+        val ends = HashMap<String, MutableList<String>>()
+        for ((id, file) in files) {
+            generateSequence(plainPath(file.folder + file.name)) { end -> end.substringAfter('/', "").ifEmpty { null } }
+                .forEach { ends.getOrPut(it) { ArrayList(1) } += id }
+        }
+        ends
     }
 
     internal fun findGroup(id: String, group: StoredGroup): String? = byGroup[kindOf(id) to group]?.singleOrNull()

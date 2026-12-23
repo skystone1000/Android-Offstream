@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
@@ -152,6 +153,8 @@ data class ItemActions(
     /** Takes what [missing] counts out of a playlist. */
     val onRemoveMissing: (() -> Unit)? = null,
     val missing: Missing? = null,
+    /** Saves a playlist as a file for other players. */
+    val onExport: (() -> Unit)? = null,
 )
 
 @Composable
@@ -182,6 +185,7 @@ private fun ItemActionRows(actions: ItemActions, close: CloseSheet) {
     actions.onGoToArtist?.let { SheetAction(Icons.Rounded.PersonOutline, "Go to artist", { close(it) }) }
     actions.onEdit?.let { SheetAction(Icons.Rounded.Edit, "Edit", { close(it) }) }
     actions.onRename?.let { SheetAction(Icons.Rounded.Edit, "Rename", { close(it) }) }
+    actions.onExport?.let { SheetAction(Icons.AutoMirrored.Outlined.InsertDriveFile, "Save as a file", { close(it) }) }
     actions.onRemoveMissing?.let { SheetAction(Icons.Rounded.Close, "Remove ${actions.missing?.name ?: "missing songs"}", { close(it) }) }
     actions.onDeletePlaylist?.let { SheetAction(Icons.Rounded.DeleteOutline, "Delete playlist", { close(it) }) }
     actions.onShare?.let { SheetAction(Icons.Rounded.IosShare, "Share", { close(it) }) }

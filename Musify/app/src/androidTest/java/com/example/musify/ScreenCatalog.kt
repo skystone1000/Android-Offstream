@@ -24,6 +24,7 @@ import com.example.musify.data.model.asTrack
 import com.example.musify.media.FolderSummary
 import com.example.musify.media.MediaAccess
 import com.example.musify.media.OnboardingAction
+import com.example.musify.media.PlaylistFile
 import com.example.musify.media.SubtitleFile
 import com.example.musify.navigation.BrowseKind
 import com.example.musify.navigation.Tab
@@ -37,6 +38,7 @@ import com.example.musify.ui.components.CollectionOptionsSheet
 import com.example.musify.ui.components.ConfirmDialog
 import com.example.musify.ui.components.EditTagsSheet
 import com.example.musify.ui.components.FormCover
+import com.example.musify.ui.components.ImportPlaylistsSheet
 import com.example.musify.ui.components.ItemActions
 import com.example.musify.ui.components.MiniPlayer
 import com.example.musify.ui.components.Missing
@@ -156,7 +158,7 @@ object ScreenCatalog {
         }
         shell("artist") { ArtistScreen(repository.artists.first(), repository, nothing, {}, { _, _, _ -> }, {}, {}, {}) }
         BrowseKind.entries.forEach { kind -> shell("browse $kind") { BrowseScreen(kind, repository, nothing, {}, { _, _ -> }, {}, {}, {}) } }
-        shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}, {}, {}) }
+        shell("settings") { SettingsScreen(Settings(), LibrarySummary(12, 4, FOLDERS, false), "1.0", true, {}, {}, {}, {}, {}, {}, {}, {}) }
         shell("folders") { FoldersScreen(Settings(), FOLDERS, {}, {}) }
         put("onboarding") { OnboardingScreen(OnboardingAction.Request, {}, {}) }
         put("now playing") { NowPlaying() }
@@ -175,7 +177,7 @@ object ScreenCatalog {
         "track options" to { TrackOptionsSheet(song, ALL_ACTIONS) {} },
         "collection options" to { CollectionOptionsSheet("Demo playlist", "Playlist · 3 songs", MusifyColors.Cobalt, null, ALL_ACTIONS, {}) },
         "options of a playlist with missing songs" to {
-            val actions = ItemActions(onAddToPlaylist = {}, onRename = {}, onRemoveMissing = {}, missing = Missing(3, 0), onDeletePlaylist = {})
+            val actions = ItemActions(onAddToPlaylist = {}, onRename = {}, onExport = {}, onRemoveMissing = {}, missing = Missing(3, 0), onDeletePlaylist = {})
             CollectionOptionsSheet("Demo playlist", "Playlist · 3 songs", MusifyColors.Cobalt, null, actions, {})
         },
         "add to playlist" to { AddToPlaylistSheet(repository.playlists, listOf("t2"), { "3 songs" }, {}, {}, {}) },
@@ -191,6 +193,10 @@ object ScreenCatalog {
         "restore a backup" to {
             ConfirmDialog("Restore this backup?", restoreText("23 December 2026", RestoreSummary(4, 120, 3)), "Restore", {}, {}, ButtonVariant.Primary)
         },
+        "import playlists" to {
+            ImportPlaylistsSheet(listOf(PlaylistFile("a", "Road trip.m3u8", "Music/Playlists/"), PlaylistFile("b", "Sunday morning.m3u", "")), {}, {}, {})
+        },
+        "import playlists without any" to { ImportPlaylistsSheet(emptyList(), {}, {}, {}) },
         "edit song" to { EditSong() },
         "edit song with errors" to { EditSong(mapOf(TagField.Title to "A song needs a title", TagField.Year to "Use 1000 to 2999")) },
         "edit album" to {

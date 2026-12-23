@@ -133,6 +133,7 @@ fun MusifyApp(container: AppContainer, opened: OpenRequest? = null, onOpenedClos
         library = container.library,
         editing = container.editing,
         backups = container.backups,
+        playlistFiles = container.playlistFiles,
         user = user,
         userData = container.userData,
         settings = settings,
@@ -162,6 +163,7 @@ private fun MusifyShell(
     library: LocalMediaLibrary,
     editing: SongEditing,
     backups: Backups,
+    playlistFiles: PlaylistFiles,
     user: UserData,
     userData: UserDataRepository,
     settings: Settings,
@@ -189,6 +191,7 @@ private fun MusifyShell(
     }
     LaunchedEffect(editing) { editing.messages.collect(showMessage) }
     LaunchedEffect(backups) { backups.messages.collect(showMessage) }
+    LaunchedEffect(playlistFiles) { playlistFiles.messages.collect(showMessage) }
     LaunchedEffect(player.lastError) {
         player.lastError?.let {
             playerViewModel.consumeError()
@@ -235,6 +238,7 @@ private fun MusifyShell(
     val pickSubtitle = rememberSubtitlePicker(controller, playerViewModel::addSubtitle, showMessage)
 
     val backupActions = rememberBackupActions(backups, showMessage)
+    val playlistFileActions = rememberPlaylistFileActions(playlistFiles, showMessage)
 
     val resolver = LocalContext.current.contentResolver
     LaunchedEffect(opened) {
@@ -421,6 +425,7 @@ private fun MusifyShell(
                             onOpenEqualizer = rememberEqualizer(player.audioSessionId),
                             onBackUp = backupActions.save,
                             onRestore = backupActions.restore,
+                            onImportPlaylists = { sheet = AppSheet.ImportPlaylists },
                             onBack = { navigator.pop() },
                         )
                     }
@@ -485,7 +490,7 @@ private fun MusifyShell(
         }
     }
 
-    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, editing, resumePosition, showMessage)
+    MusifySheets(sheet, { sheet = it }, repository, player, playerViewModel, userData, navigator, deviceActions, editing, playlistFiles, playlistFileActions, resumePosition, showMessage)
     RestoreQuestion(backups)
     RestoreEdits(editing, editing.damaged.collectAsStateWithLifecycle().value)
 }

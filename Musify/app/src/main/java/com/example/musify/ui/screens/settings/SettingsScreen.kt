@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Album
@@ -87,6 +88,7 @@ fun SettingsScreen(
     onOpenEqualizer: (() -> Unit)?,
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
+    onImportPlaylists: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MusifyColors.Background).sideInsets()) {
@@ -117,6 +119,8 @@ fun SettingsScreen(
                 SettingRow(Icons.Rounded.Backup, "Back up", "Playlists, likes, play counts and settings in one file", onClick = onBackUp)
                 SettingDivider()
                 SettingRow(Icons.Rounded.SettingsBackupRestore, "Restore", "Adds a backup to what you have now", onClick = onRestore)
+                SettingDivider()
+                SettingRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Import playlists", "From .m3u and .m3u8 files", onClick = onImportPlaylists)
             }
             SettingsSection("About") { SettingRow(Icons.Rounded.Album, "Musify", "Version $versionName") }
             Spacer(Modifier.height(LocalShellClearance.current))
@@ -212,7 +216,7 @@ private val PreviewFolders = listOf(FolderSummary("Demo/", 1, 1), FolderSummary(
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun SettingsPreview() = MusifyTheme {
-    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {}, {}, {})
+    SettingsScreen(Settings(), LibrarySummary(248, 36, PreviewFolders, false), "2.0.0", true, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(widthDp = 390, heightDp = 844)

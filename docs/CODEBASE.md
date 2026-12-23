@@ -66,11 +66,13 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `DeviceActions.kt` | Sharing files and text, and deleting files from the phone. |
 | `EditTags.kt` | The edit form for a song or album: its state, picking a cover, Android's question, and the offer to restore a song. |
 | `BackupActions.kt` | Saving and restoring a backup: the file picker, reading and writing the file, the question and the messages. |
+| `PlaylistFiles.kt` | Importing and saving playlist files: the file picker, reading and writing, the messages. |
 | `navigation/Navigator.kt` | `Route`, `BrowseKind`, `Tab`, `Navigator`, `playerRouteFor`. |
 | `navigation/NavigatorState.kt` | Saving and restoring the tabs and their pages. |
 | `media/MediaAccess.kt` | Permission rules per Android version, and asking for them. |
 | `media/MediaStoreScanner.kt`, `MediaRows.kt` | Reading MediaStore into rows; folder and title helpers. |
 | `media/MediaIndex.kt` | The immutable index: albums, artists, folders, genres, search. |
+| `media/M3u.kt` | Reading and writing `.m3u` and `.m3u8`, and finding the song that a path in one means. |
 | `media/Genres.kt`, `Sidecars.kt` | Splitting genre tags; matching lyrics and subtitle files to their song or video. |
 | `media/LyricsLoader.kt`, `Tags.kt` | Reading lyrics (and `rememberLyrics`); lyrics and ReplayGain in a file's tags. |
 | `media/LocalMediaLibrary.kt` | Scanning, and following changes. |
@@ -109,6 +111,7 @@ Both take the pages and sheets from `ScreenCatalog`, so a new one needs a line t
 | `ui/components/Sheets.kt`, `ShareLyricsSheet.kt`, `PlaylistDialogs.kt` | Every bottom sheet; the playlist name and confirm dialogs. |
 | `ui/components/EditTagsSheet.kt`, `TagForm.kt`, `LabeledField.kt` | The edit form; what is in its fields, what changed and what is wrong; a text field with a label and an error. |
 | `ui/components/MissingSongs.kt` | The line on a playlist's page for songs that aren't on the phone, and its wording. |
+| `ui/components/ImportPlaylistsSheet.kt` | The playlist files on the phone, to pick one. |
 | `ui/components/ScreenReader.kt` | `rememberScreenReader`: whether TalkBack is on. A test can say so with `LocalScreenReader`. |
 | `ui/components/Reorder.kt` | Drag-to-reorder for lazy lists, with TalkBack actions. |
 | `ui/components/Settings.kt` | `SettingsSection`, `SettingRow`, `ChoiceRow`. |

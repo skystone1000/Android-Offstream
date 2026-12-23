@@ -54,7 +54,7 @@ flowchart TD
 | Layer | Package | Responsibility |
 |---|---|---|
 | Host | `MainActivity.kt`, `MusifyApplication.kt`, `AppContainer.kt` | The single activity (also the picture-in-picture window), and the objects that live as long as the process. |
-| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `EditTags.kt`, `BackupActions.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
+| Shell / wiring | `MusifyApp.kt`, `MusifySheets.kt`, `EditTags.kt`, `BackupActions.kt`, `PlaylistFiles.kt`, `DeviceActions.kt`, `navigation/` | The onboarding gate, the navigator, the mini player and the tabs, and the only place where screens and sheets are connected to state. |
 | Playback | `playback/`, `player/` | The service that owns the player, and the view model that talks to it. |
 | Data | `media/`, `data/`, `userdata/`, `settings/` | The media on the phone, what the user did with it, and the settings. |
 | Widget | `widget/` | The home-screen widget, drawn without Compose. |
@@ -126,6 +126,8 @@ skipped, not erased, so hiding a folder or removing an SD card loses nothing.
   folders, leveling the volume, and crossfade. Whether the media permission was ever denied is only true on this phone, so it is in a store of its own (`DeviceState`, `device.preferences_pb`).
 - **Backups** (`Backup.kt`, `BackupActions.kt`): one JSON file with the `UserData`, without picked subtitle files, and the `Settings`. A `format` number says when an older version can't read it.
   Restoring is `forPhone` (its ids become this phone's, or wait) and then `plus`, which only adds; the settings are replaced. `Backups` lives in `AppContainer`, so an open question survives the end of the activity behind Android's file picker.
+- **Playlist files** (`media/M3u.kt`, `PlaylistFiles.kt`): they only hold paths, often of another device. `findPath` takes the file in the very place if the playlist's folder is known, and otherwise the one whose name and folders fit
+  furthest from the end. If several fit equally well and the title doesn't tell them apart, it is "not found": a wrong song would be worse than none. Saving asks MediaStore for the full paths (`DATA`), because other players know nothing else.
 - **A new phone:** `res/xml/data_extraction_rules.xml` lets Android 12 and newer move `userdata.json` and the settings when a new phone is set up from the old one. MediaStore's version is another one there, so the files are looked up again. Nothing goes to
   Google's cloud backup. Android 11 and older have one rule for both, so nothing moves by itself there (`res/xml/backup_rules.xml`). Data without a version is only trusted after an update of Musify, not on a new install.
 

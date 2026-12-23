@@ -207,7 +207,7 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 - Consumes: Task 3.
 - Produces: `data class M3uEntry(val path: String, val title: String? = null, val artist: String? = null, val durationMs: Long = 0)`; `fun parseM3u(bytes: ByteArray): List<M3uEntry>`; `fun writeM3u(name: String, entries: List<M3uEntry>): String`; `fun PhoneFiles.findPath(path: String, playlistFolder: String?): String?`; `data class PlaylistFile(val uri: String, val name: String, val folder: String)`; `suspend fun MediaStoreScanner.playlistFiles(): List<PlaylistFile>`; `ItemActions.onExport: (() -> Unit)?`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // parseM3u: "#EXTINF:215,Artist - Title" belongs to the next path; other # lines and empty lines are skipped; \r\n and a byte order mark
@@ -220,10 +220,10 @@ Checked on 2026-12-23 on the Android 16 emulator, in a throwaway copy of Musify:
 // 10,000 lines against 10,000 songs in under 1 s
 ```
 
-- [ ] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*M3uTest'`. Expected: compilation fails on `parseM3u`. Implement.
-- [ ] **Step 3:** Import: "Import playlists" in Settings opens a sheet with the playlist files on the phone, by name and folder, and "Choose another file…", which opens Android's picker. A tap makes a playlist with the file's name: "Added “Road trip” with 12 songs. 2 weren't found." If none are found, no playlist is made, and the message says so. A file over 5 MB is refused.
-- [ ] **Step 4:** Export: "Save as a file" for playlists and Liked opens `ACTION_CREATE_DOCUMENT` with `<name>.m3u8`. It is UTF-8 with `#EXTM3U` and `#EXTINF`, and has the full path of each file. MediaStore's `DATA` column gives the path at that moment. Songs that are missing are left out, and the message says how many.
-- [ ] **Step 5:** Add the sheet to `ScreenCatalog`, and record its picture. Run all tests. Expected: PASS. On the emulator: export a playlist with songs and a video to `Music/`, delete the playlist, and import the file. Expected: the same list. Import a file made on a computer with `\` paths. If VLC isn't on the emulator, say that other players weren't tried.
+- [x] **Step 2:** Run `./gradlew :app:testDebugUnitTest --tests '*M3uTest'`. Expected: compilation fails on `parseM3u`. Implement.
+- [x] **Step 3:** Import: "Import playlists" in Settings opens a sheet with the playlist files on the phone, by name and folder, and "Choose another file…", which opens Android's picker. A tap makes a playlist with the file's name: "Added “Road trip” with 12 songs. 2 weren't found." If none are found, no playlist is made, and the message says so. A file over 5 MB is refused.
+- [x] **Step 4:** Export: "Save as a file" for playlists and Liked opens `ACTION_CREATE_DOCUMENT` with `<name>.m3u8`. It is UTF-8 with `#EXTM3U` and `#EXTINF`, and has the full path of each file. MediaStore's `DATA` column gives the path at that moment. Songs that are missing are left out, and the message says how many.
+- [x] **Step 5:** Add the sheet to `ScreenCatalog`, and record its picture. Run all tests. Expected: PASS. On the emulator: export a playlist with songs and a video to `Music/`, delete the playlist, and import the file. Expected: the same list. Import a file made on a computer with `\` paths. If VLC isn't on the emulator, say that other players weren't tried.
 
 **Commit:** `feat: import and export playlist files` (deletes B-63)
 
