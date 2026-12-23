@@ -201,10 +201,10 @@ On the emulator, with the files of `tools/make-test-media.sh --push`.
 
 ### Task 6: On this computer
 
-Steps 1, 2 and 4 are the user's and still open. They change nothing in the repository, so the plan is completed without them. Steps 1 and 2 need Claude's session and Android Studio closed, because both have the folder open.
+Step 4 is the user's and still open. It changes nothing in the repository, so the plan is completed without it. Steps 1 and 2 need Android Studio closed, and Claude's session closed or moved along, because both have the folder open.
 
-- [ ] **Step 1:** `mv ~/Documents/git/Android-Spotify-Clone ~/Documents/git/Android-Offstream`, then open `Offstream/` in Android Studio.
-- [ ] **Step 2:** Claude's memory of this project is kept by folder, so copy it. Older sessions stay under the old folder.
+- [x] **Step 1:** `mv ~/Documents/git/Android-Spotify-Clone ~/Documents/git/Android-Offstream`, then open `Offstream/` in Android Studio.
+- [x] **Step 2:** Claude's memory of this project is kept by folder, so copy it. Older sessions stay under the old folder.
 
 ```bash
 P=~/.claude/projects/-Users-skystone1000-Documents-git-Android; mkdir -p $P-Offstream && cp -R $P-Spotify-Clone/memory $P-Offstream/
