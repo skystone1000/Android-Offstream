@@ -1,6 +1,6 @@
 # Offstream: files for the Google Play listing
 
-Everything to upload or paste for version 2.0.0 of `com.skystone1000.offstream`. The folders are numbered in the order of the Play Console. Nothing here has been uploaded yet.
+Everything to upload or paste for version 2.0.0 of `com.skystone1000.offstream`. The folders are numbered in the order of the Play Console. Everything was uploaded on 2026-12-24 and is in Google's review, together with a closed test. The few texts that aren't in the Console are named at the top of [PLAY-CONSOLE-TEXT.md](05-listing-text/PLAY-CONSOLE-TEXT.md). When you change a file here, change it in the Console too.
 
 | Folder | Where it goes | What to do |
 |---|---|---|
@@ -17,8 +17,8 @@ There is no `04`: that number is for a promotional video, which is optional and 
 - [x] Put the publisher's name and the contact address into `PRIVACY-POLICY.md`.
 - [x] Publish the policy. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file.
 - [x] Link it inside the app too: Settings, "About", **Privacy policy**.
-- [ ] Record the video of background playback.
-- [ ] Search the trademark registers for the name (B-64). If the name changes, the feature graphic, phone picture 8, the texts and the policy change too.
+- [ ] Record the video of background playback. Google hasn't asked for it yet.
+- [ ] Search the trademark registers for the name (B-64). The US and the EU are done, India's own register is left. If the name changes, the feature graphic, phone picture 8, the texts and the policy change too.
 
 The whole release is in [RELEASE-CHECKLIST.md](../../docs/RELEASE-CHECKLIST.md).
 
@@ -35,7 +35,7 @@ Read from the finished files on 2026-12-24. Google's limits are from [its help p
 
 | Text | Limit | Measured |
 |---|---|---|
-| App name | 30 | 29 |
+| App name | 30 | 9 |
 | Short description | 80 | 73 |
 | Full description | 4,000 | 2,325 |
 | Alt texts, 17 of them | 140 each | 91 to 135 |

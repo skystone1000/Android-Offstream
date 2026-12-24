@@ -10,7 +10,7 @@ Everything you type or choose in the Console, in its order. Copy the text in the
 | Free or paid | Free. An app that was free once can't become a paid one. |
 | Default language | English (United States) |
 
-**Before you create the app:** search the trademark registers for the name ([B-64](../../../docs/BACKLOG.md#project-and-release)). After the first upload the package name can never change.
+**Entered on 2026-12-24.** The Console has all of this, except the alt texts (§1), the note to the reviewer (§3), and the foreground service declaration (§4), which it hasn't asked for yet. The package name can't change any more. The check of the name isn't finished ([B-64](../../../docs/BACKLOG.md#project-and-release)).
 
 Google changes the Console often. Where it says something else, follow the Console.
 
@@ -18,13 +18,13 @@ Google changes the Console often. Where it says something else, follow the Conso
 
 ## 1. Main store listing (Grow users → Store presence)
 
-### App name: **29** of 30
+### App name: **9** of 30
 
 ```text
-Offstream: Local Media Player
+Offstream
 ```
 
-"Local media player" says what it is without joining "Offstream" and "Music", because a music company has the name too (B-64). `Offstream: Music, Video Player` also fits, with 30, if you want both words in the name.
+The name can still change later. `Offstream: Local Media Player` fits too, with 29. It says what the app is without joining "Offstream" and "Music", because a music company has the name too (B-64).
 
 ### Short description: **73** of 80
 
@@ -77,7 +77,9 @@ Every claim comes from [FEATURES.md](../../../docs/FEATURES.md). **Android Auto 
 
 ### Graphics
 
-Upload the files in the order of their names. Play shows the first three phone screenshots in search results. Each picture has a field for alt text, at most 140 characters.
+Upload the files in the order of their names. Play shows the first three phone screenshots in search results. The Console had no field for alt text on 2026-12-24. The texts are here in case it gets one, with at most 140 characters each.
+
+The Console asks which pictures were made or edited with AI. All 18 are labelled: the icon, the feature graphic, and the 8 pictures each for phones and tablets.
 
 | Field | File | Alt text | Length |
 |---|---|---|---|
@@ -111,10 +113,10 @@ Put the same eight tablet pictures into the slots for 7-inch and for 10-inch tab
 | Field | Answer |
 |---|---|
 | App category | **Music & Audio** |
-| Tags, at most 5, from Google's list | The nearest ones to: Music player, Video player, Offline |
+| Tags, at most 5, from Google's list | **Music & audio** and **Video player**. The list has no "Music player" and no "Offline". |
 | Email address | **Everyone can see it.** `Adityaspmahajan@gmail.com`, the same as in the privacy policy. |
-| Phone number, website | Leave empty, or `https://github.com/skystone1000/Android-Offstream` as the website |
-| External marketing | Your choice. Without it, Google doesn't advertise the app outside Google Play. |
+| Phone number, website | Empty. `https://github.com/skystone1000/Android-Offstream` would do as the website. |
+| External marketing | Your choice, left as the Console had it. Without it, Google doesn't advertise the app outside Google Play. |
 
 ---
 
@@ -159,13 +161,13 @@ Email: `Adityaspmahajan@gmail.com`. Category: **All other app types**. The answe
 | Buying digital goods | No | Nothing is sold |
 | Web browser or search engine, news, education | No | |
 
-Expect the lowest rating of every region: Everyone, PEGI 3.
+The result is the lowest rating of every region: Everyone, PEGI 3 or 3+.
 
 ### Target audience and content
 
 **13 and over** (13–15, 16–17, 18 and over). Could the app unintentionally appeal to children: **No**.
 
-The app suits all ages, but an age group under 13 puts it under the rules for families, with extra checks. There is no reason to take that on.
+The app suits all ages, but an age group under 13 puts it under the rules for families, with extra checks. There is no reason to take that on. In some countries, part of the group from 13 on still counts as children, so some of these rules can apply anyway. Without ads and without collecting data, Offstream should already meet them.
 
 ### Data safety
 
@@ -195,7 +197,7 @@ Why "No" is right, by [Google's own definitions](https://support.google.com/goog
 
 ## 4. Permission declarations
 
-The Console asks for these once a bundle with the permissions is uploaded.
+The Console asks for these once a bundle with the permissions is uploaded. For the first bundle it only asked about the videos.
 
 ### Foreground service: media playback
 
@@ -227,7 +229,7 @@ If it is deferred, the user taps play and hears nothing. If it is interrupted, t
 
 Permission: `READ_MEDIA_VIDEO`. The app doesn't ask for `READ_MEDIA_IMAGES`: covers come from Android's photo picker.
 
-Google's help page doesn't list the questions of this form, so here are a long and a short answer. Choose "core functionality" and frequent use where it asks.
+An error in the preview of the release leads to this form. It has one field with room for 250 characters: why a photo picker isn't enough. **The short answer is in the Console.** The long one is for a question from Google.
 
 **Long**
 
@@ -308,7 +310,7 @@ The Console wants them between language tags: `<en-US>` before and `</en-US>` af
 
 | Text | Limit | Measured |
 |---|---|---|
-| App name | 30 | **29** |
+| App name | 30 | **9** |
 | Short description | 80 | **73** |
 | Full description | 4,000 | **2,325** |
 | Alt texts, each | 140 | 91 to 135 |
@@ -316,4 +318,4 @@ The Console wants them between language tags: `<en-US>` before and `</en-US>` af
 
 ## Still to fill in
 
-- The link to the video (§4)
+- The link to the video (§4), if Google asks for it

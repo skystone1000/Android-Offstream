@@ -14,7 +14,7 @@ Every Gradle command runs from `Offstream/`, not from the repository root. You n
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ```
 
-**Current state:** `versionCode 2`, `versionName "2.0.0"`. Nothing was ever published (no git tag, no GitHub release, no store), so this is a first release. [What is still open](#what-is-still-open) lists what is left.
+**Current state:** `versionCode 2`, `versionName "2.0.0"`. On 2026-12-24 this version went to Google Play for a closed test, and it is in Google's review. Nothing is public yet, and there is no git tag and no GitHub release. [What is still open](#what-is-still-open) lists what is left.
 
 ---
 
@@ -50,26 +50,29 @@ Android only installs signed APKs, and only updates an app when the new version 
 
 - [x] **The build uses `Offstream/keystore.properties`** when it is there. Without it the build works too, but the APK is called `app-release-unsigned.apk` and can't be installed. If a value is missing, the build stops and says which.
 - [x] **Git ignores `keystore.properties`, `*.jks` and `*.keystore`.**
-- [ ] **Make the key,** once, in a folder outside the repository. `keytool` asks for a password and a name:
+- [x] **Make the key,** once, in a folder outside the repository. `keytool` asks for a password and a name:
 
   ```bash
   mkdir -p ~/keys && keytool -genkeypair -v -keystore ~/keys/offstream-release.jks -alias offstream -keyalg RSA -keysize 4096 -validity 10000
   ```
 
-- [ ] **Fill in the file.** Copy the template, then write the path and the password into the copy. `storeFile` needs the full path (`/Users/you/keys/offstream-release.jks`), because `~` doesn't work. `keyPassword` is the same as `storePassword`.
+  The key exists: the bundle of 2.0.0 is signed with it. Don't make a second one.
+
+- [ ] **Fill in the file.** Not done yet, so only Android Studio can make a signed build ([§4](#4-build)). Copy the template, then write the path and the password into the copy. `storeFile` needs the full path (`/Users/you/keys/offstream-release.jks`), because `~` doesn't work. `keyPassword` is the same as `storePassword`.
 
   ```bash
   cp keystore.properties.template keystore.properties
   ```
 
 - [ ] **Keep a copy** of the `.jks` file and its password somewhere else, such as a password manager.
-- [ ] **For Google Play:** turn on Play App Signing with the first upload. If you also publish the APK elsewhere, choose to give Google **this key** instead of letting it make a new one. Otherwise the two versions have different keys, and neither can update the other.
+- [x] **For Google Play:** Play App Signing is on since the first upload. Google signs with **a key it made itself**, which is its default. Your key only proves that an upload comes from you.
+- [ ] **Before you publish an APK elsewhere,** decide about the keys. An APK signed with your key and the version from Google Play have different keys, so neither can update the other. There are [two ways out](https://support.google.com/googleplay/android-developer/answer/9842756): download the signed universal APK from the Play Console and publish that one, or give Google your key. The second one only works until a release goes to open testing or production.
 
 ---
 
 ## 3. Before the build, every release
 
-- [ ] **Version.** In `app/build.gradle.kts`, raise `versionCode` by at least 1 above anything published, and set `versionName`. Settings shows the name. For the first release `2` and `2.0.0` can stay.
+- [ ] **Version.** In `app/build.gradle.kts`, raise `versionCode` by at least 1 above anything published, and set `versionName`. Settings shows the name. `2` is used up, because it is in the Play Console: the next upload needs at least `3`.
 - [ ] **Code.** On `main`, `git status` is clean, and this finds nothing:
 
   ```bash
@@ -102,6 +105,8 @@ Install the signed release build on a phone or emulator:
 ```bash
 ./gradlew :app:installRelease
 ```
+
+This needs `keystore.properties`. Without it, make a signed APK in Android Studio ([§4](#4-build)) and install that one with `adb install`.
 
 A debug build has another key, so Android refuses to install a release over it. **Uninstalling the debug build deletes its playlists and likes.** Save them first with Settings, **Back up**, and restore them afterwards.
 
@@ -139,6 +144,8 @@ It is written to `app/build/outputs/apk/release/app-release.apk`.
 ```
 
 It is written to `app/build/outputs/bundle/release/app-release.aab`.
+
+**Without `keystore.properties`,** use **Build → Generate Signed App Bundle or APK** in Android Studio, which asks for the key. It writes to `app/release/`, which git ignores. The bundle of 2.0.0 was made this way.
 
 Both also write `app/build/outputs/mapping/release/mapping.txt`. **Keep the one of every published build**, because `clean` deletes it and crash reports can't be read without it. It has about 60 MB, zipped 5 MB. To read a crash report:
 
@@ -186,26 +193,27 @@ BT=$(ls -d ~/Library/Android/sdk/build-tools/* | tail -1); APK=app/build/outputs
 Rules checked on 2026-12-24. Google changes them often, so follow the Console where it says something else.
 
 ### Before anything else
-- [ ] **The name.** A company in the music business is called Offstream too ([B-64](BACKLOG.md#project-and-release), [plan 8](plans/plan_8_rename-to-offstream.md#the-name-has-a-known-conflict)). Search the trademark registers of India, the US and the EU first. **After the first upload the package name can never change.**
-- [ ] **Your account.** A personal developer account made after November 13, 2023 first needs a [closed test](https://support.google.com/googleplay/android-developer/answer/14151465) with at least 12 testers for 14 days in a row.
+- [ ] **The name.** A company in the music business is called Offstream too ([B-64](BACKLOG.md#project-and-release), [plan 8](plans/plan_8_rename-to-offstream.md#the-name-has-a-known-conflict)). Checked on 2026-12-24: the registers of the US and the EU have no live trademark "Offstream" for software, music or video. **India is still open.** [TMview](https://www.tmdn.org/tmview/) shows none, but its Indian data is from May 2026 and may have gaps. Search [India's own register](https://tmrsearch.ipindia.gov.in/tmrpublicsearch/) in classes 9, 41 and 42; it asks for a one-time code. The package name can't change any more since the first upload. The name people see still can.
+- [ ] **Your account.** A personal developer account made after November 13, 2023 first needs a [closed test](https://support.google.com/googleplay/android-developer/answer/14151465) with at least 12 testers for 14 days in a row. The test is set up for India, with a list of email addresses. Once Google has approved it, copy the link from the **Testers** tab and send it to the testers. Being on the list isn't enough: at least 12 have to join and stay.
+- [ ] **Trader status.** Declare it in the Console by February 2027. Without it, Google removes all apps of the account from Google Play.
 
 ### Declarations (Monitor and improve → App content)
 The answer to every question is written out in [PLAY-CONSOLE-TEXT.md](../Assets/play-store/05-listing-text/PLAY-CONSOLE-TEXT.md). Tick a line here once it is in the Console.
 
-- [ ] **[Foreground service](https://support.google.com/googleplay/android-developer/answer/13392821):** type "media playback", with the uses "Media playback" and "Show Picture in Picture". **A link to a video is required,** and it isn't recorded yet. It has to show a user starting the playback and the small window: [shot list](../Assets/play-store/05-listing-text/PLAY-CONSOLE-TEXT.md#5-shot-list-for-the-required-video).
-- [ ] **[Photo and video permissions](https://support.google.com/googleplay/android-developer/answer/14115180):** `READ_MEDIA_VIDEO` is only for apps whose main purpose needs access to all videos. Offstream lists and plays every video on the phone, which a photo picker can't do. Google names galleries as an example, but not video players, so **it could be refused**.
-- [ ] **Data safety:** nothing is collected or shared.
-- [ ] **Privacy policy:** [written](../Assets/play-store/05-listing-text/PRIVACY-POLICY.md) and checked against the code. It has the publisher and the contact address. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file. Google [requires a link or the text inside the app too](https://support.google.com/googleplay/android-developer/answer/10144311): Settings, "About", **Privacy policy** opens the same page. When the app starts to read, store or pass on something new, change the policy.
-- [ ] **Content rating, target audience, ads (none), app access (no login)**, and "no" for government, financial and health.
+- [ ] **[Foreground service](https://support.google.com/googleplay/android-developer/answer/13392821):** type "media playback", with the uses "Media playback" and "Show Picture in Picture". The Console didn't ask for it before the first review, but it still can. Then **a link to a video is required,** and it isn't recorded yet. It has to show a user starting the playback and the small window: [shot list](../Assets/play-store/05-listing-text/PLAY-CONSOLE-TEXT.md#5-shot-list-for-the-required-video).
+- [x] **[Photo and video permissions](https://support.google.com/googleplay/android-developer/answer/14115180):** `READ_MEDIA_VIDEO` is only for apps whose main purpose needs access to all videos. Offstream lists and plays every video on the phone, which a photo picker can't do. Google names galleries as an example, but not video players, so **it could be refused**. The form isn't in the list under App content: an error in the preview of the release leads to it.
+- [x] **Data safety:** nothing is collected or shared.
+- [x] **Privacy policy:** [written](../Assets/play-store/05-listing-text/PRIVACY-POLICY.md) and checked against the code. It has the publisher and the contact address. Its public address is [its page on GitHub](https://github.com/skystone1000/Android-Offstream/blob/main/Assets/play-store/05-listing-text/PRIVACY-POLICY.md), so don't move or rename the file. Google [requires a link or the text inside the app too](https://support.google.com/googleplay/android-developer/answer/10144311): Settings, "About", **Privacy policy** opens the same page. When the app starts to read, store or pass on something new, change the policy.
+- [x] **Content rating, target audience, ads (none), app access (no login)**, and "no" for advertising ID, government, financial and health. The rating is Everyone, PEGI 3 or 3+, depending on the region.
 
 ### Android Auto
-- [ ] The manifest declares Android Auto, so Google also [reviews Offstream as a car app](https://developer.android.com/training/cars/distribute). There is no such review for internal testing. In a closed test you are only told about problems, but **in an open test or in production they get the release rejected**. Check it in a car or with Google's desktop simulator before that ([B-61](BACKLOG.md#project-and-release)), or leave Android Auto out of the first release by removing the `com.google.android.gms.car.application` entry from the manifest.
+- [ ] The manifest declares Android Auto, so Google also [reviews Offstream as a car app](https://developer.android.com/training/cars/distribute). There is no such review for internal testing. In a closed test you are only told about problems, but **in an open test or in production they get the release rejected**. The bundle in the closed test declares it. Check it in a car or with Google's desktop simulator before you go further ([B-61](BACKLOG.md#project-and-release)), or leave Android Auto out by removing the `com.google.android.gms.car.application` entry from the manifest.
 
 ### Store listing
 
-The files are in [`Assets/play-store/`](../Assets/play-store/README.md), in the order to upload them, with their measured sizes and lengths. Not uploaded yet.
+The files are in [`Assets/play-store/`](../Assets/play-store/README.md), in the order to upload them, with their measured sizes and lengths.
 
-- [ ] Upload the pictures and paste the texts.
+- [x] Upload the pictures and paste the texts. Done on 2026-12-24, with the name "Offstream". All 18 pictures are labelled as made with AI, which the Console asks about.
 - [ ] When a screen in the pictures has changed since, make new ones.
 
 | What | Google wants |
@@ -220,20 +228,27 @@ The files are in [`Assets/play-store/`](../Assets/play-store/README.md), in the 
 Everything shown has to be original: no real artists, covers or lyrics.
 
 ### Upload
-- [ ] Upload `app-release.aab` to **internal testing**, install it from there, and only then promote it. `mapping.txt` is in the bundle already.
+- [ ] Upload `app-release.aab` to **internal testing**, install it from there, and only then promote it. `mapping.txt` is in the bundle already. 2.0.0 skipped this and went straight to the closed test.
 - [ ] A warning about missing **debug symbols for native code** is expected and doesn't block anything. Offstream has no native code of its own, only two small libraries from AndroidX (`graphics-path` and `datastore`).
+- [x] **Send it for review:** Publishing overview → **Submit changes for review**. Google says a review usually takes up to 7 days. 2.0.0 was sent on 2026-12-24. Managed publishing is off, so the test starts by itself once it is approved. If you find a problem before that, **Remove changes** on the same page takes everything back.
 
 ---
 
 ## 7. Publish
 
-- [ ] **Tag the commit** you built from:
+- [ ] **Release branch:** every version sent to Google Play gets a branch `release/<version>`, at the commit its bundle was built from. New work goes to `main`, so two release branches show what changed between two versions (`git diff release/2.0.0 release/<next>`). 2.0.0 has `release/2.0.0`, at `f33d022`:
+
+  ```bash
+  git branch release/<version> <commit> && git push -u origin release/<version>
+  ```
+
+- [ ] **Tag the commit** you built from. If newer commits came after it, put its id behind the tag name (`git tag v2.0.0 f33d022`):
 
   ```bash
   git tag v2.0.0 && git push origin v2.0.0
   ```
 
-- [ ] **GitHub release:** attach the APK as `Offstream-2.0.0.apk`, and the zipped `mapping.txt`. Say in the notes that it needs Android 8 or newer and was only tested on Android 16.
+- [ ] **GitHub release:** attach the APK as `Offstream-2.0.0.apk` (which one: [§2](#2-signing-key-set-up-once)), and the zipped `mapping.txt`. Say in the notes that it needs Android 8 or newer and was only tested on Android 16.
 - [ ] **[Developer verification](https://developer.android.com/developer-verification/guides):** by Google's plan, since September 30, 2026, Android phones in Brazil, Indonesia, Singapore and Thailand only install apps of registered developers the normal way, also from outside Google Play. Others need extra steps. The rest of the world follows in 2027. To reach everyone with the APK, register `com.skystone1000.offstream` and its key in the Android Developer Console.
 - [ ] **On Google Play:** start with a small share of the users, and watch crashes and "not responding" in Android vitals for the first days. Offstream was never tried on Android 8 to 15 ([B-54, B-55](BACKLOG.md#project-and-release)).
 - [ ] **Docs:** update the README and this file if something about the process changed.
@@ -244,13 +259,17 @@ Everything shown has to be original: no real artists, covers or lyrics.
 
 | # | What | Where | Needed for |
 |---|---|---|---|
-| 1 | Make the signing key and fill in `keystore.properties` | [§2](#2-signing-key-set-up-once) | APK and Play |
-| 2 | Smoke test of the APK signed with your key, on a real phone | [§3](#smoke-test) | APK and Play |
-| 3 | Developer verification | [§7](#7-publish) | APK, in some countries |
-| 4 | Trademark search for the name (B-64) | [§6](#before-anything-else) | Play |
-| 5 | Record the video of the background playback, and paste its link | [§6](#declarations-monitor-and-improve--app-content) | Play |
-| 6 | Android Auto: check it, or leave it out | [§6](#android-auto) | Play |
-| 7 | Upload the listing and answer the declarations. The files and texts are ready. | [§6](#store-listing) | Play |
+| 1 | Smoke test of the build signed with your key, on a real phone | [§3](#smoke-test) | APK and Play. Best while the review is running. |
+| 2 | Search India's trademark register for the name (B-64) | [§6](#before-anything-else) | Play. Best while the review is running. |
+| 3 | Send the link to the testers. At least 12 have to stay for 14 days in a row. | [§6](#before-anything-else) | Production on Play |
+| 4 | Android Auto: check it, or leave it out | [§6](#android-auto) | Open test and production on Play |
+| 5 | Record the video of the background playback, and paste its link | [§6](#declarations-monitor-and-improve--app-content) | Play, once Google asks |
+| 6 | Trader status, by February 2027 | [§6](#before-anything-else) | Play |
+| 7 | Fill in `keystore.properties`, and keep a copy of the key | [§2](#2-signing-key-set-up-once) | Signed builds from the command line, and every update |
+| 8 | Decide which key the APK gets | [§2](#2-signing-key-set-up-once) | APK |
+| 9 | Developer verification | [§7](#7-publish) | APK, in some countries |
+
+**The bundle sent to Google** was checked on 2026-12-24: signed with the release key, `versionCode 2`, only the eight permissions of §5, not debuggable, and with the link to the privacy policy. Google's automatic checks passed.
 
 **Checked on 2026-12-24,** before the first release, with the settings of §1 and a test key:
 
